@@ -1,0 +1,61 @@
+"""Smoke tests for the FastAPI entry point and browser assets."""
+
+from __future__ import annotations
+
+import unittest
+
+try:
+    from fastapi.testclient import TestClient
+
+    from investment_research.api import app
+except ImportError:  # pragma: no cover - API dependencies are optional
+    TestClient = None
+    app = None
+
+
+@unittest.skipIf(TestClient is None, "Install the optional API dependencies")
+class ApiUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.client = TestClient(app)
+
+    def test_ui_and_static_assets_are_served(self) -> None:
+        index = self.client.get("/")
+        self.assertEqual(index.status_code, 200)
+        self.assertIn('/ui/styles.css', index.text)
+        self.assertIn('/ui/app.js', index.text)
+
+        stylesheet = self.client.get("/ui/styles.css")
+        script = self.client.get("/ui/app.js")
+        self.assertEqual(stylesheet.status_code, 200)
+        self.assertEqual(script.status_code, 200)
+        self.assertIn(".shell", stylesheet.text)
+        self.assertIn("async function runReport", script.text)
+
+    def test_ticker_api_is_available_to_the_ui(self) -> None:
+        response = self.client.get("/api/tickers?market=US")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["market"], "US")
+        self.assertGreater(payload["count"], 0)
+
+    def test_failed_report_worker_does_not_take_down_api(self) -> None:
+        failed_report = self.client.post(
+            "/api/report",
+            json={
+                "tickers": ["NO_CACHE_TEST.NS"],
+                "market": "INDIA",
+                "horizon": "long_term",
+                "refresh_data": False,
+                "include_macro": False,
+            },
+        )
+        self.assertEqual(failed_report.status_code, 500)
+        self.assertIn("No fundamental snapshots", failed_report.json()["detail"])
+
+        healthy_response = self.client.get("/api/tickers?market=INDIA")
+        self.assertEqual(healthy_response.status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

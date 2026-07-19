@@ -1,0 +1,167 @@
+"""Run the unified StockStartAI investment research system.
+
+Examples:
+    venv/bin/python run_live_orchestrator.py --tickers GOOGL MSFT AAPL
+    venv/bin/python run_live_orchestrator.py --tickers AAPL,MSFT --cache-only
+    venv/bin/python run_live_orchestrator.py --tickers GOOGL MSFT AAPL --llm-explanations
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from typing import Any
+
+from investment_research.orchestration.live_runner import (
+    DEFAULT_DB_PATH,
+    DEFAULT_REPORT_DIR,
+    DEFAULT_TICKERS,
+    run_live_pipeline,
+)
+
+
+def _model_dump(value: Any) -> dict[str, Any]:
+    if hasattr(value, "model_dump"):
+        try:
+            return value.model_dump(mode="json")
+        except TypeError:
+            return value.model_dump()
+    if hasattr(value, "dict"):
+        return value.dict()
+    if hasattr(value, "to_dict"):
+        return value.to_dict()
+    if hasattr(value, "__dict__"):
+        return dict(value.__dict__)
+    return {"value": str(value)}
+
+
+def _print_summary(result) -> None:
+    state = result.final_state
+    print("=== Live Orchestrator Run ===")
+    print(f"Run ID: {result.run_id}")
+    print(f"Report: {result.report_path or 'not saved'}")
+
+    print("\n=== Data Sources ===")
+    for ticker, status in sorted(result.source_status.get("fundamentals", {}).items()):
+        print(f"- fundamental:{ticker}: {status}")
+    for source, status in sorted(result.source_status.get("regime", {}).items()):
+        print(f"- regime:{source}: {status}")
+    for ticker, status in sorted(result.source_status.get("sentiment", {}).items()):
+        print(f"- sentiment:{ticker}: {status.get('status', 'unknown')} ({status.get('count', 0)} signals)")
+    model_panel = result.source_status.get("model_feature_panel")
+    print(f"- model_feature_panel: {model_panel or 'not used'}")
+
+    print("\n=== Diagnostics ===")
+    for item in state.get("diagnostics", []):
+        print(f"- {item}")
+
+    print("\n=== Regime ===")
+    regime = state.get("regime_output")
+    if regime is None:
+        print("No regime output.")
+    else:
+        print(
+            f"overall={regime.overall_regime}, equity={regime.equity_trend_regime}, "
+            f"vol={regime.volatility_regime}, rates={regime.rate_regime}, "
+            f"macro={regime.macro_growth_regime}, confidence={regime.confidence:.2f}"
+        )
+
+    print("\n=== Combined Recommendations ===")
+    recommendations = state.get("combined_recommendations", [])
+    if not recommendations:
+        print("No combined recommendations.")
+    for recommendation in recommendations:
+        print(
+            f"{recommendation.ticker}: final={recommendation.final_label}, "
+            f"base={recommendation.base_label}, combined={recommendation.combined_score:.2f}, "
+            f"confidence={recommendation.adjusted_confidence}, source={recommendation.explanation_source}"
+        )
+
+    print("\n=== Errors ===")
+    errors = state.get("errors", {})
+    if not errors:
+        print("None")
+    else:
+        for ticker, messages in errors.items():
+            for message in messages:
+                print(f"- {ticker}: {message}")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run the live/cache-aware StockStartAI investment research system.")
+    parser.add_argument("--tickers", nargs="+", default=list(DEFAULT_TICKERS), help="Tickers to analyze.")
+    parser.add_argument("--market", default="US", help="Market label for fundamental snapshots.")
+    parser.add_argument(
+        "--horizon",
+        choices=["long_term", "short_term", "intraday"],
+        default="long_term",
+        help="Investment plan used to interpret regime risk.",
+    )
+    parser.add_argument("--as-of-date", default=None, help="Optional YYYY-MM-DD report date.")
+    parser.add_argument("--db-path", default=DEFAULT_DB_PATH, help="SQLite fundamental snapshot cache.")
+    parser.add_argument("--report-dir", default=DEFAULT_REPORT_DIR, help="Directory for generated Markdown reports.")
+    parser.add_argument("--cache-only", action="store_true", help="Use cached data only; do not request live refresh.")
+    parser.add_argument("--no-cache-fallback", action="store_true", help="Fail missing data instead of falling back to cache.")
+    parser.add_argument("--no-macro", action="store_true", help="Skip FRED macro regime inputs.")
+    parser.add_argument("--model-feature-panel", default="", help="Optional LambdaMART feature parquet.")
+    parser.add_argument(
+        "--no-live-model-features",
+        action="store_true",
+        help="Skip live feature building and use the market's prepared panel instead.",
+    )
+    parser.add_argument(
+        "--sentiment-lookback-days",
+        type=int,
+        choices=range(1, 31),
+        default=7,
+        metavar="1-30",
+        help="X-MAF ingestion lookback window.",
+    )
+    parser.add_argument("--llm-explanations", action="store_true", help="Use Ollama explanations in the combiner.")
+    parser.add_argument("--ollama-model", default="", help="Optional Ollama model override.")
+    parser.add_argument("--json", action="store_true", help="Print a compact JSON payload instead of text.")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    result = run_live_pipeline(
+        args.tickers,
+        market=args.market,
+        horizon=args.horizon,
+        as_of_date=args.as_of_date,
+        db_path=args.db_path,
+        report_dir=args.report_dir,
+        refresh_data=not args.cache_only,
+        allow_cache_fallback=not args.no_cache_fallback,
+        include_macro=not args.no_macro,
+        model_feature_panel=args.model_feature_panel or None,
+        use_live_model_features=not args.no_live_model_features,
+        sentiment_lookback_days=args.sentiment_lookback_days,
+        enable_llm_explanations=args.llm_explanations,
+        ollama_model=args.ollama_model or None,
+    )
+
+    if args.json:
+        state = result.final_state
+        payload = {
+            "run_id": result.run_id,
+            "report_path": str(result.report_path) if result.report_path else None,
+            "source_status": result.source_status,
+            "diagnostics": state.get("diagnostics", []),
+            "errors": state.get("errors", {}),
+            "regime": _model_dump(state.get("regime_output")) if state.get("regime_output") else None,
+            "sentiment": {
+                ticker: _model_dump(output)
+                for ticker, output in state.get("sentiment_outputs", {}).items()
+            },
+            "recommendations": [_model_dump(item) for item in state.get("combined_recommendations", [])],
+        }
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+
+    _print_summary(result)
+
+
+if __name__ == "__main__":
+    main()

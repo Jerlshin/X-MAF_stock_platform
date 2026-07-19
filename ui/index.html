@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StockStartAI Investment Research System</title>
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div>
+        <h1>StockStartAI</h1>
+        <div class="muted">Live orchestrator</div>
+      </div>
+      <input id="tickerSearch" class="input" type="search" placeholder="Search US stocks" />
+      <div class="selected" id="selectedTickers"></div>
+      <div class="options">
+        <label>
+          <span class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Market</span>
+          <select id="marketSelect" class="input">
+            <option value="US" selected>US stocks</option>
+            <option value="INDIA">Indian stocks</option>
+          </select>
+        </label>
+        <label>
+          <span class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Investment plan</span>
+          <select id="horizonSelect" class="input">
+            <option value="long_term" selected>Long term</option>
+            <option value="short_term">Short term</option>
+            <option value="intraday">Intraday</option>
+          </select>
+        </label>
+        <label class="toggle"><input id="refreshData" type="checkbox" checked />Refresh live data</label>
+        <label class="toggle"><input id="includeMacro" type="checkbox" checked />Include macro</label>
+        <label class="toggle"><input id="ollamaText" type="checkbox" />Ollama explanations</label>
+      </div>
+      <div class="ticker-list" id="tickerList"></div>
+    </aside>
+    <main>
+      <div class="topbar">
+        <div>
+          <h2>Final Pipeline Report</h2>
+          <div class="muted" id="runMeta">No run yet</div>
+        </div>
+        <div class="toolbar">
+          <button class="button secondary" id="clearBtn" type="button">Clear</button>
+          <button class="button" id="runBtn" type="button">Run report</button>
+          <a class="button secondary" id="downloadBtn" href="#" style="display:none">Download</a>
+        </div>
+      </div>
+      <div class="status">
+        <div id="statusText">Ready</div>
+        <div class="muted" id="sourceText"></div>
+      </div>
+      <div class="bands" id="regimeBands"></div>
+      <div class="workspace">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Recommendations</h2>
+            <span class="muted" id="recommendationCount">0</span>
+          </div>
+          <div class="panel-body" id="recommendations"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Decision Detail</h2>
+          </div>
+          <div class="panel-body" id="decisionDetail"></div>
+        </section>
+      </div>
+      <section class="panel report-panel">
+        <div class="panel-header">
+          <h2>Full Report</h2>
+        </div>
+        <div class="panel-body"><pre id="reportPreview"></pre></div>
+      </section>
+    </main>
+  </div>
+  <script src="/ui/app.js" defer></script>
+</body>
+</html>

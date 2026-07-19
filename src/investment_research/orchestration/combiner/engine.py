@@ -1,0 +1,207 @@
+"""Combiner engine for final recommendation output."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from investment_research.orchestration.combiner.llm_provider import (
+    ExplanationClient,
+    build_default_ollama_client,
+    choose_ollama_model,
+)
+from investment_research.orchestration.combiner.rules import CombinationDecision, combine_signals
+from investment_research.orchestration.combiner.schemas import CombinedRecommendation
+
+
+SYSTEM_PROMPT = (
+    "You explain stock-research recommendations in simple language for ordinary investors. "
+    "Use only the provided facts. Do not invent forecasts, prices, financial data, or news. "
+    "Avoid jargon where possible; if you use a market term, explain it in plain words. "
+    "Make the reasoning easy to follow step by step so the user can review the decision calmly. "
+    "Do not tell the user that a stock is guaranteed to rise or fall."
+)
+
+
+def _join_points(points: list[str], fallback: str, limit: int = 3) -> str:
+    selected = [point.rstrip(".") for point in points[:limit] if point]
+    if not selected:
+        return fallback
+    return "; ".join(selected) + "."
+
+
+def _sentiment_text(decision: CombinationDecision) -> str:
+    if decision.sentiment_score is None:
+        return "No sentiment score was available for this run"
+    if decision.sentiment_score >= 0.35:
+        return f"Sentiment was positive at {decision.sentiment_score:+.2f}"
+    if decision.sentiment_score <= -0.35:
+        return f"Sentiment was negative at {decision.sentiment_score:+.2f}"
+    return f"Sentiment was close to neutral at {decision.sentiment_score:+.2f}"
+
+
+def _market_text(decision: CombinationDecision) -> str:
+    overall = decision.regime_context.get("overall", "UNKNOWN")
+    volatility = decision.regime_context.get("volatility", "UNKNOWN")
+    if overall == "RISK_OFF":
+        base = "The market backdrop was cautious"
+    elif overall == "RISK_ON":
+        base = "The market backdrop was supportive"
+    elif overall == "MIXED":
+        base = "The market backdrop was mixed"
+    else:
+        base = "The market backdrop was unavailable"
+    if volatility == "HIGH_VOL":
+        return f"{base}, and volatility was high, meaning price swings may be larger than usual"
+    if volatility == "LOW_VOL":
+        return f"{base}, and volatility was low"
+    if volatility == "NORMAL_VOL":
+        return f"{base}, and volatility was normal"
+    return base
+
+
+def _plain_takeaway(decision: CombinationDecision) -> str:
+    if decision.final_label == "STRONG BUY":
+        return "This is one of the stronger names in the selected group, but the listed risks still need review."
+    if decision.final_label == "BUY":
+        return "This is a positive result, but it is not a risk-free decision."
+    if decision.final_label == "WATCHLIST":
+        return "This may be worth tracking, but the current facts do not support a confident buy."
+    if decision.final_label == "HOLD":
+        return "This does not look strong enough for a fresh positive call right now."
+    return "This is not a priority candidate based on the current combined evidence."
+
+
+def _horizon_label(horizon: str) -> str:
+    return {
+        "long_term": "long-term investing",
+        "short_term": "short-term trading",
+        "intraday": "intraday trading",
+    }.get(horizon, horizon.replace("_", " "))
+
+
+def _deterministic_explanation(decision: CombinationDecision) -> str:
+    helpful = _join_points(decision.modifiers, "No extra positive modifier was recorded.")
+    risks = _join_points(decision.risk_warnings, "No major combined risk warning was triggered.")
+    adjustment = f"{_sentiment_text(decision)}. {_market_text(decision)}."
+    return "\n".join(
+        [
+            f"Result: {decision.ticker} is rated {decision.final_label}.",
+            f"Investment horizon: This explanation is for {_horizon_label(decision.investment_horizon)}.",
+            (
+                f"Step 1 - Business score: The starting label was {decision.base_label} "
+                f"because the fundamental score was {decision.alpha_score:.1f}/100."
+            ),
+            (
+                f"Step 2 - Adjustments: {adjustment} After these adjustments, "
+                f"the combined score is {decision.combined_score:.1f}/100 with "
+                f"{decision.adjusted_confidence} confidence."
+            ),
+            f"Helpful facts: {helpful}",
+            f"Main risks: {risks}",
+            f"Plain takeaway: {_plain_takeaway(decision)}",
+        ]
+    )
+
+
+def _prompt_payload(decision: CombinationDecision) -> str:
+    payload = {
+        "ticker": decision.ticker,
+        "investment_horizon": decision.investment_horizon,
+        "base_label": decision.base_label,
+        "final_label": decision.final_label,
+        "alpha_score": round(decision.alpha_score, 2),
+        "combined_score": round(decision.combined_score, 2),
+        "base_confidence": decision.base_confidence,
+        "adjusted_confidence": decision.adjusted_confidence,
+        "sentiment_score": None if decision.sentiment_score is None else round(decision.sentiment_score, 3),
+        "regime_context": decision.regime_context,
+        "modifiers": decision.modifiers,
+        "risk_warnings": decision.risk_warnings,
+    }
+    return (
+        "Create a factual, constructive explanation for this combined recommendation. "
+        "Use simple language and this exact section order:\n"
+        "Result: one short sentence with the ticker and final label.\n"
+        "Investment horizon: explain whether this is long-term, short-term, or intraday.\n"
+        "Step 1 - Business score: explain the starting label and alpha score.\n"
+        "Step 2 - Adjustments: explain sentiment and market/regime changes in plain words.\n"
+        "Helpful facts: list the main supporting facts from modifiers only.\n"
+        "Main risks: list the main risk facts from risk_warnings only.\n"
+        "Plain takeaway: one practical review sentence based only on the final label and confidence.\n"
+        "Keep each section short. Avoid dense finance wording. Use only this JSON payload:\n"
+        f"{json.dumps(payload, sort_keys=True)}"
+    )
+
+
+class CombinerEngine:
+    """Combine fundamental, sentiment, and regime outputs into final recommendations."""
+
+    def __init__(
+        self,
+        *,
+        enable_llm_explanations: bool = False,
+        explanation_client: ExplanationClient | None = None,
+        ollama_model: str | None = None,
+    ) -> None:
+        self.enable_llm_explanations = enable_llm_explanations
+        self.explanation_client = explanation_client
+        self.ollama_model = choose_ollama_model(requested_model=ollama_model)
+
+    def _resolve_explanation_client(self) -> ExplanationClient:
+        if self.explanation_client is not None:
+            return self.explanation_client
+        return build_default_ollama_client(model=self.ollama_model)
+
+    def _explain(self, decision: CombinationDecision) -> tuple[str, str, str | None, list[str]]:
+        if not self.enable_llm_explanations:
+            return _deterministic_explanation(decision), "deterministic", None, []
+        try:
+            client = self._resolve_explanation_client()
+            text = client.generate(SYSTEM_PROMPT, _prompt_payload(decision))
+            model = getattr(client, "model", self.ollama_model)
+            return text, "ollama", model, []
+        except Exception as exc:
+            return _deterministic_explanation(decision), "fallback", self.ollama_model, [f"combiner_llm: {exc}"]
+
+    def run(
+        self,
+        *,
+        fundamental_outputs: list[Any],
+        sentiment_outputs: dict[str, Any] | None = None,
+        regime_output: Any | None = None,
+        investment_horizon: str | None = None,
+    ) -> list[CombinedRecommendation]:
+        sentiment_by_ticker = sentiment_outputs or {}
+        recommendations: list[CombinedRecommendation] = []
+        for fundamental_output in fundamental_outputs:
+            ticker = str(getattr(fundamental_output, "ticker", "UNKNOWN"))
+            decision = combine_signals(
+                fundamental_output,
+                sentiment_by_ticker.get(ticker),
+                regime_output,
+                investment_horizon=investment_horizon,
+            )
+            explanation, source, model, explanation_diagnostics = self._explain(decision)
+            recommendations.append(
+                CombinedRecommendation(
+                    ticker=decision.ticker,
+                    base_label=decision.base_label,
+                    final_label=decision.final_label,
+                    alpha_score=decision.alpha_score,
+                    combined_score=decision.combined_score,
+                    base_confidence=decision.base_confidence,
+                    adjusted_confidence=decision.adjusted_confidence,
+                    sentiment_score=decision.sentiment_score,
+                    investment_horizon=decision.investment_horizon,
+                    regime_overall=decision.regime_overall,
+                    regime_context=decision.regime_context,
+                    modifiers=decision.modifiers,
+                    risk_warnings=decision.risk_warnings,
+                    explanation=explanation,
+                    explanation_source=source,
+                    explanation_model=model,
+                    diagnostics=[*decision.diagnostics, *explanation_diagnostics],
+                )
+            )
+        return sorted(recommendations, key=lambda item: item.combined_score, reverse=True)

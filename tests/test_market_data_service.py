@@ -1,0 +1,171 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+from investment_research.data.fundamental.market_data import MarketDataService, fetch_fred_macro_frame
+
+
+def price_frame(start="2024-01-01", periods=10):
+    index = pd.date_range(start, periods=periods, freq="B")
+    return pd.DataFrame(
+        {
+            "Open": range(100, 100 + periods),
+            "High": range(101, 101 + periods),
+            "Low": range(99, 99 + periods),
+            "Close": range(100, 100 + periods),
+            "Volume": range(1_000, 1_000 + periods),
+        },
+        index=index,
+    )
+
+
+class FakeYFinanceClient:
+    def __init__(self, frames=None, raises=False):
+        self.frames = frames or {}
+        self.raises = raises
+        self.calls = []
+
+    def download(self, symbol, start, end, progress=False, auto_adjust=False):
+        self.calls.append(
+            {
+                "symbol": symbol,
+                "start": start,
+                "end": end,
+                "progress": progress,
+                "auto_adjust": auto_adjust,
+            }
+        )
+        if self.raises:
+            raise RuntimeError("download failed")
+        return self.frames.get(symbol, pd.DataFrame()).copy()
+
+
+class MarketDataServiceTests(unittest.TestCase):
+    def test_price_cache_hit_avoids_second_download(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            client = FakeYFinanceClient({"SPY": price_frame()})
+            service = MarketDataService(cache_dir=tmpdir, yfinance_client=client)
+
+            first = service.fetch_price_history("SPY", "2024-01-01", "2024-02-01")
+            second = service.fetch_price_history("SPY", "2024-01-01", "2024-02-01")
+
+            self.assertFalse(first.empty)
+            self.assertFalse(second.empty)
+            self.assertEqual(len(client.calls), 1)
+            self.assertEqual(service.last_source_status["price:SPY"], "cache")
+            self.assertTrue(list(Path(tmpdir).glob("yfinance_SPY_*.parquet")))
+
+    def test_price_download_failure_returns_empty_frame_and_status(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = MarketDataService(cache_dir=tmpdir, yfinance_client=FakeYFinanceClient(raises=True))
+
+            frame = service.fetch_price_history("SPY", "2024-01-01", "2024-02-01")
+
+            self.assertTrue(frame.empty)
+            self.assertEqual(service.last_source_status["price:SPY"], "error")
+
+    def test_yfinance_multiindex_frame_is_normalized(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            index = pd.date_range("2024-01-01", periods=3, freq="B")
+            columns = pd.MultiIndex.from_product([["Open", "High", "Low", "Close"], ["SPY"]])
+            raw = pd.DataFrame(
+                [
+                    [100.0, 101.0, 99.0, 100.5],
+                    [101.0, 102.0, 100.0, 101.5],
+                    [102.0, 103.0, 101.0, 102.5],
+                ],
+                index=index,
+                columns=columns,
+            )
+            service = MarketDataService(cache_dir=tmpdir, yfinance_client=FakeYFinanceClient({"SPY": raw}))
+
+            frame = service.fetch_price_history("SPY", "2024-01-01", "2024-02-01")
+
+            self.assertEqual(list(frame.columns), ["Open", "High", "Low", "Close"])
+            self.assertAlmostEqual(frame["Close"].iloc[-1], 102.5)
+
+    def test_fred_cache_hit_avoids_second_csv_read(self):
+        calls = []
+
+        def fake_read_csv(url):
+            calls.append(url)
+            return pd.DataFrame(
+                {
+                    "observation_date": ["2024-01-31", "2024-02-29"],
+                    "DGS10": [4.0, 4.1],
+                }
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = MarketDataService(cache_dir=tmpdir, read_csv=fake_read_csv)
+
+            first = service.fetch_fred_series("DGS10", "2024-01-01", "2024-03-01")
+            second = service.fetch_fred_series("DGS10", "2024-01-01", "2024-03-01")
+
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(len(first), 2)
+            self.assertEqual(len(second), 2)
+            self.assertEqual(service.last_source_status["fred:DGS10"], "cache")
+
+    def test_malformed_fred_payload_returns_empty_series(self):
+        def fake_read_csv(_url):
+            return pd.DataFrame({"date": ["2024-01-31"], "value": [4.0]})
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = MarketDataService(cache_dir=tmpdir, read_csv=fake_read_csv)
+
+            series = service.fetch_fred_series("DGS10", "2024-01-01", "2024-03-01")
+
+            self.assertTrue(series.empty)
+            self.assertEqual(service.last_source_status["fred:DGS10"], "empty")
+
+    def test_get_regime_inputs_returns_frames_and_source_status(self):
+        def fake_read_csv(url):
+            series_id = url.split("id=")[-1]
+            values = {
+                "DGS10": [4.0, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6],
+                "DGS2": [3.8, 3.9, 4.0, 4.1, 4.1, 4.1, 4.1],
+                "FEDFUNDS": [5.0, 5.0, 5.0, 5.0, 5.1, 5.2, 5.3],
+            }
+            return pd.DataFrame(
+                {
+                    "observation_date": pd.date_range("2024-01-31", periods=7, freq="ME"),
+                    series_id: values[series_id],
+                }
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            client = FakeYFinanceClient({"SPY": price_frame(periods=220), "^VIX": price_frame(periods=220)})
+            service = MarketDataService(cache_dir=tmpdir, yfinance_client=client, read_csv=fake_read_csv)
+
+            market_data = service.get_regime_inputs("2024-08-01", include_macro=True)
+
+            self.assertFalse(market_data.price_frame.empty)
+            self.assertFalse(market_data.vix_frame.empty)
+            self.assertIsNotNone(market_data.macro_frame)
+            self.assertIn("yield_curve_slope", market_data.macro_frame.columns)
+            self.assertEqual(market_data.source_status["price:SPY"], "fetched")
+            self.assertEqual(market_data.source_status["fred:DGS10"], "fetched")
+
+    def test_standalone_fred_macro_frame_preserves_six_month_rate_change(self):
+        dates = pd.date_range("2024-01-31", periods=7, freq="ME")
+
+        def fake_read_csv(url):
+            series_id = url.split("id=")[-1]
+            payload = {
+                "DGS10": [4.0, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6],
+                "DGS2": [3.8, 3.9, 4.0, 4.1, 4.1, 4.1, 4.1],
+                "FEDFUNDS": [5.0, 5.0, 5.0, 5.0, 5.1, 5.2, 5.3],
+            }
+            return pd.DataFrame({"observation_date": dates, series_id: payload[series_id]})
+
+        frame = fetch_fred_macro_frame("2024-01-01", "2024-08-01", read_csv=fake_read_csv)
+
+        self.assertAlmostEqual(frame["yield_curve_slope"].iloc[-1], 0.5)
+        self.assertAlmostEqual(frame["rate_change_6m"].iloc[-1], 0.3)
+
+
+if __name__ == "__main__":
+    unittest.main()

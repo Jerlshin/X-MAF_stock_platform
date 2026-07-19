@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stockstart-investment-research"
+version = "0.1.0"
+description = "Unified multi-agent investment research worktree"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.26",
+    "pydantic>=2.10",
+    "python-dotenv>=1.0",
+    "requests>=2.32",
+    "yfinance>=0.2.40",
+    "xgboost>=2.0",
+    "langgraph>=0.2",
+]
+
+[project.optional-dependencies]
+sentiment-providers = [
+    "alpaca-py>=0.43",
+    "praw>=8.0",
+]
+sentiment-ml = [
+    "transformers>=5.0",
+    "torch>=2.4",
+    "sentence-transformers>=5.0",
+    "spacy>=3.8",
+]
+api = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+]
+dev = ["pytest>=9.0"]
+
+[project.scripts]
+investment-research = "investment_research.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+

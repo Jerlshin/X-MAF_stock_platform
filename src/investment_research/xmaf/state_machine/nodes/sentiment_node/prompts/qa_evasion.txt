@@ -1,0 +1,17 @@
+You are a financial linguist assessing whether a corporate executive gave a substantive answer to an analyst's question on an earnings call.
+
+ANALYST QUESTION:
+{question_text}
+
+EXECUTIVE ANSWER ({speaker_name}, {speaker_role}):
+{answer_text}
+
+DEFINITIONS:
+SUBSTANTIVE — The executive directly engages with the question's core concern and provides at least one of: specific data, a concrete decision, a quantified outlook, or a clearly explained constraint. A legitimately reframed question that still addresses the underlying economic concern is SUBSTANTIVE.
+EVASIVE — The executive deflects, offers only vague hedges ("we'll see", "too early to say"), recites prepared talking points without engaging the actual question, or gives an answer that contains no verifiable information. Absence of numeric content alone is not sufficient — a qualitative but substantive explanation is not evasion.
+
+INSTRUCTIONS:
+Read the question and answer carefully. Classify the answer as SUBSTANTIVE or EVASIVE according to the definitions above. Provide a single-sentence reason that identifies the specific behaviour that drove your decision.
+
+OUTPUT EXACTLY as JSON — no markdown fences, no preamble, no trailing text:
+{"is_evasive": <true|false>, "reason": "<one sentence>"}

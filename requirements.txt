@@ -1,0 +1,7 @@
+-e .
+
+# Optional full sentiment stack:
+# pip install -e ".[sentiment-providers,sentiment-ml]"
+# Optional API and development tools:
+# pip install -e ".[api,dev]"
+

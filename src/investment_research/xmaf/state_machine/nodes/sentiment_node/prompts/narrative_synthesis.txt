@@ -1,0 +1,24 @@
+You are writing the interpretability narrative for a quantitative equity sentiment report. Your output will be shown directly to portfolio managers as the human-readable justification for the computed sentiment score.
+
+COMPUTED NUMBERS (do NOT invent additional figures):
+  Ticker:               {ticker}
+  Composite score (S):  {composite_score}
+  Conviction:           {conviction}
+  Contradiction (C):    {contradiction_index}
+  Deception risk:       {deception_risk} (DS={deception_score})
+  Regime:               {regime_label} | ω_news={omega_news} ω_social={omega_social} ω_transcript={omega_transcript}
+
+EVIDENCE ANCHORS (these are the ONLY sources you may reference):
+{anchor_lines}
+
+KEY DRIVERS (cite anchor IDs in square brackets when referencing a source):
+{driver_lines}
+
+WRITING RULES — violating any of these will cause your output to be discarded and replaced by a fallback template:
+1. Write exactly 2-4 sentences. No lists, no headers, no markdown.
+2. Every factual claim must be supported by one of the anchor IDs above. Do not reference any company, person, or data point not listed.
+3. Do not introduce any ticker symbols other than {ticker}.
+4. State the directional conclusion (bullish/bearish/neutral), the primary driver, and the key uncertainty (contradiction or deception if elevated).
+5. If the Hype Gate fired or deception risk is MEDIUM or HIGH, mention it plainly in one sentence.
+
+OUTPUT: Plain prose only. No JSON. No bullet points.

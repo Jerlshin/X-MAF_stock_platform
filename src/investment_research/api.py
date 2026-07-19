@@ -1,0 +1,211 @@
+"""FastAPI application for the StockStartAI investment research UI."""
+
+from __future__ import annotations
+
+import multiprocessing
+import os
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from investment_research.orchestration.live_runner import (
+    available_market_tickers,
+    normalize_market,
+    parse_tickers,
+    run_live_pipeline,
+)
+from investment_research.paths import RUNTIME_REPORT_ROOT, UI_ROOT
+
+
+app = FastAPI(title="StockStartAI Investment Research System")
+app.mount("/ui", StaticFiles(directory=UI_ROOT), name="ui")
+
+
+class ReportRequest(BaseModel):
+    tickers: list[str] = Field(default_factory=list)
+    market: str = "US"
+    horizon: str = "long_term"
+    refresh_data: bool = True
+    include_macro: bool = True
+    sentiment_lookback_days: int = Field(default=7, ge=1, le=30)
+    enable_llm_explanations: bool = False
+    model_feature_panel: str | None = None
+
+
+def _model_dump(value: Any) -> dict[str, Any]:
+    if hasattr(value, "model_dump"):
+        try:
+            return value.model_dump(mode="json")
+        except TypeError:
+            return value.model_dump()
+    if hasattr(value, "dict"):
+        return value.dict()
+    if hasattr(value, "to_dict"):
+        return value.to_dict()
+    if hasattr(value, "__dict__"):
+        return dict(value.__dict__)
+    return {"value": str(value)}
+
+
+def _serialize_pipeline_result(
+    result: Any,
+    *,
+    fallback_market: str,
+    fallback_horizon: str,
+) -> dict[str, Any]:
+    state = result.final_state
+    return {
+        "run_id": result.run_id,
+        "market": state.get("market", fallback_market),
+        "horizon": state.get("horizon", fallback_horizon),
+        "download_url": f"/api/report/{result.run_id}/download",
+        "report_path": str(result.report_path) if result.report_path else None,
+        "report_markdown": result.report_markdown,
+        "source_status": result.source_status,
+        "diagnostics": state.get("diagnostics", []),
+        "errors": state.get("errors", {}),
+        "regime": _model_dump(state.get("regime_output")) if state.get("regime_output") else None,
+        "sentiment": {
+            ticker: _model_dump(output)
+            for ticker, output in state.get("sentiment_outputs", {}).items()
+        },
+        "fundamentals": [_model_dump(item) for item in state.get("fundamental_outputs", [])],
+        "recommendations": [_model_dump(item) for item in state.get("combined_recommendations", [])],
+    }
+
+
+def _report_worker(send_connection: Any, pipeline_kwargs: dict[str, Any]) -> None:
+    """Run native model code outside the long-lived FastAPI process."""
+
+    try:
+        result = run_live_pipeline(**pipeline_kwargs)
+        payload = _serialize_pipeline_result(
+            result,
+            fallback_market=str(pipeline_kwargs["market"]),
+            fallback_horizon=str(pipeline_kwargs["horizon"]),
+        )
+        send_connection.send({"ok": True, "payload": payload})
+    except BaseException as exc:
+        send_connection.send(
+            {
+                "ok": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+        )
+    finally:
+        send_connection.close()
+
+
+def _report_timeout_seconds() -> float:
+    raw_value = os.getenv("INVESTMENT_RESEARCH_REPORT_TIMEOUT_SECONDS", "900")
+    try:
+        return max(30.0, float(raw_value))
+    except (TypeError, ValueError):
+        return 900.0
+
+
+def _run_pipeline_isolated(pipeline_kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Return a report payload while containing any native worker abort."""
+
+    context = multiprocessing.get_context("spawn")
+    receive_connection, send_connection = context.Pipe(duplex=False)
+    process = context.Process(
+        target=_report_worker,
+        args=(send_connection, pipeline_kwargs),
+        name="investment-report-worker",
+    )
+    process.start()
+    send_connection.close()
+
+    message: dict[str, Any] | None = None
+    timed_out = False
+    try:
+        if receive_connection.poll(_report_timeout_seconds()):
+            try:
+                message = receive_connection.recv()
+            except EOFError:
+                message = None
+        else:
+            timed_out = True
+    finally:
+        receive_connection.close()
+
+    if timed_out and process.is_alive():
+        process.terminate()
+    process.join(timeout=10)
+    if process.is_alive():
+        process.kill()
+        process.join(timeout=5)
+    exit_code = process.exitcode
+    process.close()
+
+    if timed_out:
+        raise RuntimeError("Report worker exceeded the configured timeout.")
+    if message is None:
+        raise RuntimeError(f"Report worker terminated unexpectedly (exit code {exit_code}).")
+    if not message.get("ok"):
+        raise RuntimeError(str(message.get("error") or "Report worker failed."))
+    return dict(message["payload"])
+
+
+@app.get("/", response_class=FileResponse)
+def index() -> FileResponse:
+    return FileResponse(UI_ROOT / "index.html", media_type="text/html")
+
+
+@app.get("/api/tickers")
+def tickers(market: str = "US") -> dict[str, Any]:
+    try:
+        normalized_market = normalize_market(market)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ticker_rows = available_market_tickers(normalized_market)
+    return {"market": normalized_market, "tickers": ticker_rows, "count": len(ticker_rows)}
+
+
+@app.post("/api/report")
+def create_report(request: ReportRequest) -> dict[str, Any]:
+    try:
+        market = normalize_market(request.market)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    tickers = parse_tickers(request.tickers, market=market)
+    if not tickers:
+        raise HTTPException(status_code=400, detail="At least one ticker is required.")
+    if len(tickers) > 25:
+        raise HTTPException(status_code=400, detail="Select 25 or fewer tickers.")
+
+    pipeline_kwargs = {
+        "tickers": tickers,
+        "market": market,
+        "horizon": request.horizon,
+        "refresh_data": request.refresh_data,
+        "allow_cache_fallback": True,
+        "include_macro": request.include_macro,
+        "model_feature_panel": request.model_feature_panel or None,
+        "sentiment_lookback_days": request.sentiment_lookback_days,
+        "enable_llm_explanations": request.enable_llm_explanations,
+    }
+    try:
+        return _run_pipeline_isolated(pipeline_kwargs)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/report/{run_id}/download")
+def download_report(run_id: str) -> FileResponse:
+    safe_run_id = "".join(char for char in run_id if char.isalnum() or char in "-_.")
+    path = RUNTIME_REPORT_ROOT / "orchestrator" / f"{safe_run_id}.md"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return FileResponse(path, filename=path.name, media_type="text/markdown")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)
