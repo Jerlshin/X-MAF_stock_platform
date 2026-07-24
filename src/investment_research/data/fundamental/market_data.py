@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -20,6 +21,11 @@ REGIME_FRED_SERIES = {
     "DGS10": "dgs10",
     "DGS2": "dgs2",
     "FEDFUNDS": "fed_funds",
+}
+
+MARKET_REGIME_SYMBOLS = {
+    "US": {"benchmark": "SPY", "volatility": "^VIX", "macro_provider": "fred"},
+    "INDIA": {"benchmark": "^NSEI", "volatility": "^INDIAVIX", "macro_provider": "rbi"},
 }
 
 
@@ -130,6 +136,86 @@ def _build_macro_frame(series_by_name: dict[str, pd.Series]) -> pd.DataFrame:
     return frame
 
 
+def _normalized_market(value: str | None) -> str:
+    market = str(value or "US").strip().upper()
+    return {"IN": "INDIA", "NSE": "INDIA", "USA": "US"}.get(market, market)
+
+
+def regime_symbols_for_market(market: str | None) -> dict[str, str]:
+    """Return explicit market-native symbols and macro provider configuration."""
+
+    normalized = _normalized_market(market)
+    try:
+        return dict(MARKET_REGIME_SYMBOLS[normalized])
+    except KeyError as exc:
+        raise ValueError(f"Unsupported regime market: {market!r}") from exc
+
+
+def _find_column(frame: pd.DataFrame, aliases: tuple[str, ...]) -> str | None:
+    normalized = {
+        str(column).strip().lower().replace(" ", "_").replace("-", "_"): str(column)
+        for column in frame.columns
+    }
+    for alias in aliases:
+        if alias in normalized:
+            return normalized[alias]
+    return None
+
+
+def read_rbi_macro_frame(
+    path: str | Path,
+    start: str | date | pd.Timestamp,
+    end: str | date | pd.Timestamp,
+) -> pd.DataFrame:
+    """Read an RBI/DBIE export without silently substituting US macro data.
+
+    The file may contain just the policy repo rate. Ten-year and two-year
+    government yields are optional; when present they enable the macro-growth
+    curve classification. Expected aliases are documented in the README.
+    """
+
+    source = Path(path).expanduser()
+    frame = pd.read_csv(source)
+    date_column = _find_column(frame, ("date", "observation_date", "effective_date"))
+    repo_column = _find_column(frame, ("repo_rate", "policy_repo_rate", "policy_rate"))
+    if date_column is None or repo_column is None:
+        raise ValueError("RBI macro CSV requires date and repo_rate columns.")
+
+    index = pd.to_datetime(frame[date_column], errors="coerce")
+    macro = pd.DataFrame(index=index)
+    macro["repo_rate"] = pd.to_numeric(frame[repo_column], errors="coerce").to_numpy()
+
+    ten_year_column = _find_column(
+        frame,
+        ("ten_year_yield", "10y_yield", "india_10y_yield", "gsec_10y_yield"),
+    )
+    two_year_column = _find_column(
+        frame,
+        ("two_year_yield", "2y_yield", "india_2y_yield", "gsec_2y_yield"),
+    )
+    if ten_year_column is not None:
+        macro["india_10y_yield"] = pd.to_numeric(frame[ten_year_column], errors="coerce").to_numpy()
+    if two_year_column is not None:
+        macro["india_2y_yield"] = pd.to_numeric(frame[two_year_column], errors="coerce").to_numpy()
+
+    macro = macro[~macro.index.isna()].sort_index().dropna(how="all")
+    start_ts = _to_timestamp(start)
+    end_ts = _to_timestamp(end)
+    macro = macro[(macro.index >= start_ts) & (macro.index <= end_ts)]
+    if macro.empty:
+        return macro
+
+    repo = macro["repo_rate"].dropna().sort_index()
+    macro["rate_change_6m"] = [
+        _rate_change_6m(repo, pd.Timestamp(index_value)) for index_value in macro.index
+    ]
+    if {"india_10y_yield", "india_2y_yield"}.issubset(macro.columns):
+        macro["yield_curve_slope"] = macro["india_10y_yield"] - macro["india_2y_yield"]
+    else:
+        macro["yield_curve_slope"] = np.nan
+    return macro
+
+
 def download_fred_series(
     series_id: str,
     start: str | date | pd.Timestamp,
@@ -173,6 +259,7 @@ class MarketDataService:
         now_func: Callable[[], datetime] | None = None,
         price_ttl_days: int = 1,
         fred_ttl_days: int = 1,
+        india_macro_path: str | Path | None = None,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else _default_cache_dir()
         self.yfinance_client = yfinance_client
@@ -180,6 +267,8 @@ class MarketDataService:
         self.now_func = now_func or (lambda: datetime.now(timezone.utc))
         self.price_ttl_days = price_ttl_days
         self.fred_ttl_days = fred_ttl_days
+        configured_india_macro = india_macro_path or os.getenv("INVESTMENT_RESEARCH_INDIA_MACRO_PATH")
+        self.india_macro_path = Path(configured_india_macro).expanduser() if configured_india_macro else None
         self.last_source_status: dict[str, str] = {}
 
     def _cache_path(self, namespace: str, key: str, start: str | date | pd.Timestamp, end: str | date | pd.Timestamp) -> Path:
@@ -296,12 +385,36 @@ class MarketDataService:
         }
         return _build_macro_frame(series)
 
+    def fetch_india_regime_macro_frame(
+        self,
+        start: str | date | pd.Timestamp,
+        end: str | date | pd.Timestamp,
+    ) -> pd.DataFrame:
+        """Load a user-supplied official RBI/DBIE export, or fail visibly."""
+
+        status_key = "rbi:policy_rates"
+        if self.india_macro_path is None:
+            self.last_source_status[status_key] = "unavailable:configure_INVESTMENT_RESEARCH_INDIA_MACRO_PATH"
+            return pd.DataFrame()
+        if not self.india_macro_path.exists():
+            self.last_source_status[status_key] = "error:file_not_found"
+            return pd.DataFrame()
+        try:
+            frame = read_rbi_macro_frame(self.india_macro_path, start, end)
+        except Exception as exc:
+            log.warning("RBI macro data read failed for %s: %s", self.india_macro_path, exc)
+            self.last_source_status[status_key] = f"error:{type(exc).__name__}"
+            return pd.DataFrame()
+        self.last_source_status[status_key] = "file" if not frame.empty else "empty"
+        return frame
+
     def get_regime_inputs(
         self,
         as_of_date: str | date | pd.Timestamp | None = None,
         *,
-        benchmark_symbol: str = "SPY",
-        vix_symbol: str = "^VIX",
+        market: str = "US",
+        benchmark_symbol: str | None = None,
+        vix_symbol: str | None = None,
         include_macro: bool = False,
         lookback_days: int = 520,
         macro_lookback_months: int = 18,
@@ -309,13 +422,23 @@ class MarketDataService:
         """Return normalized frames needed by the regime classifier."""
 
         self.last_source_status = {}
+        normalized_market = _normalized_market(market)
+        market_config = regime_symbols_for_market(normalized_market)
+        resolved_benchmark = benchmark_symbol or market_config["benchmark"]
+        resolved_vix = vix_symbol or market_config["volatility"]
         end = _to_timestamp(as_of_date) + pd.Timedelta(days=1) if as_of_date is not None else pd.Timestamp.today().normalize()
         price_start = end - pd.Timedelta(days=lookback_days)
         macro_start = end - pd.DateOffset(months=macro_lookback_months)
 
-        price_frame = self.fetch_price_history(benchmark_symbol, price_start, end)
-        vix_frame = self.fetch_price_history(vix_symbol, price_start, end)
-        macro_frame = self.fetch_regime_macro_frame(macro_start, end) if include_macro else None
+        price_frame = self.fetch_price_history(resolved_benchmark, price_start, end)
+        vix_frame = self.fetch_price_history(resolved_vix, price_start, end)
+        macro_frame = None
+        if include_macro:
+            if market_config["macro_provider"] == "fred":
+                macro_frame = self.fetch_regime_macro_frame(macro_start, end)
+            elif market_config["macro_provider"] == "rbi":
+                macro_frame = self.fetch_india_regime_macro_frame(macro_start, end)
+        self.last_source_status["regime:market"] = normalized_market
         return RegimeMarketData(
             price_frame=price_frame,
             vix_frame=vix_frame,

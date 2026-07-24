@@ -29,11 +29,17 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
             fundamental_outputs=list(state.get("fundamental_outputs", [])),
             sentiment_outputs=state.get("sentiment_outputs", {}),
             regime_output=state.get("regime_output"),
+            ownership_outputs=state.get("ownership_overlays", {}),
             investment_horizon=state.get("horizon", "short_term"),
+            evidence_context=state.get("recommendation_evidence_context"),
         )
     except Exception as exc:
         errors.setdefault("__combiner__", []).append(f"combiner_node: {exc}")
 
+    for recommendation in outputs:
+        for item in getattr(recommendation, "diagnostics", []) or []:
+            if str(item).startswith("combiner_llm"):
+                diagnostics.append(f"combiner_node:{recommendation.ticker}:{item}")
     diagnostics.append(f"combiner_node: combined {len(outputs)}/{len(state.get('fundamental_outputs', []))} recommendations")
 
     next_state: StockOrchestratorState = dict(state)

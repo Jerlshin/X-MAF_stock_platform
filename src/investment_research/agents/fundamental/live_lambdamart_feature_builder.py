@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -24,6 +24,14 @@ from investment_research.data.fundamental.datasetBuilder import (
     build_regime_feature_frame,
 )
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.data.fundamental.factor_definitions import derive_statement_factors
+from investment_research.data.fundamental.india_bhavcopy_stores import (
+    compute_price_feature_snapshot,
+    normalize_external_price_history,
+)
+from investment_research.data.fundamental.market_data import MarketDataService
+from investment_research.data.ownership.model_features import enrich_panel_with_ownership
+from investment_research.data.ownership.store import OwnershipStore
 
 
 DEFAULT_LIVE_REGIME_COLUMNS = (
@@ -36,6 +44,9 @@ DEFAULT_LIVE_REGIME_COLUMNS = (
     "regime_fed_funds_rate",
     "regime_fed_funds_12m_change",
 )
+DEFAULT_PRICE_LOOKBACK_DAYS = 550
+MAX_LIVE_PRICE_AGE_DAYS = 10
+PriceHistoryLoader = Callable[[str, str, str], pd.DataFrame]
 
 
 def _as_timestamp(value: Any | None) -> pd.Timestamp | None:
@@ -190,6 +201,10 @@ def _snapshot_base_metrics(snapshot: FundamentalSnapshot) -> dict[str, Any]:
     enterprise_value = market_cap + total_debt - cash
     eps_growth = _growth(net_income_series[0], net_income_series[1]) if len(net_income_series) >= 2 else np.nan
 
+    factor_inputs = dict(derived)
+    factor_inputs["market_cap"] = market_cap
+    statement_factors = derive_statement_factors(factor_inputs, sector=snapshot.sector)
+
     return {
         "sector": snapshot.sector or "Unknown",
         "market_cap": market_cap,
@@ -216,10 +231,11 @@ def _snapshot_base_metrics(snapshot: FundamentalSnapshot) -> dict[str, Any]:
         "revenue_ttm": revenue,
         "net_income_ttm": net_income,
         "fcf_ttm": free_cash_flow,
+        **statement_factors,
     }
 
 
-def _snapshot_to_lambdamart_row(snapshot: FundamentalSnapshot, rebalance_date: pd.Timestamp) -> dict[str, Any]:
+def build_snapshot_factor_row(snapshot: FundamentalSnapshot, rebalance_date: pd.Timestamp) -> dict[str, Any]:
     base_metrics = _snapshot_base_metrics(snapshot)
     factors = build_alpha_factors(base_metrics)
     sector = str(base_metrics.get("sector") or snapshot.sector or "Unknown")
@@ -234,9 +250,67 @@ def _snapshot_to_lambdamart_row(snapshot: FundamentalSnapshot, rebalance_date: p
         "query_id": query_id,
         "query_id_mkt": f"{query_id}_{market}",
         "query_id_sector": f"{query_id}_{market}_{sector}",
+        "fundamental_available_at": _as_timestamp(snapshot.as_of_date),
+        "fundamental_period_end": _as_timestamp(snapshot.fiscal_period_end),
         "market_cap": base_metrics["market_cap"],
         **factors,
     }
+
+
+def _attach_price_features(
+    frame: pd.DataFrame,
+    histories: Mapping[str, pd.DataFrame],
+    *,
+    as_of_date: pd.Timestamp,
+    maximum_price_age_days: int,
+) -> tuple[pd.DataFrame, tuple[str, ...]]:
+    enriched = frame.copy()
+    normalized_histories = {
+        str(ticker).strip().upper(): history for ticker, history in histories.items()
+    }
+    failures: list[str] = []
+    payloads: list[dict[str, Any]] = []
+    for row in enriched.itertuples(index=False):
+        ticker = str(row.ticker).strip().upper()
+        history = normalized_histories.get(ticker)
+        try:
+            snapshot = compute_price_feature_snapshot(
+                normalize_external_price_history(history),
+                as_of_date,
+            )
+        except Exception as exc:
+            failures.append(f"{ticker}:{type(exc).__name__}")
+            payloads.append({})
+            continue
+        if not snapshot.features or snapshot.as_of_date is None:
+            failures.append(f"{ticker}:empty")
+            payloads.append({})
+            continue
+        age = int((as_of_date - snapshot.as_of_date).days)
+        if age > maximum_price_age_days:
+            failures.append(f"{ticker}:stale_{age}d")
+            payloads.append({})
+            continue
+        payloads.append(
+            {
+                **snapshot.features,
+                "price_feature_as_of_date": snapshot.as_of_date,
+                "price_as_of_date": snapshot.as_of_date,
+                "price_adjustment_status": snapshot.adjustment_status,
+            }
+        )
+    price_frame = pd.DataFrame(payloads, index=enriched.index)
+    for column in price_frame.columns:
+        enriched[column] = price_frame[column]
+    return enriched, tuple(failures)
+
+
+def _contract_needs_price_history(contract: LambdamartFeatureContract) -> bool:
+    return any(
+        column.startswith(("price_momentum_", "price_volatility_", "price_drawdown_"))
+        or column in {"price_close", "price_to_50dma", "price_to_200dma", "avg_volume_3m", "volume_trend_1m_12m"}
+        for column in contract.feature_columns
+    )
 
 
 def _attach_regime_features(
@@ -292,6 +366,9 @@ def build_live_lambdamart_feature_frame(
     regime_frame: pd.DataFrame | None = None,
     fetch_regime_features: bool = False,
     market: str | None = "US",
+    price_history_by_ticker: Mapping[str, pd.DataFrame] | None = None,
+    maximum_price_age_days: int = MAX_LIVE_PRICE_AGE_DAYS,
+    ownership_store: OwnershipStore | None = None,
 ) -> pd.DataFrame:
     """
     Convert live fundamental snapshots into a LambdaMART-compatible feature panel.
@@ -308,9 +385,19 @@ def build_live_lambdamart_feature_frame(
         raise ValueError("At least one FundamentalSnapshot is required.")
 
     rebalance_date = _resolve_as_of_date(snapshot_list, as_of_date)
-    rows = [_snapshot_to_lambdamart_row(snapshot, rebalance_date) for snapshot in snapshot_list]
+    rows = [build_snapshot_factor_row(snapshot, rebalance_date) for snapshot in snapshot_list]
     frame = pd.DataFrame(rows)
     frame["rebalance_date"] = pd.to_datetime(frame["rebalance_date"]).dt.normalize()
+
+    if price_history_by_ticker is not None:
+        frame, _ = _attach_price_features(
+            frame,
+            price_history_by_ticker,
+            as_of_date=rebalance_date,
+            maximum_price_age_days=maximum_price_age_days,
+        )
+    if ownership_store is not None:
+        frame = enrich_panel_with_ownership(frame, ownership_store)
 
     frame = add_sector_relative_features(frame)
     frame = _attach_regime_features(
@@ -321,7 +408,11 @@ def build_live_lambdamart_feature_frame(
     )
 
     contract = _resolve_contract(feature_contract, market)
-    return contract.align_frame(frame, fill_missing_features=True, include_extra_columns=False)
+    return contract.align_frame(
+        frame,
+        fill_missing_features=True,
+        include_extra_columns=price_history_by_ticker is not None or ownership_store is not None,
+    )
 
 
 @dataclass(frozen=True)
@@ -334,9 +425,14 @@ class LiveFeatureFrame:
     peer_count: int
     requested_count: int
     diagnostics: tuple[str, ...] = ()
+    blocking_reasons: tuple[str, ...] = ()
 
     def is_scorable(self, minimum_row_coverage: float = MIN_LIVE_FEATURE_COVERAGE) -> bool:
-        return not self.frame.empty and self.coverage.is_sufficient(minimum_row_coverage)
+        return (
+            not self.blocking_reasons
+            and not self.frame.empty
+            and self.coverage.is_sufficient(minimum_row_coverage)
+        )
 
 
 def build_live_model_frame(
@@ -348,6 +444,11 @@ def build_live_model_frame(
     feature_contract: LambdamartFeatureContract | None = None,
     regime_frame: pd.DataFrame | None = None,
     fetch_regime_features: bool = False,
+    market_data_service: MarketDataService | None = None,
+    price_history_loader: PriceHistoryLoader | None = None,
+    price_history_by_ticker: Mapping[str, pd.DataFrame] | None = None,
+    maximum_price_age_days: int = MAX_LIVE_PRICE_AGE_DAYS,
+    ownership_store: OwnershipStore | None = None,
 ) -> LiveFeatureFrame:
     """
     Build live features over a peer universe, then narrow to the requested tickers.
@@ -362,6 +463,34 @@ def build_live_model_frame(
     snapshot_list = list(snapshots)
     requested = [str(ticker).strip().upper() for ticker in requested_tickers if str(ticker).strip()]
     requested_set = set(requested)
+    contract = _resolve_contract(feature_contract, market)
+    diagnostics: list[str] = []
+    blocking_reasons: list[str] = []
+
+    if _contract_needs_price_history(contract) and price_history_by_ticker is None:
+        if price_history_loader is None:
+            service = market_data_service or MarketDataService()
+            price_history_loader = service.fetch_price_history
+        decision = _resolve_as_of_date(snapshot_list, as_of_date)
+        start = (decision - pd.Timedelta(days=DEFAULT_PRICE_LOOKBACK_DAYS)).date().isoformat()
+        end = (decision + pd.Timedelta(days=1)).date().isoformat()
+        loaded_histories: dict[str, pd.DataFrame] = {}
+        failures: list[str] = []
+        for snapshot in snapshot_list:
+            ticker = str(snapshot.ticker).strip().upper()
+            try:
+                loaded_histories[ticker] = price_history_loader(ticker, start, end)
+            except Exception as exc:
+                failures.append(f"{ticker}:{type(exc).__name__}")
+        price_history_by_ticker = loaded_histories
+        if failures:
+            diagnostics.append(f"live_features: price history unavailable for {failures}")
+
+    needs_ownership = any(column.startswith("ownership_") for column in contract.feature_columns)
+    if needs_ownership and ownership_store is None:
+        reason = "phase-5 ownership contract has no point-in-time ownership store"
+        blocking_reasons.append(reason)
+        diagnostics.append(f"live_features: {reason}; model score withheld")
 
     full_frame = build_live_lambdamart_feature_frame(
         snapshot_list,
@@ -370,20 +499,33 @@ def build_live_model_frame(
         regime_frame=regime_frame,
         fetch_regime_features=fetch_regime_features,
         market=market,
+        price_history_by_ticker=price_history_by_ticker,
+        maximum_price_age_days=maximum_price_age_days,
+        ownership_store=ownership_store,
     )
-    contract = _resolve_contract(feature_contract, market)
 
     narrowed = full_frame[full_frame["ticker"].astype(str).str.upper().isin(requested_set)].copy()
     coverage = contract.measure_coverage(narrowed)
     peer_count = int(len(full_frame)) - int(len(narrowed))
 
-    diagnostics: list[str] = [
+    diagnostics.append(
         f"live_features: built over {len(full_frame)} rows "
         f"({len(narrowed)} requested + {peer_count} peers); {coverage.summary()}"
-    ]
+    )
     missing_requested = sorted(requested_set - set(narrowed["ticker"].astype(str).str.upper()))
     if missing_requested:
         diagnostics.append(f"live_features: no snapshot for {missing_requested}")
+    if needs_ownership and ownership_store is not None and "ownership_evidence_available" in narrowed:
+        missing_evidence = narrowed.loc[
+            pd.to_numeric(narrowed["ownership_evidence_available"], errors="coerce")
+            .fillna(0.0)
+            .le(0.0),
+            "ticker",
+        ].astype(str).tolist()
+        if missing_evidence:
+            reason = f"point-in-time ownership evidence missing for {sorted(missing_evidence)}"
+            blocking_reasons.append(reason)
+            diagnostics.append(f"live_features: {reason}; model score withheld")
     if not coverage.is_sufficient():
         diagnostics.append(
             f"live_features: coverage {coverage.min_row_coverage:.2f} below "
@@ -397,4 +539,5 @@ def build_live_model_frame(
         peer_count=peer_count,
         requested_count=len(narrowed),
         diagnostics=tuple(diagnostics),
+        blocking_reasons=tuple(blocking_reasons),
     )

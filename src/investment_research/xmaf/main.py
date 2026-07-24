@@ -19,7 +19,7 @@ import logging.config
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dotenv import load_dotenv
+from investment_research.environment import load_project_environment
 from investment_research.paths import (
     CONFIG_ROOT,
     LOG_ROOT,
@@ -35,7 +35,7 @@ LOG_PATH = LOG_DIR / "xmaf.log"
 def _load_environment() -> None:
     """Load local credentials without overriding explicitly exported values."""
 
-    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    load_project_environment()
 
 
 def _setup_logging() -> None:

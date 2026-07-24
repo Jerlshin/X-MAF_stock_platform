@@ -11,17 +11,26 @@ MIN_SECTOR_PEER_COUNT = 5
 MIN_DIMENSION_METRIC_RATIO = 0.5
 
 DIMENSION_WEIGHTS = {
-    "quality": 0.35,
-    "growth": 0.25,
-    "safety": 0.25,
+    "quality": 0.25,
+    "growth": 0.20,
+    "safety": 0.20,
     "valuation": 0.15,
+    "investment": 0.20,
 }
 
 DIMENSION_METRICS = {
-    "quality": ["roe", "operating_margin", "fcf_conversion", "ocf_to_ebitda"],
+    "quality": [
+        "roe",
+        "operating_margin",
+        "fcf_conversion",
+        "ocf_to_ebitda",
+        "accruals",
+        "piotroski_f_score",
+    ],
     "growth": ["revenue_cagr_3y", "fcf_cagr_3y", "revenue_acceleration"],
-    "safety": ["debt_to_equity", "current_ratio", "net_debt_to_ebitda"],
-    "valuation": ["price_to_fcf", "pe_ratio", "pb_ratio"],
+    "safety": ["debt_to_equity", "current_ratio", "net_debt_to_ebitda", "altman_z"],
+    "valuation": ["price_to_fcf", "pe_ratio", "pb_ratio", "dividend_yield", "buyback_yield"],
+    "investment": ["total_asset_growth", "capex_intensity", "shares_outstanding_change"],
 }
 
 LOWER_IS_BETTER_METRICS = {
@@ -30,6 +39,10 @@ LOWER_IS_BETTER_METRICS = {
     "price_to_fcf",
     "pe_ratio",
     "pb_ratio",
+    "accruals",
+    "total_asset_growth",
+    "capex_intensity",
+    "shares_outstanding_change",
 }
 
 CORE_FIELDS = [
@@ -67,5 +80,12 @@ METRIC_DISPLAY_NAMES = {
     "price_to_fcf": "Price / FCF",
     "pe_ratio": "P / E",
     "pb_ratio": "P / B",
+    "total_asset_growth": "Total Asset Growth",
+    "capex_intensity": "Capital Expenditure / Revenue",
+    "accruals": "Accruals / Average Assets",
+    "shares_outstanding_change": "Shares Outstanding Change",
+    "dividend_yield": "Dividend Yield",
+    "buyback_yield": "Net Buyback Yield",
+    "piotroski_f_score": "Piotroski F-Score",
+    "altman_z": "Altman Z-Score",
 }
-

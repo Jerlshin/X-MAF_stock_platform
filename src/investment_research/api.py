@@ -81,6 +81,11 @@ def _report_worker(send_connection: Any, pipeline_kwargs: dict[str, Any]) -> Non
     """Run native model code outside the long-lived FastAPI process."""
 
     try:
+        # Spawned workers do not necessarily inherit dotenv side effects from
+        # alternate ASGI launchers, so load before any feeder is constructed.
+        from investment_research.environment import load_project_environment
+
+        load_project_environment()
         result = run_live_pipeline(**pipeline_kwargs)
         payload = _serialize_pipeline_result(
             result,

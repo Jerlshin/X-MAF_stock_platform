@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "markets": {
+    "US": {
+      "artifact_status": "quarantined",
+      "max_panel_age_days": 120,
+      "reason_codes": [
+        "us_v2_current_metadata_leakage",
+        "us_v2_survivorship_unverified"
+      ],
+      "required_runtime_lineage_columns": [],
+      "required_training_lineage_columns": [
+        "fundamental_period_end",
+        "fundamental_available_at",
+        "price_as_of_date",
+        "membership_effective_from",
+        "membership_effective_to",
+        "membership_available_at",
+        "sector_as_of_date",
+        "sector_available_at"
+      ]
+    },
+    "INDIA": {
+      "artifact_status": "conditional",
+      "max_panel_age_days": 120,
+      "reason_codes": [
+        "prepared_panel_requires_freshness_gate"
+      ],
+      "required_runtime_lineage_columns": [
+        "price_as_of_date"
+      ],
+      "required_training_lineage_columns": [
+        "price_as_of_date",
+        "membership_effective_from",
+        "membership_effective_to",
+        "membership_available_at",
+        "sector_as_of_date"
+      ]
+    }
+  }
+}

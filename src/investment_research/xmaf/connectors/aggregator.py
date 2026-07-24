@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal, IngestionRequest
 from .feeders import (
     AlpacaNewsFeeder,
+    ExaNewsFeeder,
     FMPTranscriptFeeder,
     RedditSocialFeeder,
     YFinanceNewsFeeder,
@@ -35,18 +36,44 @@ class UnifiedDataFeeder:
     """
 
     def __init__(self, feeders: Optional[List[BaseFeeder]] = None) -> None:
-        self._feeders: List[BaseFeeder] = feeders or [
+        self._feeders: List[BaseFeeder] = list(feeders) if feeders is not None else [
             AlpacaNewsFeeder(),
             YFinanceNewsFeeder(),
+            ExaNewsFeeder(),
             RedditSocialFeeder(),
             FMPTranscriptFeeder(),
         ]
+        self.last_source_status: Dict[str, dict] = {}
+
+    @staticmethod
+    def _market_for_ticker(ticker: str) -> str:
+        normalized = ticker.upper().strip()
+        return "INDIA" if normalized.endswith((".NS", ".BO")) else "US"
 
     def fetch_all(self, request: IngestionRequest) -> List[IngestedSignal]:
         raw_stream: List[IngestedSignal] = []
+        self.last_source_status = {}
+        market = self._market_for_ticker(request.ticker)
         for feeder in self._feeders:
+            # Alpaca's news API and the configured FMP transcript endpoint are
+            # US-symbol scoped. Avoid predictable invalid calls for NSE/BSE
+            # tickers while retaining Yahoo, EXA, and Reddit coverage.
+            if market == "INDIA" and feeder.source_name in {"alpaca", "fmp"}:
+                self.last_source_status[feeder.source_name] = {
+                    "status": "skipped",
+                    "count": 0,
+                    "reason": "market_not_supported_for_india_symbol",
+                }
+                continue
             # safe_fetch never raises — a dead source degrades to [].
-            raw_stream.extend(feeder.safe_fetch(request))
+            payloads = feeder.safe_fetch(request)
+            raw_stream.extend(payloads)
+            status = getattr(feeder, "last_fetch_status", None) or {
+                "status": "loaded" if payloads else "empty",
+                "count": len(payloads),
+                "reason": "",
+            }
+            self.last_source_status[feeder.source_name] = dict(status)
 
         logger.info(
             "UnifiedDataFeeder: %d raw signals before dedup for %s.",

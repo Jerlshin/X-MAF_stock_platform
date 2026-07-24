@@ -140,6 +140,35 @@ def load_cached_peer_snapshots(
     ]
 
 
+def load_cached_market_snapshots(
+    *,
+    market: str | None,
+    db_path: str | Path,
+    exclude_tickers: Iterable[str] = (),
+    max_age_days: int | None = DEFAULT_PEER_SNAPSHOT_MAX_AGE_DAYS,
+    today: date | None = None,
+) -> list[FundamentalSnapshot]:
+    """Load every fresh cached snapshot for deterministic peer scoring.
+
+    Unlike ``load_cached_peer_snapshots``, this is not tied to whether a
+    LambdaMART contract is snapshot-derivable. India still benefits from a
+    stable fundamental comparison universe even though its saved model uses a
+    price/technical feature contract.
+    """
+
+    normalized_market = normalize_contract_market(market)
+    excluded = {str(ticker).strip().upper() for ticker in exclude_tickers}
+    reference_day = today or date.today()
+    store = SnapshotStore(str(db_path))
+    return [
+        snapshot
+        for snapshot in store.load_latest_snapshots()
+        if normalize_contract_market(snapshot.market) == normalized_market
+        and str(snapshot.ticker).strip().upper() not in excluded
+        and _is_fresh(snapshot, max_age_days, reference_day)
+    ]
+
+
 def merge_snapshot_universe(
     primary: Sequence[FundamentalSnapshot],
     peers: Sequence[FundamentalSnapshot],

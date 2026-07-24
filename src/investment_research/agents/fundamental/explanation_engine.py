@@ -42,14 +42,18 @@ def _confidence(row: Dict[str, Any]) -> str:
 
     age_days = row.get("source_freshness", {}).get("annual_statement_age_days")
     if isinstance(age_days, int) and age_days > 540:
-        score -= 20.0
-    elif isinstance(age_days, int) and age_days > 365:
-        score -= 10.0
+        return "low"
+    if isinstance(age_days, int) and age_days > 365:
+        score = min(score - 10.0, 74.0)
+
+    # A market-wide fallback is useful, but it is not the sector-relative
+    # comparison the score is designed around. Never label it high confidence.
+    confidence_cap = "high" if row.get("peer_group_type") == "sector" else "medium"
 
     if (row.get("revenue_cagr_3y") or 0.0) > 0.10 and (row.get("fcf_conversion") or 0.0) < 0.50:
         score -= 12.0
 
-    if score >= 75.0:
+    if score >= 75.0 and confidence_cap == "high":
         return "high"
     if score >= 50.0:
         return "medium"
@@ -58,6 +62,7 @@ def _confidence(row: Dict[str, Any]) -> str:
 
 def _red_flags(row: Dict[str, Any]) -> List[str]:
     flags = list(row.get("eligibility_reasons", []))
+    flags.extend(str(item) for item in row.get("factor_warnings", []) if item)
     if row.get("latest_free_cash_flow") is not None and row["latest_free_cash_flow"] < 0:
         flags.append("Negative free cash flow.")
     if row.get("revenue_cagr_3y") is not None and row["revenue_cagr_3y"] < 0:
@@ -68,6 +73,14 @@ def _red_flags(row: Dict[str, Any]) -> List[str]:
         flags.append("Debt-to-equity is above the peer 80th percentile.")
     if row.get("current_ratio") is not None and row["current_ratio"] < 1.0:
         flags.append("Current ratio is below 1.0.")
+    if row.get("accruals") is not None and row["accruals"] > 0.10:
+        flags.append("Accruals exceed 10% of average assets; earnings have weak cash backing.")
+    if row.get("piotroski_f_score") is not None and row["piotroski_f_score"] <= 3:
+        flags.append("Piotroski F-score is 3 or lower.")
+    if row.get("altman_z") is not None and row["altman_z"] < 1.81:
+        flags.append("Altman Z-score is in the elevated-distress range.")
+    if row.get("shares_outstanding_change") is not None and row["shares_outstanding_change"] > 0.05:
+        flags.append("Shares outstanding increased by more than 5% year over year.")
 
     fcf_values = row.get("annual_free_cash_flow_values", [])
     debt_values = row.get("annual_total_debt_values", [])
@@ -138,6 +151,12 @@ def build_outputs(scored_rows: Iterable[Dict[str, Any]]) -> List[FundamentalAgen
                 red_flags=_red_flags(row),
                 key_metrics=row.get("key_metrics", {}),
                 confidence=_confidence(row),
+                peer_group_type=row.get("peer_group_type"),
+                peer_group_label=row.get("peer_group_label"),
+                peer_count=int(row.get("peer_count", 0)),
+                annual_statement_age_days=row.get("source_freshness", {}).get(
+                    "annual_statement_age_days"
+                ),
                 evidence=_evidence(row),
                 **model_fields,
             )

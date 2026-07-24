@@ -9,6 +9,9 @@ from investment_research.orchestration.state import StockOrchestratorState
 def _metric_summary(metric) -> str:
     if metric is None:
         return "N/A"
+    sample_size = _object_field(metric, "sample_size")
+    if sample_size is not None and int(sample_size) <= 0:
+        return "N/A (no evidence)"
     score = _object_field(metric, "score")
     confidence = _object_field(metric, "confidence")
     try:
@@ -49,6 +52,10 @@ def _sentiment_modality(output, modality: str):
 
 
 def _sentiment_deception_risk(output) -> str:
+    transcript = _sentiment_modality(output, "transcript")
+    transcript_samples = _object_field(transcript, "sample_size")
+    if transcript is None or (transcript_samples is not None and int(transcript_samples) <= 0):
+        return "N/A (no transcript)"
     deception = _object_field(output, "deception")
     if deception is not None:
         return str(_object_field(deception, "risk_level", "LOW"))
@@ -92,9 +99,13 @@ def render_report(state: StockOrchestratorState) -> str:
     diagnostics = list(state.get("diagnostics", []))
     errors = state.get("errors", {})
     sentiment_outputs = state.get("sentiment_outputs", {})
+    ingestion_status = state.get("ingestion_status", {})
     text_corpus = state.get("text_corpus_stream", {})
     regime_output = state.get("regime_output")
     combined_recommendations = list(state.get("combined_recommendations", []))
+    ownership_overlays = state.get("ownership_overlays", {})
+    ownership_status = state.get("ownership_status", {})
+    evidence_context = state.get("recommendation_evidence_context", {})
 
     lines = [
         "# Stock Orchestrator Run Report",
@@ -131,16 +142,37 @@ def render_report(state: StockOrchestratorState) -> str:
             model = _object_field(recommendation, "explanation_model", None)
             model_text = f", model={model}" if model else ""
             lines.append(f"- {_object_field(recommendation, 'ticker', '')}: {explanation} ({source}{model_text})")
+            llm_diagnostics = [
+                str(item)
+                for item in (_object_field(recommendation, "diagnostics", []) or [])
+                if str(item).startswith("combiner_llm")
+            ]
+            for item in llm_diagnostics:
+                lines.append(
+                    f"  - Explanation fallback detail: {item}"
+                )
     else:
         lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
+
+    lines.extend(["", "Recommendation Confidence Basis:"])
+    if combined_recommendations:
+        for recommendation in combined_recommendations:
+            components = _object_field(recommendation, "confidence_components", {}) or {}
+            component_text = "; ".join(f"{key}={value}" for key, value in components.items())
+            lines.append(
+                f"- {_object_field(recommendation, 'ticker', '')}: "
+                f"{component_text or 'legacy confidence policy'}"
+            )
+    else:
+        lines.append("- No recommendation confidence components were generated.")
 
     lines.extend(
         [
         "",
         "## Fundamental Ranking",
         "",
-        "| Ticker | Label | Alpha Score | Confidence | Top Drivers | Red Flags |",
-        "| --- | --- | ---: | --- | --- | --- |",
+        "| Ticker | Label | Alpha Score | Data Confidence | Peer Universe | Top Drivers | Red Flags |",
+        "| --- | --- | ---: | --- | --- | --- | --- |",
         ]
     )
 
@@ -149,8 +181,70 @@ def render_report(state: StockOrchestratorState) -> str:
         red_flags = "; ".join(output.red_flags[:3]) if output.red_flags else "None"
         lines.append(
             f"| {output.ticker} | {assign_label(output.alpha_score)} | "
-            f"{output.alpha_score:.2f} | {output.confidence} | {drivers} | {red_flags} |"
+            f"{output.alpha_score:.2f} | {output.confidence} | "
+            f"{output.peer_group_type or 'unknown'}:{output.peer_group_label or 'unknown'} "
+            f"(n={output.peer_count or 0}) | {drivers} | {red_flags} |"
         )
+
+    lines.extend(
+        [
+            "",
+            "## Runtime Model Readiness",
+            "",
+            f"- Model available: {bool(evidence_context.get('model_available'))}",
+            f"- Model status: {evidence_context.get('model_status', 'unavailable')}",
+            "- Recommendation mode: "
+            + ("model-assisted" if evidence_context.get("model_available") else "deterministic-only"),
+        ]
+    )
+
+    lines.extend(
+        [
+            "",
+            "## Ownership and Flow Overlay",
+            "",
+            "| Ticker | Coverage Status | Filed Through | Promoter % | Pledged % | QoQ Holding Change | 30D Bulk/Block Flow | 90D Insider Flow |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    ownership_tickers = sorted(set(state.get("tickers", [])) | set(ownership_overlays))
+    if ownership_tickers:
+        for ticker in ownership_tickers:
+            overlay = ownership_overlays.get(ticker)
+            status = ownership_status.get(ticker)
+            if status is None:
+                status = "loaded" if overlay is not None else "unavailable:not_checked"
+
+            def number(field: str, suffix: str = "") -> str:
+                value = _object_field(overlay, field)
+                return f"{float(value):.2f}{suffix}" if value is not None else "—"
+
+            lines.append(
+                f"| {ticker} | {status} | "
+                f"{_object_field(overlay, 'latest_filing_date', None) or '—'} | "
+                f"{number('promoter_pct', '%')} | {number('promoter_pledge_pct', '%')} | "
+                f"{number('promoter_holding_change_qoq', ' pp')} | "
+                f"{number('net_bulk_deal_flow_30d')} | {number('insider_net_buy_90d')} |"
+            )
+    else:
+        lines.append("| — | unavailable:no_requested_tickers | — | — | — | — | — | — |")
+
+    lines.extend(["", "Ownership Evidence Notes:"])
+    if ownership_tickers:
+        for ticker in ownership_tickers:
+            overlay = ownership_overlays.get(ticker)
+            overlay_diagnostics = list(_object_field(overlay, "diagnostics", []) or [])
+            if overlay_diagnostics:
+                lines.append(f"- {ticker}: {'; '.join(overlay_diagnostics)}")
+            elif overlay is None:
+                lines.append(
+                    f"- {ticker}: no point-in-time ownership evidence was loaded; "
+                    "ownership made no score adjustment."
+                )
+            else:
+                lines.append(f"- {ticker}: filed ownership/flow evidence loaded.")
+    else:
+        lines.append("- Ownership coverage was not evaluated.")
 
     lines.extend(
         [
@@ -177,6 +271,38 @@ def render_report(state: StockOrchestratorState) -> str:
             )
     else:
         lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
+
+    lines.extend(
+        [
+            "",
+            "## Sentiment Source Coverage",
+            "",
+            "| Ticker | Status | Signals | Lookbacks (days) | Source Results |",
+            "| --- | --- | ---: | --- | --- |",
+        ]
+    )
+    sentiment_tickers = sorted(set(state.get("tickers", [])) | set(ingestion_status))
+    if sentiment_tickers:
+        for ticker in sentiment_tickers:
+            status = ingestion_status.get(ticker, {}) or {}
+            source_status = _object_field(status, "source_status", {}) or {}
+            source_text = "; ".join(
+                f"{source}={_object_field(detail, 'status', 'unknown')}"
+                + (
+                    f" ({_object_field(detail, 'reason', '')})"
+                    if _object_field(detail, "reason", "")
+                    else ""
+                )
+                for source, detail in sorted(source_status.items())
+            ) or "not reported"
+            attempts = _object_field(status, "attempted_lookbacks", []) or []
+            lines.append(
+                f"| {ticker} | {_object_field(status, 'status', 'not_checked')} | "
+                f"{int(_object_field(status, 'count', 0) or 0)} | "
+                f"{', '.join(str(item) for item in attempts) or '—'} | {source_text} |"
+            )
+    else:
+        lines.append("| — | not_checked | 0 | — | not reported |")
 
     lines.extend(["", "## Sentiment Evidence", ""])
     if sentiment_outputs:

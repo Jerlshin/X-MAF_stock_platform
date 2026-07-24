@@ -58,6 +58,13 @@ def score_feature_rows(features: Iterable[Dict[str, Any]]) -> List[Dict[str, Any
         group_members.setdefault(peer_groups[row["ticker"]], []).append(row)
 
     for row in rows:
+        group_key = peer_groups[row["ticker"]]
+        row["peer_group_type"] = group_key[0]
+        row["peer_group_label"] = group_key[-1]
+        row["peer_count"] = sum(
+            member["eligibility_status"] == "ELIGIBLE"
+            for member in group_members[group_key]
+        )
         row["metric_scores"] = {}
         row["peer_medians"] = {}
         row["peer_p80"] = {}
@@ -119,4 +126,3 @@ def score_feature_rows(features: Iterable[Dict[str, Any]]) -> List[Dict[str, Any
         row["raw_valuation_score"] = row["dimension_scores"].get("valuation", 0.0)
 
     return rows
-

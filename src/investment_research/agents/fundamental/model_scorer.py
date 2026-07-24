@@ -28,6 +28,9 @@ from investment_research.models.fundamental.test_lambdamart_final_model import (
     _validate_features,
 )
 from investment_research.models.fundamental.train_lambdamart_walk_forward import apply_cross_sectional_preprocessing
+from investment_research.models.fundamental.ownership_promotion import (
+    validate_artifact_ownership_promotion,
+)
 
 
 DEFAULT_ENSEMBLE_VALIDATION_SUMMARY = (
@@ -124,9 +127,19 @@ class ModelBundle:
     preprocessing: Dict
 
 
-def _load_bundle(artifact_dir: Path, name: str) -> ModelBundle:
+def _load_bundle(
+    artifact_dir: Path,
+    name: str,
+    *,
+    expected_market: str | None = None,
+) -> ModelBundle:
     manifest = _load_json(artifact_dir / "final_model_manifest.json")
     feature_cols = _load_json(artifact_dir / "feature_columns.json")
+    validate_artifact_ownership_promotion(
+        artifact_dir,
+        feature_cols,
+        expected_market=expected_market,
+    )
     return ModelBundle(
         name=name,
         artifact_dir=artifact_dir,
@@ -216,10 +229,12 @@ class ModelScoringService:
         self.primary = _load_bundle(
             Path(primary_artifact_dir or config.primary_artifact_dir),
             primary_name or config.primary_name,
+            expected_market=config.market,
         )
         self.challenger = _load_bundle(
             Path(challenger_artifact_dir or config.challenger_artifact_dir),
             challenger_name or config.challenger_name,
+            expected_market=config.market,
         )
         if self.primary.query_col != self.challenger.query_col:
             raise ValueError(

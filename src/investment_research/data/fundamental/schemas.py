@@ -63,6 +63,10 @@ class FundamentalAgentOutput:
     red_flags: List[str]
     key_metrics: Dict[str, Any]
     confidence: str
+    peer_group_type: Optional[str] = None
+    peer_group_label: Optional[str] = None
+    peer_count: Optional[int] = None
+    annual_statement_age_days: Optional[int] = None
     model_score_12m: Optional[float] = None
     model_score_blend: Optional[float] = None
     model_rank_12m: Optional[float] = None

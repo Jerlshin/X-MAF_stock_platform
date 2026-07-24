@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional
 
+from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 
 
@@ -47,6 +48,7 @@ def _acceleration(values: List[float]) -> Optional[float]:
 
 def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
     derived = snapshot.derived_metrics
+    statement_factors = derive_statement_factors(derived, sector=snapshot.sector)
     revenue_series = _series_values(derived.get("annual_revenue", {}))
     operating_income_series = _series_values(derived.get("annual_operating_income", {}))
     net_income_series = _series_values(derived.get("annual_net_income", {}))
@@ -71,6 +73,35 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
     pe_ratio = _safe_divide(market_cap, latest_net_income) or derived.get("pe_ratio_fallback")
     pb_ratio = _safe_divide(market_cap, latest_equity) or derived.get("pb_ratio_fallback")
 
+    roe = _safe_divide(latest_net_income, latest_equity)
+    if roe is None:
+        roe = derived.get("roe_fallback")
+    debt_to_equity = _safe_divide(latest_total_debt, latest_equity)
+    if debt_to_equity is None:
+        debt_to_equity = derived.get("debt_to_equity_fallback")
+
+    key_metrics = {
+        "roe": roe,
+        "operating_margin": _safe_divide(latest_operating_income, latest_revenue),
+        "fcf_conversion": _safe_divide(latest_free_cash_flow, latest_net_income),
+        "revenue_cagr_3y": _cagr(revenue_series),
+        "debt_to_equity": debt_to_equity,
+        "current_ratio": _safe_divide(latest_current_assets, latest_current_liabilities),
+        "price_to_fcf": _safe_divide(market_cap, latest_free_cash_flow),
+        "pe_ratio": pe_ratio,
+        "pb_ratio": pb_ratio,
+        **{name: statement_factors.get(name) for name in (
+            "total_asset_growth",
+            "capex_intensity",
+            "accruals",
+            "shares_outstanding_change",
+            "dividend_yield",
+            "buyback_yield",
+            "piotroski_f_score",
+            "altman_z",
+        )},
+    }
+
     return {
         "ticker": snapshot.ticker,
         "market": snapshot.market,
@@ -84,14 +115,14 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
         "missing_fields": list(snapshot.missing_fields),
         "data_quality_score": snapshot.data_quality_score,
         "source_freshness": dict(snapshot.source_freshness),
-        "roe": _safe_divide(latest_net_income, latest_equity),
+        "roe": roe,
         "operating_margin": _safe_divide(latest_operating_income, latest_revenue),
         "fcf_conversion": _safe_divide(latest_free_cash_flow, latest_net_income),
         "ocf_to_ebitda": _safe_divide(latest_operating_cash_flow, latest_ebitda),
         "revenue_cagr_3y": _cagr(revenue_series),
         "fcf_cagr_3y": _cagr(fcf_series),
         "revenue_acceleration": _acceleration(revenue_series),
-        "debt_to_equity": _safe_divide(latest_total_debt, latest_equity),
+        "debt_to_equity": debt_to_equity,
         "current_ratio": _safe_divide(latest_current_assets, latest_current_liabilities),
         "net_debt_to_ebitda": _safe_divide(
             None if latest_total_debt is None or latest_cash is None else latest_total_debt - latest_cash,
@@ -100,6 +131,7 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
         "price_to_fcf": _safe_divide(market_cap, latest_free_cash_flow),
         "pe_ratio": pe_ratio,
         "pb_ratio": pb_ratio,
+        **statement_factors,
         "latest_free_cash_flow": latest_free_cash_flow,
         "latest_total_debt": latest_total_debt,
         "market_cap": market_cap,
@@ -112,20 +144,9 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
         "annual_net_income_values": net_income_series,
         "annual_ebitda_values": ebitda_series,
         "annual_operating_cash_flow_values": ocf_series,
-        "key_metrics": {
-            "roe": _safe_divide(latest_net_income, latest_equity),
-            "operating_margin": _safe_divide(latest_operating_income, latest_revenue),
-            "fcf_conversion": _safe_divide(latest_free_cash_flow, latest_net_income),
-            "revenue_cagr_3y": _cagr(revenue_series),
-            "debt_to_equity": _safe_divide(latest_total_debt, latest_equity),
-            "current_ratio": _safe_divide(latest_current_assets, latest_current_liabilities),
-            "price_to_fcf": _safe_divide(market_cap, latest_free_cash_flow),
-            "pe_ratio": pe_ratio,
-            "pb_ratio": pb_ratio,
-        },
+        "key_metrics": key_metrics,
     }
 
 
 def build_feature_rows(snapshots: Iterable[FundamentalSnapshot]) -> List[Dict[str, Any]]:
     return [build_feature_row(snapshot) for snapshot in snapshots]
-

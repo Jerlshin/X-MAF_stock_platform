@@ -79,7 +79,8 @@ class RedditSocialFeeder(BaseFeeder):
         ticker = request.ticker.upper()
         effective_days = min(request.lookback_days, self._MAX_LOOKBACK_DAYS)
         cutoff = datetime.now(timezone.utc) - timedelta(days=effective_days)
-        query = f"${ticker}" if len(ticker) <= 5 else ticker
+        search_symbol = ticker.removesuffix(".NS").removesuffix(".BO")
+        query = f"${search_symbol}" if len(search_symbol) <= 5 else search_symbol
 
         signals: List[IngestedSignal] = []
         for sub_name in self.SUBREDDITS:

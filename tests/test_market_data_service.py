@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import MarketDataService, fetch_fred_macro_frame
+from investment_research.data.fundamental.market_data import (
+    MarketDataService,
+    fetch_fred_macro_frame,
+    read_rbi_macro_frame,
+    regime_symbols_for_market,
+)
 
 
 def price_frame(start="2024-01-01", periods=10):
@@ -148,6 +153,57 @@ class MarketDataServiceTests(unittest.TestCase):
             self.assertIn("yield_curve_slope", market_data.macro_frame.columns)
             self.assertEqual(market_data.source_status["price:SPY"], "fetched")
             self.assertEqual(market_data.source_status["fred:DGS10"], "fetched")
+
+    def test_india_regime_uses_nifty_india_vix_and_never_fred(self):
+        def reject_fred(_url):
+            raise AssertionError("India regime must not request FRED data")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            client = FakeYFinanceClient(
+                {
+                    "^NSEI": price_frame(periods=220),
+                    "^INDIAVIX": price_frame(periods=220),
+                }
+            )
+            service = MarketDataService(
+                cache_dir=tmpdir,
+                yfinance_client=client,
+                read_csv=reject_fred,
+            )
+
+            market_data = service.get_regime_inputs(
+                "2024-08-01",
+                market="INDIA",
+                include_macro=True,
+            )
+
+            self.assertEqual([call["symbol"] for call in client.calls], ["^NSEI", "^INDIAVIX"])
+            self.assertFalse(market_data.price_frame.empty)
+            self.assertFalse(market_data.vix_frame.empty)
+            self.assertTrue(market_data.macro_frame.empty)
+            self.assertIn("configure_INVESTMENT_RESEARCH_INDIA_MACRO_PATH", market_data.source_status["rbi:policy_rates"])
+            self.assertFalse(any(key.startswith("fred:") for key in market_data.source_status))
+
+    def test_rbi_export_builds_rate_change_and_curve_slope(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "rbi_rates.csv"
+            pd.DataFrame(
+                {
+                    "date": pd.date_range("2024-01-31", periods=7, freq="ME"),
+                    "repo_rate": [6.5, 6.5, 6.5, 6.5, 6.25, 6.25, 6.0],
+                    "ten_year_yield": [7.2, 7.1, 7.0, 7.0, 6.9, 6.9, 6.8],
+                    "two_year_yield": [7.0, 6.9, 6.8, 6.8, 6.7, 6.7, 6.6],
+                }
+            ).to_csv(path, index=False)
+
+            frame = read_rbi_macro_frame(path, "2024-01-01", "2024-08-01")
+
+            self.assertAlmostEqual(frame["rate_change_6m"].iloc[-1], -0.5)
+            self.assertAlmostEqual(frame["yield_curve_slope"].iloc[-1], 0.2)
+
+    def test_market_regime_symbols_are_explicit(self):
+        self.assertEqual(regime_symbols_for_market("INDIA")["benchmark"], "^NSEI")
+        self.assertEqual(regime_symbols_for_market("INDIA")["volatility"], "^INDIAVIX")
 
     def test_standalone_fred_macro_frame_preserves_six_month_rate_change(self):
         dates = pd.date_range("2024-01-31", periods=7, freq="ME")

@@ -50,6 +50,25 @@ def _print_summary(result) -> None:
         print(f"- sentiment:{ticker}: {status.get('status', 'unknown')} ({status.get('count', 0)} signals)")
     model_panel = result.source_status.get("model_feature_panel")
     print(f"- model_feature_panel: {model_panel or 'not used'}")
+    print(
+        "- model_feature_status: "
+        f"{result.source_status.get('model_feature_panel_status', 'not_used')}"
+    )
+    model_safety = result.source_status.get("model_feature_safety") or {}
+    if model_safety:
+        finding_codes = [
+            str(finding.get("code"))
+            for finding in model_safety.get("findings", [])
+            if finding.get("code")
+        ]
+        print(
+            "- model_feature_safety: "
+            f"allowed={model_safety.get('allowed')}, "
+            f"artifact={model_safety.get('artifact_status')}, "
+            f"latest={model_safety.get('latest_rebalance_date') or 'N/A'}, "
+            f"age_days={model_safety.get('panel_age_days')}, "
+            f"findings={','.join(finding_codes) or 'none'}"
+        )
 
     print("\n=== Diagnostics ===")
     for item in state.get("diagnostics", []):
@@ -124,6 +143,9 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    from investment_research.environment import load_project_environment
+
+    load_project_environment()
     args = parse_args()
     result = run_live_pipeline(
         args.tickers,

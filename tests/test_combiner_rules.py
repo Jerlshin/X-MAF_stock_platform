@@ -166,6 +166,39 @@ class CombinerRulesTests(unittest.TestCase):
 
         self.assertAlmostEqual(score, 0.125)
 
+    def test_low_conviction_sentiment_has_bounded_score_impact(self):
+        sentiment = make_sentiment(news=(0.9, 0.9))
+        sentiment["conviction"] = 0.10
+
+        decision = combine_signals(
+            make_fundamental(alpha_score=60.0, confidence="high"),
+            sentiment,
+            make_regime(overall="MIXED", volatility="NORMAL_VOL", macro="EXPANSION"),
+        )
+
+        self.assertLess(decision.combined_score - 61.0, 1.0)
+        self.assertAlmostEqual(decision.sentiment_conviction, 0.10)
+        self.assertTrue(any("below 0.25" in item for item in decision.risk_warnings))
+
+    def test_runtime_evidence_policy_downgrades_deterministic_thin_run(self):
+        fundamental = make_fundamental(alpha_score=70.0, confidence="high")
+        fundamental.peer_group_type = "market"
+        fundamental.peer_group_label = "INDIA"
+        fundamental.peer_count = 4
+        fundamental.annual_statement_age_days = 480
+
+        decision = combine_signals(
+            fundamental,
+            None,
+            make_regime(overall="MIXED", volatility="NORMAL_VOL", macro="EXPANSION"),
+            evidence_context={"model_available": False, "model_status": "quarantined:stale_model_panel"},
+        )
+
+        self.assertEqual(decision.adjusted_confidence, "low")
+        self.assertIn("deterministic_only", decision.confidence_components["model"])
+        self.assertEqual(decision.confidence_components["ownership"], "unavailable")
+        self.assertTrue(any("market-wide fallback" in item for item in decision.risk_warnings))
+
 
 if __name__ == "__main__":
     unittest.main()

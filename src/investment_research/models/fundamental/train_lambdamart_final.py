@@ -11,6 +11,11 @@ from typing import Dict, Iterable, Tuple
 import pandas as pd
 
 from investment_research.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
+from investment_research.models.fundamental.ownership_promotion import (
+    OwnershipPromotionError,
+    copy_ownership_promotion_evidence,
+    load_ownership_promotion_evidence,
+)
 
 try:
     from investment_research.models.fundamental.lambdamart_common import infer_feature_columns
@@ -231,6 +236,45 @@ def run_final_training(args: argparse.Namespace) -> Dict:
             clip_value=args.preprocess_clip,
         )
 
+    # Fail before expensive fitting when ownership would enter the saved model
+    # without a passed Phase 6 PIT-history/walk-forward decision.
+    selected_feature_cols, _ = _select_feature_columns(
+        train_df=full_df,
+        max_missing_pct=args.max_feature_missing_pct,
+        exclude_features=args.exclude_features.split(","),
+    )
+    selected_ownership_features = [
+        feature
+        for feature in selected_feature_cols
+        if feature.startswith("ownership_")
+    ]
+    promotion_evidence_source = getattr(args, "ownership_promotion_evidence", None)
+    training_market = getattr(args, "market", "US")
+    if selected_ownership_features:
+        if not promotion_evidence_source:
+            raise OwnershipPromotionError(
+                "Final model selects ownership features but no passed "
+                "--ownership-promotion-evidence was supplied"
+            )
+        promotion_evidence = load_ownership_promotion_evidence(
+            promotion_evidence_source,
+            expected_market=training_market,
+            require_passed=True,
+        )
+        unapproved = sorted(
+            set(selected_ownership_features)
+            - set(promotion_evidence.get("ownership_feature_columns") or ())
+        )
+        if unapproved:
+            raise OwnershipPromotionError(
+                f"Final model selects ownership features not approved by evidence: {unapproved}"
+            )
+    elif promotion_evidence_source:
+        raise OwnershipPromotionError(
+            "Ownership promotion evidence was supplied, but final feature selection "
+            "contains no ownership features"
+        )
+
     params = build_xgb_params(args)
     model, metrics, predictions = train_final_model(
         train_df=full_df,
@@ -268,6 +312,14 @@ def run_final_training(args: argparse.Namespace) -> Dict:
     manifest["canonical_model_path"] = str(output_dir / "lambdamart_xgb.json")
     manifest["feature_columns_path"] = str(output_dir / "feature_columns.json")
     manifest["training_metrics_path"] = str(output_dir / "training_metrics.json")
+    if selected_ownership_features:
+        evidence_path = copy_ownership_promotion_evidence(
+            promotion_evidence_source,
+            output_dir,
+            feature_columns=metrics["features"],
+            expected_market=training_market,
+        )
+        manifest["ownership_promotion_evidence_path"] = str(evidence_path)
     if args.save_predictions:
         manifest["in_sample_predictions_path"] = str(output_dir / "in_sample_predictions.parquet")
     (output_dir / "final_model_manifest.json").write_text(
@@ -289,6 +341,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Walk-forward summary JSON used to justify the fixed production settings",
     )
     parser.add_argument("--model-version", default=DEFAULT_MODEL_VERSION, help="Version stem for the saved model JSON")
+    parser.add_argument(
+        "--market",
+        choices=("US", "IN", "INDIA"),
+        default="US",
+        help="Market used to validate any ownership promotion evidence",
+    )
+    parser.add_argument(
+        "--ownership-promotion-evidence",
+        default="",
+        help="Passed Phase 6 evidence JSON; mandatory when ownership features are selected",
+    )
     parser.add_argument("--label-col", default="label_12m_excess", help="Continuous forward label column")
     parser.add_argument(
         "--query-col",

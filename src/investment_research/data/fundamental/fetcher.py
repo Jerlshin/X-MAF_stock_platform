@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from investment_research.config.fundamental import CORE_FIELDS, MARKET_BENCHMARKS, MAX_CORE_MISSING_RATIO, MIN_ANNUAL_REVENUE_POINTS
+from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.paths import CACHE_ROOT
@@ -139,6 +140,7 @@ def _configure_yfinance_tz_cache(yfinance_module: Any) -> None:
 class FundamentalIngestionService:
     store: SnapshotStore
     client: Any | None = None
+    screener_store: Any | None = None
 
     def _resolve_client(self) -> Any:
         if self.client is not None:
@@ -177,6 +179,7 @@ class FundamentalIngestionService:
         annual_operating_income = _extract_series(annual_income, ["Operating Income", "OperatingIncome"])
         annual_net_income = _extract_series(annual_income, ["Net Income", "NetIncome"])
         annual_ebitda = _extract_series(annual_income, ["EBITDA", "Ebitda"])
+        annual_gross_profit = _extract_series(annual_income, ["Gross Profit", "GrossProfit"])
         annual_free_cash_flow = _extract_series(annual_cash, ["Free Cash Flow", "FreeCashFlow"])
         annual_operating_cash_flow = _extract_series(
             annual_cash,
@@ -193,6 +196,35 @@ class FundamentalIngestionService:
             annual_balance,
             ["Current Liabilities", "Total Current Liabilities", "CurrentLiabilities"],
         )
+        annual_total_assets = _extract_series(annual_balance, ["Total Assets", "TotalAssets", "Assets"])
+        annual_total_liabilities = _extract_series(
+            annual_balance,
+            ["Total Liabilities Net Minority Interest", "Total Liabilities", "TotalLiabilities"],
+        )
+        annual_retained_earnings = _extract_series(
+            annual_balance,
+            ["Retained Earnings", "RetainedEarnings", "Retained Earnings Accumulated Deficit"],
+        )
+        annual_shares_outstanding = _extract_series(
+            annual_balance,
+            ["Ordinary Shares Number", "Share Issued", "Common Stock Shares Outstanding"],
+        )
+        annual_capex = _extract_series(
+            annual_cash,
+            ["Capital Expenditure", "CapitalExpenditure", "Purchase Of PPE"],
+        )
+        annual_dividends_paid = _extract_series(
+            annual_cash,
+            ["Cash Dividends Paid", "Common Stock Dividend Paid", "Dividends Paid"],
+        )
+        annual_stock_repurchases = _extract_series(
+            annual_cash,
+            ["Repurchase Of Capital Stock", "Repurchase Of Stock", "Common Stock Payments"],
+        )
+        annual_stock_issuance = _extract_series(
+            annual_cash,
+            ["Issuance Of Capital Stock", "Issuance Of Stock", "Net Common Stock Issuance"],
+        )
 
         latest_revenue = _latest_value(annual_revenue)
         latest_operating_income = _latest_value(annual_operating_income)
@@ -205,6 +237,7 @@ class FundamentalIngestionService:
         latest_equity = _latest_value(annual_equity)
         latest_current_assets = _latest_value(annual_current_assets)
         latest_current_liabilities = _latest_value(annual_current_liabilities)
+        latest_total_assets = _latest_value(annual_total_assets)
 
         market_cap = _clean_number(info.get("marketCap"))
         shares_outstanding = _clean_number(info.get("sharesOutstanding"))
@@ -248,6 +281,7 @@ class FundamentalIngestionService:
             "annual_operating_income": annual_operating_income,
             "annual_net_income": annual_net_income,
             "annual_ebitda": annual_ebitda,
+            "annual_gross_profit": annual_gross_profit,
             "annual_free_cash_flow": annual_free_cash_flow,
             "annual_operating_cash_flow": annual_operating_cash_flow,
             "annual_total_debt": annual_total_debt,
@@ -255,6 +289,14 @@ class FundamentalIngestionService:
             "annual_equity": annual_equity,
             "annual_current_assets": annual_current_assets,
             "annual_current_liabilities": annual_current_liabilities,
+            "annual_total_assets": annual_total_assets,
+            "annual_total_liabilities": annual_total_liabilities,
+            "annual_retained_earnings": annual_retained_earnings,
+            "annual_shares_outstanding": annual_shares_outstanding,
+            "annual_capex": annual_capex,
+            "annual_dividends_paid": annual_dividends_paid,
+            "annual_stock_repurchases": annual_stock_repurchases,
+            "annual_stock_issuance": annual_stock_issuance,
             "latest_revenue": latest_revenue,
             "latest_operating_income": latest_operating_income,
             "latest_net_income": latest_net_income,
@@ -266,11 +308,15 @@ class FundamentalIngestionService:
             "latest_equity": latest_equity,
             "latest_current_assets": latest_current_assets,
             "latest_current_liabilities": latest_current_liabilities,
+            "latest_total_assets": latest_total_assets,
             "market_cap": market_cap,
             "shares_outstanding": shares_outstanding,
             "pe_ratio_fallback": pe_ratio,
             "pb_ratio_fallback": pb_ratio,
         }
+        derived_metrics.update(
+            derive_statement_factors(derived_metrics, sector=str(info.get("sector") or ""))
+        )
 
         snapshot = FundamentalSnapshot(
             ticker=ticker,
@@ -299,6 +345,25 @@ class FundamentalIngestionService:
             source_version="yfinance",
             data_quality_score=data_quality_score,
         )
+        normalized_market = str(market or "").strip().upper()
+        if normalized_market in {"IN", "INDIA", "NSE", "BSE"}:
+            fallback_store = self.screener_store
+            if fallback_store is None:
+                from investment_research.data.screener_import.store import (
+                    DEFAULT_SCREENER_IMPORT_DB_PATH,
+                    ScreenerImportStore,
+                )
+
+                if DEFAULT_SCREENER_IMPORT_DB_PATH.exists():
+                    fallback_store = ScreenerImportStore(DEFAULT_SCREENER_IMPORT_DB_PATH)
+            if fallback_store is not None:
+                from investment_research.data.screener_import.store import merge_snapshot_with_import
+
+                snapshot, _ = merge_snapshot_with_import(
+                    snapshot,
+                    fallback_store,
+                    known_by=resolved_as_of,
+                )
         self.store.save_snapshot(snapshot)
         return snapshot
 

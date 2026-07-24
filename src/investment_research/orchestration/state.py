@@ -16,11 +16,14 @@ class StockOrchestratorState(TypedDict, total=False):
     market: str
     tickers: List[str]
     fundamental_snapshots: List[FundamentalSnapshot]
+    fundamental_peer_snapshots: List[FundamentalSnapshot]
     model_feature_frame: Any
     sentiment_lookback_days: int
     text_corpus_stream: Dict[str, List[Any]]
     ingestion_feeder: Any
     ingestion_status: Dict[str, Any]
+    ownership_overlays: Dict[str, Any]
+    ownership_status: Dict[str, str]
     sentiment_outputs: Dict[str, Any]
     sentiment_processor: Any
     regime_features: Any
@@ -34,6 +37,7 @@ class StockOrchestratorState(TypedDict, total=False):
     combiner_explanation_client: Any
     combiner_ollama_model: str
     enable_combiner_llm_explanations: bool
+    recommendation_evidence_context: Dict[str, Any]
     combined_recommendations: List[Any]
     fundamental_outputs: List[FundamentalAgentOutput]
     diagnostics: List[str]

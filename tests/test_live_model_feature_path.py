@@ -6,6 +6,7 @@ import datetime as dt
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -17,20 +18,25 @@ from investment_research.agents.fundamental.lambdamart_feature_contract import (
     load_lambdamart_feature_contract,
     normalize_contract_market,
 )
+from investment_research.agents.fundamental.live_india_feature_builder import (
+    build_live_india_model_frame,
+)
 from investment_research.agents.fundamental.live_lambdamart_feature_builder import (
     build_live_model_frame,
 )
 from investment_research.agents.fundamental.peer_universe import (
     DEFAULT_PEER_SNAPSHOT_MAX_AGE_DAYS,
     PeerUniverseUnsupported,
+    load_cached_market_snapshots,
     load_cached_peer_snapshots,
     merge_snapshot_universe,
     peer_universe_for_market,
 )
 from investment_research.data.fundamental.store import SnapshotStore
-from investment_research.orchestration.live_runner import resolve_model_feature_frame
+from investment_research.data.fundamental.india_bhavcopy_stores import compute_price_feature_snapshot
+from investment_research.orchestration.live_runner import load_model_feature_frame, resolve_model_feature_frame
 
-from test_live_lambdamart_feature_builder import make_snapshot
+from tests.test_live_lambdamart_feature_builder import make_snapshot
 
 
 SECTORS = ("Technology", "Health Care", "Financials", "Industrials", "Energy")
@@ -135,6 +141,99 @@ class FeatureCoverageTests(unittest.TestCase):
         self.assertTrue(any("no snapshot for" in item for item in result.diagnostics))
 
 
+class IndiaLiveFeatureTests(unittest.TestCase):
+    @staticmethod
+    def _price_loader(ticker: str, _start: str, end: str) -> pd.DataFrame:
+        decision = pd.Timestamp(end) - pd.Timedelta(days=1)
+        index = pd.bdate_range(end=decision, periods=300)
+        ticker_offset = sum(ord(character) for character in ticker) % 17
+        close = pd.Series(
+            [100.0 + ticker_offset + index_value * 0.25 for index_value in range(len(index))],
+            index=index,
+        )
+        return pd.DataFrame(
+            {
+                "Close": close,
+                "Adj Close": close,
+                "Volume": 1_000_000 + ticker_offset * 100 + pd.Series(range(len(index)), index=index),
+            },
+            index=index,
+        )
+
+    @staticmethod
+    def _reference_frame(as_of: str) -> pd.DataFrame:
+        tickers = ["RELIANCE.NS", *[f"ENERGY{i}.NS" for i in range(8)]]
+        return pd.DataFrame(
+            {
+                "rebalance_date": [pd.Timestamp(as_of)] * len(tickers),
+                "ticker": tickers,
+                "sector": ["Energy"] * len(tickers),
+            }
+        )
+
+    def test_india_live_price_builder_satisfies_contract_and_lineage(self):
+        as_of = today_iso()
+        snapshot = dated_snapshot("RELIANCE.NS", "Energy", as_of)
+        snapshot.market = "INDIA"
+
+        result = build_live_india_model_frame(
+            [snapshot],
+            requested_tickers=["RELIANCE.NS"],
+            as_of_date=as_of,
+            reference_frame=self._reference_frame(as_of),
+            price_history_loader=self._price_loader,
+            peers_per_sector=5,
+        )
+
+        self.assertTrue(result.is_scorable())
+        self.assertGreaterEqual(result.coverage.min_row_coverage, MIN_LIVE_FEATURE_COVERAGE)
+        self.assertEqual(result.frame["ticker"].tolist(), ["RELIANCE.NS"])
+        self.assertEqual(result.frame["price_as_of_date"].dt.date.astype(str).tolist(), [as_of])
+        self.assertTrue(result.frame["avg_delivery_qty_3m"].isna().all())
+        self.assertTrue(result.frame["avg_delivery_pct_3m"].isna().all())
+        self.assertTrue(result.frame["price_momentum_1m_sector_percentile"].notna().all())
+
+    def test_india_live_price_builder_rejects_stale_history(self):
+        as_of = today_iso()
+        snapshot = dated_snapshot("RELIANCE.NS", "Energy", as_of)
+        snapshot.market = "INDIA"
+
+        def stale_loader(ticker: str, start: str, end: str) -> pd.DataFrame:
+            frame = self._price_loader(ticker, start, end)
+            frame.index = frame.index - pd.Timedelta(days=30)
+            return frame
+
+        result = build_live_india_model_frame(
+            [snapshot],
+            requested_tickers=["RELIANCE.NS"],
+            as_of_date=as_of,
+            reference_frame=self._reference_frame(as_of),
+            price_history_loader=stale_loader,
+            peers_per_sector=5,
+        )
+
+        self.assertFalse(result.is_scorable())
+        self.assertTrue(any("rejected stale price history" in item for item in result.diagnostics))
+
+    def test_live_price_formula_keeps_training_200_day_minimum(self):
+        index = pd.bdate_range(end=today_iso(), periods=150)
+        rows = pd.DataFrame(
+            {
+                "date": index,
+                "effective_close": [100.0 + position for position in range(len(index))],
+                "volume": [1_000 + position for position in range(len(index))],
+                "delivery_qty": [None] * 100 + list(range(50)),
+                "delivery_pct": [None] * len(index),
+                "adjustment_status": ["fixture"] * len(index),
+            }
+        )
+
+        result = compute_price_feature_snapshot(rows, pd.Timestamp(today_iso()))
+
+        self.assertTrue(pd.isna(result.features["price_to_200dma"]))
+        self.assertEqual(result.features["avg_delivery_qty_3m"], 24.5)
+
+
 class PeerUniverseTests(unittest.TestCase):
     def test_us_universe_is_large_enough_to_fill_sectors(self):
         universe = peer_universe_for_market("US")
@@ -190,6 +289,27 @@ class PeerUniverseTests(unittest.TestCase):
 
         self.assertEqual([snapshot.ticker for snapshot in loaded], ["MSFT"])
 
+    def test_deterministic_india_peers_load_from_warm_market_cache(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "cache.sqlite"
+            store = SnapshotStore(str(db_path))
+            store.save_snapshot(dated_snapshot("RELIANCE.NS", "Energy", today_iso()))
+            india_peer = dated_snapshot("TCS.NS", "Technology", today_iso())
+            india_peer.market = "INDIA"
+            requested = dated_snapshot("RELIANCE.NS", "Energy", today_iso())
+            requested.market = "INDIA"
+            store.save_snapshot(requested)
+            store.save_snapshot(india_peer)
+            store.save_snapshot(dated_snapshot("AAPL", "Technology", today_iso()))
+
+            loaded = load_cached_market_snapshots(
+                market="INDIA",
+                db_path=db_path,
+                exclude_tickers=["RELIANCE.NS"],
+            )
+
+        self.assertEqual([snapshot.ticker for snapshot in loaded], ["TCS.NS"])
+
 
 class ResolveModelFeatureFrameTests(unittest.TestCase):
     def setUp(self):
@@ -205,7 +325,28 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
         for index, ticker in enumerate(peer_universe_for_market("US")[:count]):
             store.save_snapshot(dated_snapshot(ticker, SECTORS[index % len(SECTORS)], today_iso()))
 
-    def test_cold_store_declines_to_score(self):
+    def test_panel_loader_selects_latest_row_not_after_decision_date(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            panel_path = Path(tmpdir) / "dated_panel.parquet"
+            pd.DataFrame(
+                {
+                    "ticker": ["RELIANCE.NS", "RELIANCE.NS"],
+                    "rebalance_date": [pd.Timestamp("2025-03-31"), pd.Timestamp("2026-03-31")],
+                    "price_as_of_date": [pd.Timestamp("2025-03-31"), pd.Timestamp("2026-03-31")],
+                    "price_momentum_1m": [0.05, 0.10],
+                }
+            ).to_parquet(panel_path)
+
+            frame = load_model_feature_frame(
+                panel_path,
+                ["RELIANCE.NS"],
+                as_of_date="2025-12-31",
+            )
+
+        self.assertEqual(frame["rebalance_date"].dt.date.astype(str).tolist(), ["2025-03-31"])
+        self.assertEqual(frame["price_momentum_1m"].tolist(), [0.05])
+
+    def test_us_artifact_quarantine_blocks_cold_store_scoring(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "cache.sqlite"
             SnapshotStore(str(db_path))
@@ -219,12 +360,12 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
                 include_regime_features=False,
             )
 
-        # No peers warmed and no US fallback panel, so the model is skipped
-        # rather than scored on a third of its contract.
         self.assertIsNone(resolution.frame)
-        self.assertIn("live_rejected", resolution.status)
+        self.assertIn("artifact_quarantined", resolution.status)
+        self.assertIsNotNone(resolution.safety)
+        self.assertFalse(resolution.safety.allowed)
 
-    def test_warm_store_builds_live_features(self):
+    def test_us_artifact_quarantine_blocks_even_with_warm_peers(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "cache.sqlite"
             self._warm_store(db_path)
@@ -238,10 +379,9 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
                 include_regime_features=False,
             )
 
-        self.assertEqual(resolution.source, "live")
-        self.assertIsNotNone(resolution.frame)
-        self.assertEqual(sorted(resolution.frame["ticker"].tolist()), sorted(self.requested))
-        self.assertIn("coverage=", resolution.status)
+        self.assertEqual(resolution.source, "none")
+        self.assertIsNone(resolution.frame)
+        self.assertIn("artifact_quarantined", resolution.status)
 
     def test_live_features_can_be_disabled(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -263,21 +403,22 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
     def test_explicit_panel_overrides_live_path(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "cache.sqlite"
-            self._warm_store(db_path)
+            SnapshotStore(str(db_path))
 
             panel_path = Path(tmpdir) / "panel.parquet"
             pd.DataFrame(
                 {
-                    "ticker": self.requested,
-                    "rebalance_date": [pd.Timestamp("2026-03-31")] * len(self.requested),
-                    "roe": [0.2, 0.3, 0.1],
+                    "ticker": ["RELIANCE.NS"],
+                    "rebalance_date": [pd.Timestamp(today_iso())],
+                    "price_as_of_date": [pd.Timestamp(today_iso())],
+                    "price_momentum_1m": [0.05],
                 }
             ).to_parquet(panel_path)
 
             resolution = resolve_model_feature_frame(
-                snapshots=self.snapshots,
-                tickers=self.requested,
-                market="US",
+                snapshots=[dated_snapshot("RELIANCE.NS", "Energy", today_iso())],
+                tickers=["RELIANCE.NS"],
+                market="INDIA",
                 as_of_date=today_iso(),
                 db_path=db_path,
                 explicit_panel=panel_path,
@@ -286,24 +427,71 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
 
         self.assertEqual(resolution.source, "panel")
         self.assertEqual(resolution.panel_path, panel_path)
+        self.assertTrue(resolution.safety.allowed)
 
     def test_india_falls_back_to_prepared_panel_not_live(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = Path(tmpdir) / "cache.sqlite"
             SnapshotStore(str(db_path))
+            panel_path = Path(tmpdir) / "stale_india_panel.parquet"
+            pd.DataFrame(
+                {
+                    "ticker": ["RELIANCE.NS"],
+                    "rebalance_date": [pd.Timestamp("2020-03-31")],
+                    "price_as_of_date": [pd.Timestamp("2020-03-31")],
+                    "price_momentum_1m": [0.05],
+                }
+            ).to_parquet(panel_path)
 
+            with patch(
+                "investment_research.orchestration.live_runner.default_model_feature_panel_for_market",
+                return_value=panel_path,
+            ), patch(
+                "investment_research.orchestration.live_runner.build_live_india_model_frame",
+                side_effect=RuntimeError("price provider offline"),
+            ):
+                resolution = resolve_model_feature_frame(
+                    snapshots=[dated_snapshot("RELIANCE.NS", "Energy", today_iso())],
+                    tickers=["RELIANCE.NS"],
+                    market="INDIA",
+                    as_of_date=today_iso(),
+                    db_path=db_path,
+                    include_regime_features=False,
+                )
+
+        self.assertEqual(resolution.source, "none")
+        self.assertIsNone(resolution.frame)
+        self.assertIn("stale_model_panel", resolution.status)
+
+    def test_india_prefers_safe_live_price_features(self):
+        as_of = today_iso()
+        snapshot = dated_snapshot("RELIANCE.NS", "Energy", as_of)
+        snapshot.market = "INDIA"
+        live = build_live_india_model_frame(
+            [snapshot],
+            requested_tickers=["RELIANCE.NS"],
+            as_of_date=as_of,
+            reference_frame=IndiaLiveFeatureTests._reference_frame(as_of),
+            price_history_loader=IndiaLiveFeatureTests._price_loader,
+            peers_per_sector=5,
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch(
+            "investment_research.orchestration.live_runner.build_live_india_model_frame",
+            return_value=live,
+        ):
             resolution = resolve_model_feature_frame(
-                snapshots=[dated_snapshot("RELIANCE.NS", "Energy", today_iso())],
+                snapshots=[snapshot],
                 tickers=["RELIANCE.NS"],
                 market="INDIA",
-                as_of_date=today_iso(),
-                db_path=db_path,
+                as_of_date=as_of,
+                db_path=Path(tmpdir) / "cache.sqlite",
                 include_regime_features=False,
             )
 
-        # India must never take the snapshot-derived live path; it either loads
-        # its prepared price panel or reports that the panel is unavailable.
-        self.assertNotEqual(resolution.source, "live")
+        self.assertEqual(resolution.source, "live")
+        self.assertIsNotNone(resolution.frame)
+        self.assertTrue(resolution.safety.allowed)
 
 
 if __name__ == "__main__":

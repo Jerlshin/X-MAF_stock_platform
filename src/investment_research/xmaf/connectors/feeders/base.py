@@ -40,9 +40,20 @@ class BaseFeeder(ABC):
 
     source_name: str = "BaseFeeder"
 
+    def _set_fetch_status(self, status: str, *, count: int = 0, reason: str = "") -> None:
+        self.last_fetch_status = {
+            "status": status,
+            "count": int(count),
+            "reason": " ".join(str(reason or "").split())[:240],
+        }
+
     def is_available(self) -> bool:
         """Return True when this feeder's credentials and dependencies are present."""
         return True
+
+    def unavailable_reason(self) -> str:
+        """Explain why an unavailable feeder is being skipped."""
+        return "missing credentials or optional dependencies"
 
     @abstractmethod
     def _fetch(self, request: IngestionRequest) -> List[IngestedSignal]:
@@ -55,19 +66,25 @@ class BaseFeeder(ABC):
         Returns [] without raising if the feeder is unavailable or _fetch errors.
         """
         if not self.is_available():
+            reason = self.unavailable_reason()
             logger.info(
-                "%s is unavailable (missing credentials/deps) — skipping.", self.source_name
+                "%s is unavailable (%s) — skipping.",
+                self.source_name,
+                reason,
             )
+            self._set_fetch_status("unavailable", reason=reason)
             return []
         try:
             payloads = self._fetch(request)
             logger.info(
                 "%s: returned %d signals for %s.", self.source_name, len(payloads), request.ticker
             )
+            self._set_fetch_status("loaded" if payloads else "empty", count=len(payloads))
             return payloads
         except Exception as exc:
             logger.error(
                 "%s: _fetch raised an unhandled error for %s: %s",
                 self.source_name, request.ticker, exc, exc_info=True,
             )
+            self._set_fetch_status("error", reason=f"{type(exc).__name__}: {exc}")
             return []

@@ -11,6 +11,9 @@ import numpy as np
 import pandas as pd
 
 from investment_research.models.fundamental.compare_lambdamart_final_models import DEFAULT_PRIMARY_ARTIFACT_DIR
+from investment_research.models.fundamental.ownership_promotion import (
+    validate_artifact_ownership_promotion,
+)
 from investment_research.paths import INDIA_MODEL_ARTIFACTS_ROOT
 
 
@@ -126,6 +129,7 @@ class LambdamartFeatureContract:
         cls,
         artifact_dir: str | Path = DEFAULT_PRIMARY_ARTIFACT_DIR,
         expected_feature_count: int | None = DEFAULT_LAMBDAMART_FEATURE_COUNT,
+        expected_market: str | None = None,
     ) -> "LambdamartFeatureContract":
         """Load the model feature list from an artifact directory."""
         root = Path(artifact_dir)
@@ -137,6 +141,11 @@ class LambdamartFeatureContract:
             raise LambdamartFeatureContractError(
                 f"Expected feature_columns.json to contain a list of strings: {feature_path}"
             )
+        validate_artifact_ownership_promotion(
+            root,
+            feature_columns,
+            expected_market=expected_market,
+        )
         return cls(tuple(feature_columns), artifact_dir=root, expected_feature_count=expected_feature_count)
 
     @classmethod
@@ -306,6 +315,7 @@ def load_lambdamart_feature_contract(market: str | None = "US") -> LambdamartFea
     return LambdamartFeatureContract.from_artifact_dir(
         config.artifact_dir,
         expected_feature_count=config.expected_feature_count,
+        expected_market=config.market,
     )
 
 

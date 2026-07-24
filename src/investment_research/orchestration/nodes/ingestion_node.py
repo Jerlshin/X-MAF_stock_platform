@@ -35,6 +35,17 @@ def _source_counts(signals: list[Any]) -> dict[str, int]:
     return counts
 
 
+def _feeder_source_status(feeder: Any) -> dict[str, Any]:
+    raw = getattr(feeder, "last_source_status", {}) or {}
+    return {str(source): dict(status) for source, status in raw.items() if isinstance(status, dict)}
+
+
+def _retry_can_help(source_status: dict[str, Any]) -> bool:
+    if not source_status:
+        return True
+    return any(status.get("status") == "empty" for status in source_status.values())
+
+
 def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
     """Fetch one normalized X-MAF signal stream per ticker.
 
@@ -66,16 +77,40 @@ def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
         try:
             request = IngestionRequest(ticker=ticker, lookback_days=lookback_days)
             signals = list(feeder.fetch_all(request))
+            source_status = _feeder_source_status(feeder)
+            attempted_lookbacks = [lookback_days]
+            if not signals and lookback_days < 30 and _retry_can_help(source_status):
+                retry_lookback = min(30, max(14, lookback_days * 2))
+                retry_request = IngestionRequest(ticker=ticker, lookback_days=retry_lookback)
+                signals = list(feeder.fetch_all(retry_request))
+                source_status = _feeder_source_status(feeder)
+                attempted_lookbacks.append(retry_lookback)
             corpus[ticker] = signals
             statuses[ticker] = {
                 "status": "loaded" if signals else "empty",
                 "count": len(signals),
                 "sources": _source_counts(signals),
+                "source_status": source_status,
+                "attempted_lookbacks": attempted_lookbacks,
             }
+            if not signals:
+                reason_text = ", ".join(
+                    f"{source}={item.get('status')}:{item.get('reason') or 'no matching items'}"
+                    for source, item in sorted(source_status.items())
+                )
+                diagnostics.append(
+                    f"ingestion_node: {ticker} has no sentiment evidence after "
+                    f"lookbacks={attempted_lookbacks} ({reason_text or 'no source detail'})"
+                )
             fetched += 1
         except Exception as exc:
             corpus[ticker] = []
-            statuses[ticker] = {"status": "error", "count": 0, "sources": {}}
+            statuses[ticker] = {
+                "status": "error",
+                "count": 0,
+                "sources": {},
+                "reason": f"{type(exc).__name__}: {exc}",
+            }
             errors.setdefault(ticker, []).append(f"ingestion_node: {exc}")
 
     signal_count = sum(len(signals) for signals in corpus.values())

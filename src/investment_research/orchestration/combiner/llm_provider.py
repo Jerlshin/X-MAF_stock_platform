@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.error
 import urllib.request
@@ -11,6 +12,7 @@ from typing import Protocol
 
 
 DEFAULT_OLLAMA_MODEL = "llama3.1"
+DEFAULT_OLLAMA_TIMEOUT_SECONDS = 30.0
 PREFERRED_OLLAMA_MODELS = (
     "llama3.1:8b",
     "llama3.1",
@@ -32,7 +34,13 @@ class ExplanationClient(Protocol):
 def choose_ollama_model(available_models: list[str] | None = None, requested_model: str | None = None) -> str:
     """Pick an Ollama model for concise factual explanation text."""
 
-    explicit = requested_model or os.getenv("COMBINER_OLLAMA_MODEL") or os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL")
+    # A supplied inventory is already an explicit, deterministic selection
+    # context (notably in tests and health checks). Environment defaults apply
+    # only when the caller did not provide that inventory.
+    environment_model = None
+    if available_models is None:
+        environment_model = os.getenv("COMBINER_OLLAMA_MODEL") or os.getenv("OLLAMA_MODEL") or os.getenv("LLM_MODEL")
+    explicit = requested_model or environment_model
     if explicit:
         return explicit
     if not available_models:
@@ -53,7 +61,7 @@ class OllamaExplanationClient:
     base_url: str = "http://localhost:11434/v1"
     temperature: float = 0.15
     max_tokens: int = 260
-    timeout_seconds: float = 12.0
+    timeout_seconds: float = DEFAULT_OLLAMA_TIMEOUT_SECONDS
 
     def _api_url(self) -> str:
         return f"{self.base_url.rstrip('/')}/chat/completions"
@@ -80,6 +88,10 @@ class OllamaExplanationClient:
         try:
             with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                 response_payload = json.loads(response.read().decode("utf-8"))
+        except TimeoutError as exc:
+            raise RuntimeError(
+                f"Ollama request timed out after {self.timeout_seconds:g} seconds"
+            ) from exc
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"Ollama request failed: {exc.code} {detail}") from exc
@@ -95,10 +107,25 @@ class OllamaExplanationClient:
         return content
 
 
+def _positive_float_env(name: str, default: float) -> float:
+    raw_value = os.getenv(name)
+    if raw_value is None or not raw_value.strip():
+        return default
+    try:
+        value = float(raw_value)
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and value > 0 else default
+
+
 def build_default_ollama_client(model: str | None = None) -> OllamaExplanationClient:
     """Create the default local Ollama client without reading env files."""
 
     return OllamaExplanationClient(
         model=choose_ollama_model(requested_model=model),
         base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
+        timeout_seconds=_positive_float_env(
+            "COMBINER_OLLAMA_TIMEOUT_SECONDS",
+            DEFAULT_OLLAMA_TIMEOUT_SECONDS,
+        ),
     )

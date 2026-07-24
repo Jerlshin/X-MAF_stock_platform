@@ -1,7 +1,7 @@
 import unittest
 
 from investment_research.orchestration.nodes.combiner_node import combiner_node
-from tests.test_combiner_engine import FakeExplanationClient
+from tests.test_combiner_engine import FakeExplanationClient, FailingExplanationClient
 from tests.test_combiner_rules import make_fundamental, make_regime, make_sentiment
 
 
@@ -57,6 +57,21 @@ class OrchestratorCombinerNodeTests(unittest.TestCase):
 
         self.assertEqual(len(client.calls), 1)
         self.assertEqual(state["combined_recommendations"][0].explanation_source, "ollama")
+
+    def test_combiner_node_surfaces_ollama_fallback_reason(self):
+        state = combiner_node(
+            {
+                "fundamental_outputs": [make_fundamental(alpha_score=70.0)],
+                "sentiment_outputs": {},
+                "regime_output": make_regime(),
+                "combiner_explanation_client": FailingExplanationClient(),
+                "diagnostics": [],
+                "errors": {},
+            }
+        )
+
+        self.assertEqual(state["combined_recommendations"][0].explanation_source, "fallback")
+        self.assertTrue(any("ollama offline" in item for item in state["diagnostics"]))
 
 
 if __name__ == "__main__":

@@ -115,7 +115,12 @@ def _prompt_payload(decision: CombinationDecision) -> str:
         "base_confidence": decision.base_confidence,
         "adjusted_confidence": decision.adjusted_confidence,
         "sentiment_score": None if decision.sentiment_score is None else round(decision.sentiment_score, 3),
+        "sentiment_conviction": (
+            None if decision.sentiment_conviction is None else round(decision.sentiment_conviction, 3)
+        ),
+        "confidence_components": decision.confidence_components,
         "regime_context": decision.regime_context,
+        "ownership_context": decision.ownership_context,
         "modifiers": decision.modifiers,
         "risk_warnings": decision.risk_warnings,
     }
@@ -162,7 +167,16 @@ class CombinerEngine:
             model = getattr(client, "model", self.ollama_model)
             return text, "ollama", model, []
         except Exception as exc:
-            return _deterministic_explanation(decision), "fallback", self.ollama_model, [f"combiner_llm: {exc}"]
+            reason = " ".join(str(exc).split())[:240]
+            return (
+                _deterministic_explanation(decision),
+                "fallback",
+                self.ollama_model,
+                [
+                    "combiner_llm_fallback: "
+                    f"model={self.ollama_model},reason={type(exc).__name__}: {reason}"
+                ],
+            )
 
     def run(
         self,
@@ -170,9 +184,12 @@ class CombinerEngine:
         fundamental_outputs: list[Any],
         sentiment_outputs: dict[str, Any] | None = None,
         regime_output: Any | None = None,
+        ownership_outputs: dict[str, Any] | None = None,
         investment_horizon: str | None = None,
+        evidence_context: dict[str, Any] | None = None,
     ) -> list[CombinedRecommendation]:
         sentiment_by_ticker = sentiment_outputs or {}
+        ownership_by_ticker = ownership_outputs or {}
         recommendations: list[CombinedRecommendation] = []
         for fundamental_output in fundamental_outputs:
             ticker = str(getattr(fundamental_output, "ticker", "UNKNOWN"))
@@ -180,7 +197,9 @@ class CombinerEngine:
                 fundamental_output,
                 sentiment_by_ticker.get(ticker),
                 regime_output,
+                ownership_by_ticker.get(ticker),
                 investment_horizon=investment_horizon,
+                evidence_context=evidence_context,
             )
             explanation, source, model, explanation_diagnostics = self._explain(decision)
             recommendations.append(
@@ -193,9 +212,12 @@ class CombinerEngine:
                     base_confidence=decision.base_confidence,
                     adjusted_confidence=decision.adjusted_confidence,
                     sentiment_score=decision.sentiment_score,
+                    sentiment_conviction=decision.sentiment_conviction,
                     investment_horizon=decision.investment_horizon,
                     regime_overall=decision.regime_overall,
                     regime_context=decision.regime_context,
+                    confidence_components=decision.confidence_components,
+                    ownership_context=decision.ownership_context,
                     modifiers=decision.modifiers,
                     risk_warnings=decision.risk_warnings,
                     explanation=explanation,

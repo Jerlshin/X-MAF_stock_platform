@@ -186,7 +186,9 @@ class IngestedSignal(BaseModel):
 # Group C helpers — pure functions, computed by adapters at fetch time
 # ---------------------------------------------------------------------------
 
-_TICKER_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
+# Indian exchange suffixes and longer listed symbols (for example
+# ``BAJAJHLDNG.NS``) exceed the original US-centric ten-character cap.
+_TICKER_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,19}$")
 
 # Minimum body length (chars) to be considered worth a FinBERT forward pass.
 SUBSTANTIVE_MIN_CHARS = 80
@@ -203,6 +205,17 @@ TICKER_ALIASES: Dict[str, List[str]] = {
     "NVDA": ["nvidia"], "AAPL": ["apple"], "MSFT": ["microsoft"],
     "GOOGL": ["google", "alphabet"], "META": ["meta", "facebook"],
     "TSLA": ["tesla"], "AMZN": ["amazon"], "AMD": ["amd", "advanced micro"],
+    "RELIANCE": ["reliance industries", "ril"],
+    "AARTIPHARM": ["aarti pharmalabs"],
+    "TCS": ["tata consultancy services"],
+    "HDFCBANK": ["hdfc bank"],
+    "INFY": ["infosys"],
+    "ICICIBANK": ["icici bank"],
+    "SBIN": ["state bank of india", "sbi"],
+    "BHARTIARTL": ["bharti airtel", "airtel"],
+    "LT": ["larsen & toubro", "larsen and toubro"],
+    "AXISBANK": ["axis bank"],
+    "ITC": ["itc limited"],
 }
 
 
@@ -264,13 +277,16 @@ def ticker_is_mentioned(text: str, ticker: str) -> bool:
     if not text:
         return False
     low = text.lower()
-    sym = ticker.lower()
-    if f"${sym}" in low:
-        return True
-    # word-boundary match for the bare symbol to avoid substring false positives
-    if re.search(rf"\b{re.escape(sym)}\b", low):
-        return True
-    for alias in TICKER_ALIASES.get(ticker.upper(), []):
-        if alias in low:
+    ticker_key = ticker.upper().strip()
+    base_key = ticker_key.removesuffix(".NS").removesuffix(".BO")
+    for key in dict.fromkeys((ticker_key, base_key)):
+        sym = key.lower()
+        if f"${sym}" in low:
             return True
+        # word-boundary match for the bare symbol to avoid substring false positives
+        if re.search(rf"\b{re.escape(sym)}\b", low):
+            return True
+        for alias in TICKER_ALIASES.get(key, []):
+            if alias in low:
+                return True
     return False

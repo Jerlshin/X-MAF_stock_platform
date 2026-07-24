@@ -101,13 +101,18 @@ if __package__ in (None, ""):
         sys.path.insert(0, REPO_ROOT)
 
 from investment_research.data.fundamental.sector_fallbacks import resolve_us_sector
+from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.data.fundamental.india_bhavcopy_stores import (
     BenchmarkStore,
     BhavcopyPriceStore,
     CorporateActionStore,
     PITMembershipStore,
+    compute_price_feature_snapshot,
 )
+from investment_research.data.fundamental.pit_fundamentals import PITFundamentalStore
+from investment_research.data.ownership.model_features import build_ownership_model_features
+from investment_research.data.ownership.store import OwnershipStore
 
 warnings.filterwarnings("ignore")
 logging.basicConfig(
@@ -190,6 +195,37 @@ RAW_FACTOR_FEATURES = [
     "alpha_fcf_momentum",
     "alpha_roic_spread",
     "alpha_margin_quality",
+    "total_asset_growth",
+    "capex_intensity",
+    "accruals",
+    "shares_outstanding_change",
+    "dividend_yield",
+    "buyback_yield",
+    "piotroski_f_score",
+    "altman_z",
+]
+
+# The India LambdaMART artifact was trained on price/technical features plus
+# their point-in-time sector ranks. Keep these in the same shared ranking
+# helper used by historical builds and live inference.
+INDIA_PRICE_SECTOR_FEATURES = [
+    "price_momentum_1m",
+    "price_momentum_3m",
+    "price_momentum_6m",
+    "price_momentum_9m",
+    "price_momentum_12m",
+    "price_volatility_1m",
+    "price_volatility_3m",
+    "price_volatility_6m",
+    "price_volatility_12m",
+    "price_drawdown_6m",
+    "price_drawdown_12m",
+    "price_to_50dma",
+    "price_to_200dma",
+    "price_52w_high_gap",
+    "price_52w_low_gap",
+    "avg_volume_3m",
+    "volume_trend_1m_12m",
 ]
 
 LOWER_IS_BETTER_SECTOR_FEATURES = {
@@ -200,6 +236,10 @@ LOWER_IS_BETTER_SECTOR_FEATURES = {
     "ev_ebitda",
     "price_to_fcf",
     "peg_ratio",
+    "total_asset_growth",
+    "capex_intensity",
+    "accruals",
+    "shares_outstanding_change",
 }
 
 REGIME_FRED_SERIES = {
@@ -1057,6 +1097,11 @@ class PriceLoader:
         self.tickers = tickers
         self.benchmark_etfs = benchmark_etfs
         self.start = start
+        # Rolling 12-month features need history before the first rebalance.
+        # 550 calendar days safely covers 252 trading observations.
+        self.history_start = (
+            datetime.strptime(start, "%Y-%m-%d") - timedelta(days=550)
+        ).strftime("%Y-%m-%d")
         self.provider = provider
         self.alpha_vantage_client = alpha_vantage_client
         self.workers = max(1, int(workers or 1))
@@ -1065,6 +1110,7 @@ class PriceLoader:
             datetime.strptime(end, "%Y-%m-%d") + timedelta(days=400)
         ).strftime("%Y-%m-%d")
         self._price_cache: Optional[pd.DataFrame] = None
+        self._volume_cache: Optional[pd.DataFrame] = None
         self._bench_cache: Optional[pd.DataFrame] = None
         self._active_tickers: list[str] = []
 
@@ -1075,7 +1121,7 @@ class PriceLoader:
 
         log.info("Loading price history for %d tickers ...", len(self.tickers))
         raw = yf.download(
-            self.tickers, start=self.start, end=self.end,
+            self.tickers, start=self.history_start, end=self.end,
             auto_adjust=True, progress=False, threads=self.workers
         )
         if raw is None or raw.empty:
@@ -1084,8 +1130,14 @@ class PriceLoader:
             log.warning("No usable yfinance price history returned for requested tickers.")
         elif isinstance(raw.columns, pd.MultiIndex):
             self._price_cache = raw["Close"]
+            self._volume_cache = raw["Volume"] if "Volume" in raw.columns.get_level_values(0) else pd.DataFrame()
         elif "Close" in raw.columns:
             self._price_cache = raw[["Close"]].rename(columns={"Close": self.tickers[0]})
+            self._volume_cache = (
+                raw[["Volume"]].rename(columns={"Volume": self.tickers[0]})
+                if "Volume" in raw.columns
+                else pd.DataFrame()
+            )
         else:
             self._price_cache = pd.DataFrame()
             self._active_tickers = []
@@ -1096,6 +1148,10 @@ class PriceLoader:
                 ticker for ticker in self._price_cache.columns
                 if self._price_cache[ticker].notna().any()
             ]
+        if self._volume_cache is None:
+            self._volume_cache = pd.DataFrame()
+        elif not self._volume_cache.empty:
+            self._volume_cache.index = pd.to_datetime(self._volume_cache.index)
         missing_tickers = [
             ticker for ticker in self.tickers
             if ticker not in self._active_tickers
@@ -1134,7 +1190,7 @@ class PriceLoader:
         if self.alpha_vantage_client is None:
             raise ValueError("alpha_vantage_client is required when price provider is alpha_vantage.")
 
-        start_ts = pd.Timestamp(self.start)
+        start_ts = pd.Timestamp(self.history_start)
         end_ts = pd.Timestamp(self.end)
         log.info("Loading Alpha Vantage price history for %d tickers ...", len(self.tickers))
         price_series = {}
@@ -1158,6 +1214,9 @@ class PriceLoader:
                     log.info("  Alpha Vantage stock prices: %d/%d", idx, len(futures))
 
         self._price_cache = pd.DataFrame(price_series).sort_index()
+        # The current Alpha Vantage adapter returns adjusted-close Series only.
+        # Price features remain available; liquidity stays explicitly missing.
+        self._volume_cache = pd.DataFrame()
         self._active_tickers = [
             ticker for ticker in self._price_cache.columns
             if self._price_cache[ticker].notna().any()
@@ -1179,12 +1238,61 @@ class PriceLoader:
     def release_price_memory(self) -> None:
         """Drop cached price panels once all labels and checkpoints are written."""
         self._price_cache = None
+        self._volume_cache = None
         self._bench_cache = None
         gc.collect()
 
     def get_available_tickers(self) -> list[str]:
         """Return tickers with at least one valid price observation."""
         return list(self._active_tickers)
+
+    def get_price_on_or_before(
+        self,
+        ticker: str,
+        as_of_date: pd.Timestamp,
+    ) -> tuple[Optional[float], Optional[pd.Timestamp]]:
+        """Return the last adjusted close known on or before ``as_of_date``."""
+
+        if self._price_cache is None:
+            raise RuntimeError("Call load() first.")
+        if ticker not in self._price_cache.columns:
+            return None, None
+        prices = self._price_cache[ticker].dropna().sort_index()
+        prices = prices[prices.index <= pd.Timestamp(as_of_date)]
+        if prices.empty:
+            return None, None
+        value = float(prices.iloc[-1])
+        if value <= 0:
+            return None, None
+        return value, pd.Timestamp(prices.index[-1]).normalize()
+
+    def get_trailing_feature_snapshot(
+        self,
+        ticker: str,
+        as_of_date: pd.Timestamp,
+    ):
+        """Build rolling price/liquidity inputs using observations known by date."""
+
+        if self._price_cache is None:
+            raise RuntimeError("Call load() first.")
+        if ticker not in self._price_cache.columns:
+            return compute_price_feature_snapshot(pd.DataFrame(), pd.Timestamp(as_of_date))
+        close = self._price_cache[ticker].dropna().sort_index()
+        rows = pd.DataFrame(
+            {
+                "date": close.index,
+                "effective_close": close.to_numpy(dtype=float),
+            }
+        )
+        if self._volume_cache is not None and ticker in self._volume_cache.columns:
+            volume = self._volume_cache[ticker].sort_index()
+            rows = rows.merge(
+                pd.DataFrame({"date": volume.index, "volume": volume.to_numpy(dtype=float)}),
+                on="date",
+                how="left",
+            )
+        rows["adjustment_status"] = "adjusted_close_provider"
+        return compute_price_feature_snapshot(rows, pd.Timestamp(as_of_date))
 
     def get_forward_return(self, ticker: str, from_date: pd.Timestamp,
                            n_days: int) -> Optional[float]:
@@ -1278,12 +1386,14 @@ class SECFundamentalLoader:
         provider: str = "auto",
         alpha_vantage_client: AlphaVantageClient | None = None,
         ticker_metadata: Optional[dict[str, dict]] = None,
+        price_loader: PriceLoader | None = None,
     ):
         self.use_secfsds = use_secfsds
         self.market = market
         self.provider = provider
         self.alpha_vantage_client = alpha_vantage_client
         self.ticker_metadata = ticker_metadata or {}
+        self.price_loader = price_loader
         self._secfsds_available = False
         self._sec_cfg = None
         self._sec_db_path = None
@@ -1328,8 +1438,13 @@ class SECFundamentalLoader:
             return self._load_from_yfinance(ticker, as_of_date)
         if self._secfsds_available and self.use_secfsds and self.market == "US":
             return self._load_from_secfsds(ticker, as_of_date)
-        else:
-            return self._load_from_yfinance(ticker, as_of_date)
+        if self.market == "US":
+            # Automatic current-statement fallback contaminates historical rows.
+            # Callers may still request provider="yfinance" explicitly for an
+            # exploratory current snapshot, but the PIT builder fails closed.
+            log.debug("No SEC PIT source is available for %s on %s.", ticker, as_of_date)
+            return None
+        return self._load_from_yfinance(ticker, as_of_date)
 
     def _load_from_secfsds(self, ticker: str,
                             as_of_date: pd.Timestamp) -> Optional[dict]:
@@ -1339,11 +1454,11 @@ class SECFundamentalLoader:
             filings = self._get_candidate_filings(ticker, cutoff)
             if filings.empty:
                 return None
-            return self._extract_metrics_from_filings(ticker, filings)
+            return self._extract_metrics_from_filings(ticker, filings, as_of_date=as_of_date)
 
         except Exception as e:
             log.debug("secfsdstools error for %s: %s", ticker, e)
-            return self._load_from_yfinance(ticker, as_of_date)
+            return None
 
     def _get_candidate_filings(self, ticker: str, cutoff: pd.Timestamp) -> pd.DataFrame:
         """Return recent 10-K/10-Q filings for the resolved ticker CIK up to cutoff."""
@@ -1371,11 +1486,14 @@ class SECFundamentalLoader:
             return self._sec_index_cache[ticker]
 
         ticker_norm = ticker.upper()
-        metadata = self._get_yf_metadata(ticker)
+        metadata = dict(self.ticker_metadata.get(ticker, {}))
+        if not any(metadata.get(key) for key in ("longName", "shortName", "displayName", "company_name")):
+            metadata.update(self._get_yf_metadata(ticker))
         candidate_names = [
             metadata.get("longName"),
             metadata.get("shortName"),
             metadata.get("displayName"),
+            metadata.get("company_name"),
         ]
 
         cik = None
@@ -1456,7 +1574,13 @@ class SECFundamentalLoader:
         text = re.sub(r"\s+", " ", text).strip()
         return text
 
-    def _extract_metrics_from_filings(self, ticker: str, filings: pd.DataFrame) -> Optional[dict]:
+    def _extract_metrics_from_filings(
+        self,
+        ticker: str,
+        filings: pd.DataFrame,
+        *,
+        as_of_date: pd.Timestamp | None = None,
+    ) -> Optional[dict]:
         """Load recent SEC filings and compute model features from point-in-time fundamentals."""
         snapshots = []
         for _, filing in filings.iterrows():
@@ -1473,7 +1597,6 @@ class SECFundamentalLoader:
         prev1 = snapshots[1] if len(snapshots) > 1 else {}
         prev2 = snapshots[2] if len(snapshots) > 2 else {}
 
-        meta = self._get_yf_metadata(ticker)
         sg = self._first_valid
 
         rev_0 = latest.get("revenue", np.nan)
@@ -1537,17 +1660,58 @@ class SECFundamentalLoader:
         net_debt_ebitda = safe_div(net_debt, ebitda)
         interest_coverage = safe_div(op_inc, abs(interest))
 
-        mkt_cap = meta.get("marketCap", np.nan)
-        pe = meta.get("trailingPE", np.nan)
-        pb = meta.get("priceToBook", np.nan)
-        ps = meta.get("priceToSalesTrailing12Months", np.nan)
+        price = None
+        price_as_of_date = None
+        decision_date = pd.Timestamp(as_of_date).normalize() if as_of_date is not None else None
+        if self.price_loader is not None and decision_date is not None:
+            price, price_as_of_date = self.price_loader.get_price_on_or_before(ticker, decision_date)
+        shares_outstanding = latest.get("shares_outstanding", np.nan)
+        mkt_cap = (
+            float(price) * float(shares_outstanding)
+            if price is not None and pd.notna(shares_outstanding) and float(shares_outstanding) > 0
+            else np.nan
+        )
+        pe = safe_div(mkt_cap, ni_0)
+        pb = safe_div(mkt_cap, equity)
+        ps = safe_div(mkt_cap, rev_0)
         ev = (mkt_cap if pd.notna(mkt_cap) else np.nan)
         if pd.notna(ev):
             ev = ev + (total_debt if pd.notna(total_debt) else 0) - (cash if pd.notna(cash) else 0)
         price_fcf = safe_div(mkt_cap, fcf) if pd.notna(fcf) else np.nan
         ev_ebitda = safe_div(ev, ebitda)
         peg = safe_div(pe, (eps_growth * 100)) if pd.notna(eps_growth) and eps_growth > 0 else np.nan
-        sector = self._resolve_sector_with_metadata(ticker, meta.get("sector"))
+        sector, sector_as_of_date, sector_available_at = self._point_in_time_sector(ticker, decision_date)
+
+        def annual_map(key: str) -> dict[str, float]:
+            return {
+                str(snapshot.get("period")): snapshot.get(key, np.nan)
+                for snapshot in snapshots
+            }
+
+        phase1_inputs = {
+            "annual_total_assets": annual_map("total_assets"),
+            "annual_total_liabilities": annual_map("total_liabilities"),
+            "annual_retained_earnings": annual_map("retained_earnings"),
+            "annual_current_assets": annual_map("current_assets"),
+            "annual_current_liabilities": annual_map("current_liabilities"),
+            "annual_total_debt": annual_map("total_debt"),
+            "annual_shares_outstanding": annual_map("shares_outstanding"),
+            "annual_revenue": annual_map("revenue"),
+            "annual_gross_profit": annual_map("gross_profit"),
+            "annual_operating_income": annual_map("operating_income"),
+            "annual_net_income": annual_map("net_income"),
+            "annual_operating_cash_flow": annual_map("ocf"),
+            "annual_capex": annual_map("capex"),
+            "annual_dividends_paid": annual_map("dividends_paid"),
+            "annual_stock_repurchases": annual_map("stock_repurchases"),
+            "annual_stock_issuance": annual_map("stock_issuance"),
+            "market_cap": mkt_cap,
+        }
+        phase1_factors = derive_statement_factors(phase1_inputs, sector=sector)
+
+        filing_period = pd.to_datetime(str(latest.get("period")), format="%Y%m%d", errors="coerce")
+        filing_available = pd.to_datetime(str(latest.get("filed")), format="%Y%m%d", errors="coerce")
+        metadata = self.ticker_metadata.get(ticker, {})
 
         return {
             "sector": sector,
@@ -1576,7 +1740,47 @@ class SECFundamentalLoader:
             "revenue_ttm": float(rev_0) if pd.notna(rev_0) else np.nan,
             "net_income_ttm": float(ni_0) if pd.notna(ni_0) else np.nan,
             "fcf_ttm": float(fcf) if pd.notna(fcf) else np.nan,
+            "shares_outstanding": float(shares_outstanding) if pd.notna(shares_outstanding) else np.nan,
+            "fundamental_period_end": filing_period,
+            "fundamental_available_at": filing_available,
+            "price_as_of_date": price_as_of_date,
+            "sector_as_of_date": sector_as_of_date,
+            "sector_available_at": sector_available_at,
+            "membership_effective_from": metadata.get("membership_effective_from", pd.NaT),
+            "membership_effective_to": metadata.get("membership_effective_to", pd.NaT),
+            "membership_available_at": metadata.get("membership_available_at", pd.NaT),
+            **phase1_factors,
         }
+
+    def _point_in_time_sector(
+        self,
+        ticker: str,
+        decision_date: pd.Timestamp | None,
+    ) -> tuple[str, pd.Timestamp | None, pd.Timestamp | None]:
+        """Resolve sector only from metadata whose availability is known."""
+
+        metadata = self.ticker_metadata.get(ticker, {})
+        candidates = metadata.get("sector_history", [])
+        if isinstance(candidates, list) and decision_date is not None:
+            eligible = []
+            for item in candidates:
+                if not isinstance(item, dict):
+                    continue
+                available = pd.to_datetime(item.get("available_at"), errors="coerce")
+                effective = pd.to_datetime(item.get("effective_from"), errors="coerce")
+                if pd.notna(available) and available <= decision_date and (pd.isna(effective) or effective <= decision_date):
+                    eligible.append((available, effective, item))
+            if eligible:
+                available, effective, item = sorted(eligible, key=lambda value: value[0])[-1]
+                sector = resolve_market_sector(self.market, ticker, item.get("sector"))
+                return sector, pd.Timestamp(effective) if pd.notna(effective) else None, pd.Timestamp(available)
+
+        available = pd.to_datetime(metadata.get("sector_available_at"), errors="coerce")
+        effective = pd.to_datetime(metadata.get("sector_as_of_date"), errors="coerce")
+        if decision_date is not None and pd.notna(available) and available <= decision_date:
+            sector = resolve_market_sector(self.market, ticker, metadata.get("sector"))
+            return sector, pd.Timestamp(effective) if pd.notna(effective) else None, pd.Timestamp(available)
+        return "Unknown", None, None
 
     def _build_sec_filing_snapshot(self, filing_row: pd.Series) -> Optional[dict]:
         """Extract the raw statement values needed from a single filing."""
@@ -1641,6 +1845,24 @@ class SECFundamentalLoader:
 
             total_assets, _ = self._statement_value(merged, "BS", ["Assets"], period, qtrs=0)
             total_liabilities, _ = self._statement_value(merged, "BS", ["Liabilities"], period, qtrs=0)
+            retained_earnings, _ = self._statement_value(
+                merged,
+                "BS",
+                ["RetainedEarningsAccumulatedDeficit", "RetainedEarnings"],
+                period,
+                qtrs=0,
+            )
+            shares_outstanding, _ = self._statement_value(
+                merged,
+                "BS",
+                [
+                    "CommonStockSharesOutstanding",
+                    "EntityCommonStockSharesOutstanding",
+                    "CommonStockSharesIssued",
+                ],
+                period,
+                qtrs=0,
+            )
             equity, _ = self._statement_value(
                 merged, "BS",
                 [
@@ -1707,6 +1929,39 @@ class SECFundamentalLoader:
                 period,
                 prefer_max_qtrs=True,
             )
+            dividends_paid, _ = self._statement_value(
+                merged,
+                "CF",
+                [
+                    "PaymentsOfDividends",
+                    "PaymentsOfDividendsCommonStock",
+                    "PaymentsOfOrdinaryDividends",
+                ],
+                period,
+                prefer_max_qtrs=True,
+            )
+            stock_repurchases, _ = self._statement_value(
+                merged,
+                "CF",
+                [
+                    "PaymentsForRepurchaseOfCommonStock",
+                    "PaymentsForRepurchaseOfEquity",
+                    "PaymentsForRepurchaseOfStock",
+                ],
+                period,
+                prefer_max_qtrs=True,
+            )
+            stock_issuance, _ = self._statement_value(
+                merged,
+                "CF",
+                [
+                    "ProceedsFromStockOptionsExercised",
+                    "ProceedsFromIssuanceOfCommonStock",
+                    "ProceedsFromIssuanceOrSaleOfEquity",
+                ],
+                period,
+                prefer_max_qtrs=True,
+            )
 
             return {
                 "adsh": filing_row["adsh"],
@@ -1722,6 +1977,9 @@ class SECFundamentalLoader:
                 "interest_expense": interest_expense,
                 "ebitda": ebitda,
                 "total_assets": total_assets,
+                "total_liabilities": total_liabilities,
+                "retained_earnings": retained_earnings,
+                "shares_outstanding": shares_outstanding,
                 "total_debt": total_debt,
                 "equity": equity,
                 "cash": cash,
@@ -1729,6 +1987,9 @@ class SECFundamentalLoader:
                 "current_liabilities": current_liabilities,
                 "ocf": ocf,
                 "capex": capex,
+                "dividends_paid": dividends_paid,
+                "stock_repurchases": stock_repurchases,
+                "stock_issuance": stock_issuance,
             }
         except Exception as e:
             log.debug("Failed to parse SEC filing %s: %s", filing_row.get("adsh"), e)
@@ -2309,6 +2570,14 @@ def build_alpha_factors(row: dict) -> dict:
         "ev_ebitda":          s("ev_ebitda"),
         "price_to_fcf":       s("price_to_fcf"),
         "peg_ratio":          s("peg_ratio"),
+        "total_asset_growth": s("total_asset_growth"),
+        "capex_intensity":    s("capex_intensity"),
+        "accruals":           s("accruals"),
+        "shares_outstanding_change": s("shares_outstanding_change"),
+        "dividend_yield":     s("dividend_yield"),
+        "buyback_yield":      s("buyback_yield"),
+        "piotroski_f_score":  s("piotroski_f_score"),
+        "altman_z":           s("altman_z"),
     }
 
     # ── Composite alpha factors ───────────────────────────────────────────
@@ -2346,6 +2615,27 @@ def build_alpha_factors(row: dict) -> dict:
     }
 
     return {**raw, **alpha}
+
+
+def build_pit_fundamental_features(row: dict | None) -> dict:
+    """Build factors while preserving already-normalized canonical columns.
+
+    India history may be stored either as raw statement-derived metrics (for
+    example ``revenue_acceleration``) or as a previously normalized factor row
+    (``revenue_accel`` and ``alpha_*``). Recomputing the latter from absent raw
+    inputs would replace valid values with NaN, so explicit canonical values
+    take precedence after deterministic derivation.
+    """
+
+    source = row or {}
+    factors = build_alpha_factors(source)
+    for feature in RAW_FACTOR_FEATURES:
+        if feature == "market_cap" or feature not in source:
+            continue
+        value = pd.to_numeric(pd.Series([source.get(feature)]), errors="coerce").iloc[0]
+        if pd.notna(value):
+            factors[feature] = float(value)
+    return factors
 
 
 # =============================================================================
@@ -2472,7 +2762,8 @@ def add_label_variants(df: pd.DataFrame) -> pd.DataFrame:
 
 def _available_factor_features(df: pd.DataFrame) -> list[str]:
     """Return base factor columns that should receive sector-relative versions."""
-    return [feature for feature in RAW_FACTOR_FEATURES if feature in df.columns]
+    candidates = (*RAW_FACTOR_FEATURES, *INDIA_PRICE_SECTOR_FEATURES)
+    return [feature for feature in candidates if feature in df.columns]
 
 
 def _robust_group_zscore(values: pd.Series) -> pd.Series:
@@ -2502,19 +2793,21 @@ def add_sector_relative_features(
     if not factor_features:
         return enriched
 
+    derived_columns: dict[str, pd.Series] = {}
+    grouped = list(enriched.groupby(group_cols, sort=False))
     for feature in factor_features:
         percentile_col = f"{feature}_sector_percentile"
         zscore_col = f"{feature}_sector_zscore"
-        enriched[percentile_col] = np.nan
-        enriched[zscore_col] = np.nan
+        percentile_values = pd.Series(np.nan, index=enriched.index, dtype=float)
+        zscore_values = pd.Series(np.nan, index=enriched.index, dtype=float)
 
         ascending = feature not in LOWER_IS_BETTER_SECTOR_FEATURES
-        for _, group in enriched.groupby(group_cols, sort=False):
+        for _, group in grouped:
             valid = group[feature].dropna()
             if len(valid) < min_peers:
                 continue
             idx = group.index
-            enriched.loc[idx, percentile_col] = group[feature].rank(
+            percentile_values.loc[idx] = group[feature].rank(
                 method="average",
                 pct=True,
                 ascending=ascending,
@@ -2522,8 +2815,10 @@ def add_sector_relative_features(
             zscore = _robust_group_zscore(group[feature])
             if feature in LOWER_IS_BETTER_SECTOR_FEATURES:
                 zscore = -zscore
-            enriched.loc[idx, zscore_col] = zscore
-    return enriched
+            zscore_values.loc[idx] = zscore
+        derived_columns[percentile_col] = percentile_values
+        derived_columns[zscore_col] = zscore_values
+    return pd.concat([enriched, pd.DataFrame(derived_columns, index=enriched.index)], axis=1)
 
 
 def _download_close_prices(tickers: list[str], start: str, end: str) -> pd.DataFrame:
@@ -2797,7 +3092,8 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
                   fundamental_provider: str = "auto",
                   alpha_vantage_client: AlphaVantageClient | None = None,
                   workers: int = DEFAULT_WORKERS,
-                  ticker_metadata: Optional[dict[str, dict]] = None) -> pd.DataFrame:
+                  ticker_metadata: Optional[dict[str, dict]] = None,
+                  ownership_store_path: str | None = None) -> pd.DataFrame:
     """
     Main dataset construction loop.
 
@@ -2835,6 +3131,7 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
         provider=fundamental_provider,
         alpha_vantage_client=alpha_vantage_client,
         ticker_metadata=ticker_metadata,
+        price_loader=price_loader,
     )
 
     # Generate rebalance schedule
@@ -2851,6 +3148,7 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
     rows_assembled = 0
     worker_count = max(1, int(workers or 1))
     ticker_metadata = ticker_metadata or {}
+    ownership_store = OwnershipStore(ownership_store_path) if ownership_store_path else None
 
     def assemble_row(ticker: str, rdate: pd.Timestamp) -> tuple[Optional[dict], str]:
         """Build one row and return a skip reason when it cannot be used."""
@@ -2863,11 +3161,17 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
             sector = resolve_market_sector(market, ticker, sector)
 
             alpha = build_alpha_factors(fund)
+            price_features = price_loader.get_trailing_feature_snapshot(ticker, rdate)
             labels = build_labels(ticker, sector, rdate, price_loader, market)
             if pd.isna(labels["label_12m_excess"]):
                 return None, "no_labels"
 
             meta = ticker_metadata.get(ticker, {})
+            ownership_features = (
+                build_ownership_model_features(ownership_store, ticker, rdate)
+                if ownership_store is not None
+                else {}
+            )
             row = {
                 # Identity
                 "rebalance_date": rdate,
@@ -2884,6 +3188,15 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
                 "source_sector":  meta.get("source_sector", ""),
                 "isin":           meta.get("isin", ""),
                 "nse_symbol":     meta.get("nse_symbol", ""),
+                "fundamental_period_end": fund.get("fundamental_period_end", pd.NaT),
+                "fundamental_available_at": fund.get("fundamental_available_at", pd.NaT),
+                "price_as_of_date": fund.get("price_as_of_date", pd.NaT),
+                "price_feature_as_of_date": price_features.as_of_date,
+                "membership_effective_from": fund.get("membership_effective_from", pd.NaT),
+                "membership_effective_to": fund.get("membership_effective_to", pd.NaT),
+                "membership_available_at": fund.get("membership_available_at", pd.NaT),
+                "sector_as_of_date": fund.get("sector_as_of_date", pd.NaT),
+                "sector_available_at": fund.get("sector_available_at", pd.NaT),
 
                 # LambdaMART group keys
                 "query_id":            rdate.strftime("%Y%m%d"),
@@ -2892,6 +3205,12 @@ def build_dataset(market: str, tickers: list, start: str, end: str,
 
                 # All alpha features
                 **alpha,
+
+                # Cross-market price, volatility, and liquidity features
+                **price_features.features,
+
+                # Experimental Phase-5 ownership features (only when a PIT store is supplied)
+                **ownership_features,
 
                 # Labels
                 **labels,
@@ -3040,6 +3359,24 @@ def _save_india_bhavcopy_build_report(
     min_query_size = int(query_sizes.min()) if not query_sizes.empty else 0
     singleton_groups = int((query_sizes == 1).sum()) if not query_sizes.empty else 0
     query_count = int(query_sizes.shape[0])
+    fundamental_availability_coverage = (
+        float(df["fundamental_available_at"].notna().mean())
+        if "fundamental_available_at" in df and len(df)
+        else 0.0
+    )
+    ownership_evidence_coverage = (
+        float(
+            pd.to_numeric(df["ownership_evidence_available"], errors="coerce")
+            .fillna(0.0)
+            .gt(0)
+            .mean()
+        )
+        if "ownership_evidence_available" in df and len(df)
+        else 0.0
+    )
+    sources = context.get("sources", {})
+    fundamental_configured = bool(sources.get("fundamental_history"))
+    ownership_configured = bool(sources.get("ownership_store"))
 
     gates = {
         "rebalance_dates_30_plus": {
@@ -3081,6 +3418,16 @@ def _save_india_bhavcopy_build_report(
             "passed": bool(context.get("pit_membership_filter_applied")),
             "eligible_rows_seen": int(context.get("eligible_membership_rows", 0)),
         },
+        "configured_pit_fundamentals_have_coverage": {
+            "passed": not fundamental_configured or fundamental_availability_coverage > 0.0,
+            "applicable": fundamental_configured,
+            "value_pct": round(fundamental_availability_coverage * 100.0, 2),
+        },
+        "configured_pit_ownership_has_evidence": {
+            "passed": not ownership_configured or ownership_evidence_coverage > 0.0,
+            "applicable": ownership_configured,
+            "value_pct": round(ownership_evidence_coverage * 100.0, 2),
+        },
     }
 
     report = {
@@ -3096,13 +3443,17 @@ def _save_india_bhavcopy_build_report(
             "median_query_size": float(query_sizes.median()) if not query_sizes.empty else 0.0,
             "max_query_size": int(query_sizes.max()) if not query_sizes.empty else 0,
         },
-        "sources": context.get("sources", {}),
+        "sources": sources,
         "skips": context.get("skips", {}),
         "label_coverage": label_coverage,
         "benchmark_window_coverage": benchmark_coverage,
         "feature_coverage": {
             column: round(float(df[column].notna().mean() * 100.0), 2)
             for column in feature_cols
+        },
+        "phase_feature_availability": {
+            "fundamental_available_pct": round(fundamental_availability_coverage * 100.0, 2),
+            "ownership_evidence_pct": round(ownership_evidence_coverage * 100.0, 2),
         },
         "sector_distribution": df["sector"].value_counts().to_dict() if "sector" in df.columns else {},
         "gate_results": gates,
@@ -3126,6 +3477,9 @@ def build_india_bhavcopy_dataset(
     rebalance_mode: str = "month_end",
     ticker_metadata: Optional[dict[str, dict]] = None,
     unknown_sector_threshold: float = 0.02,
+    fundamental_history_path: str | None = None,
+    require_pit_fundamentals: bool = False,
+    ownership_store_path: str | None = None,
 ) -> pd.DataFrame:
     """Build the file-backed India bhavcopy LambdaMART dataset."""
     log.info("=" * 70)
@@ -3136,6 +3490,10 @@ def build_india_bhavcopy_dataset(
     price_store = BhavcopyPriceStore(price_store_path, corporate_actions=corporate_actions)
     membership_store = PITMembershipStore(membership_history_path)
     benchmark_store = BenchmarkStore(benchmark_store_path, benchmark_name=benchmark_name)
+    fundamental_store = PITFundamentalStore(fundamental_history_path) if fundamental_history_path else None
+    if require_pit_fundamentals and fundamental_store is None:
+        raise ValueError("require_pit_fundamentals needs fundamental_history_path")
+    ownership_store = OwnershipStore(ownership_store_path) if ownership_store_path else None
     ticker_metadata = ticker_metadata or {}
 
     available_tickers = set(price_store.available_tickers())
@@ -3157,6 +3515,7 @@ def build_india_bhavcopy_dataset(
         "no_pit_membership": 0,
         "no_price_features": 0,
         "no_primary_label": 0,
+        "no_pit_fundamentals": 0,
     }
     eligible_membership_rows = 0
 
@@ -3190,6 +3549,21 @@ def build_india_bhavcopy_dataset(
                 skips["no_primary_label"] += 1
                 continue
 
+            fundamental_record = (
+                fundamental_store.latest_record(ticker, rdate)
+                if fundamental_store is not None
+                else None
+            )
+            if fundamental_record is None and require_pit_fundamentals:
+                skips["no_pit_fundamentals"] += 1
+                continue
+            fundamental_features = build_pit_fundamental_features(fundamental_record)
+            ownership_features = (
+                build_ownership_model_features(ownership_store, ticker, rdate)
+                if ownership_store is not None
+                else {}
+            )
+
             nse_symbol = membership_meta.get("nse_symbol") or price_meta.get("nse_symbol") or static_meta.get("nse_symbol", "")
             isin = membership_meta.get("isin") or price_meta.get("isin") or static_meta.get("isin", "")
             row = {
@@ -3208,17 +3582,41 @@ def build_india_bhavcopy_dataset(
                 "industry": membership_meta.get("industry") or static_meta.get("industry", ""),
                 "source_sector": membership_meta.get("source_sector") or static_meta.get("source_sector", ""),
                 "as_of_date": snapshot.as_of_date,
-                "fiscal_period_end": pd.NaT,
+                "fiscal_period_end": (
+                    fundamental_record.get("fundamental_period_end", pd.NaT)
+                    if fundamental_record else pd.NaT
+                ),
                 "price_as_of_date": snapshot.as_of_date,
-                "fundamental_as_of_date": pd.NaT,
+                "price_feature_as_of_date": snapshot.as_of_date,
+                "fundamental_as_of_date": (
+                    fundamental_record.get("fundamental_period_end", pd.NaT)
+                    if fundamental_record else pd.NaT
+                ),
+                "fundamental_period_end": (
+                    fundamental_record.get("fundamental_period_end", pd.NaT)
+                    if fundamental_record else pd.NaT
+                ),
+                "fundamental_available_at": (
+                    fundamental_record.get("fundamental_available_at", pd.NaT)
+                    if fundamental_record else pd.NaT
+                ),
                 "membership_effective_from": membership_meta.get("membership_effective_from", pd.NaT),
                 "membership_effective_to": membership_meta.get("membership_effective_to", pd.NaT),
+                "membership_available_at": membership_meta.get("membership_available_at", pd.NaT),
+                "sector_as_of_date": membership_meta.get("sector_as_of_date", pd.NaT),
+                "sector_available_at": membership_meta.get("sector_available_at", pd.NaT),
                 "price_adjustment_status": snapshot.adjustment_status,
                 "corporate_action_store_path": corporate_actions.path,
                 "query_id": pd.Timestamp(rdate).strftime("%Y%m%d"),
                 "query_id_mkt": f"{pd.Timestamp(rdate).strftime('%Y%m%d')}_IN",
                 "query_id_sector": f"{pd.Timestamp(rdate).strftime('%Y%m%d')}_IN_{sector}",
+                "market_cap": (
+                    fundamental_record.get("market_cap", np.nan)
+                    if fundamental_record else np.nan
+                ),
                 **snapshot.features,
+                **fundamental_features,
+                **ownership_features,
                 **labels,
             }
             rows_for_date.append(row)
@@ -3266,6 +3664,9 @@ def build_india_bhavcopy_dataset(
                 "benchmark": benchmark_name,
                 "rebalance_mode": rebalance_mode,
                 "corporate_action_adjustments_present": corporate_actions.has_adjustments(),
+                "fundamental_history": fundamental_history_path or "",
+                "require_pit_fundamentals": require_pit_fundamentals,
+                "ownership_store": ownership_store_path or "",
             },
         },
         unknown_sector_threshold=unknown_sector_threshold,
@@ -3284,7 +3685,9 @@ def _save_build_report(df: pd.DataFrame, market: str,
                     "avg_delivery_", "roe", "roa",
                     "roic", "operating", "gross", "fcf", "ocf", "revenue", "eps",
                     "debt", "current", "net_debt", "interest", "pe_", "pb_",
-                    "ev_", "price_to", "peg", "regime_"))]
+                    "ev_", "price_to", "peg", "regime_", "total_asset_", "capex_",
+                    "accruals", "shares_outstanding_", "dividend_", "buyback_",
+                    "piotroski_", "altman_", "volume_trend_", "ownership_"))]
     label_cols = [c for c in df.columns if c.startswith("label_")]
     sector_relative_cols = [c for c in df.columns if c.endswith(("_sector_percentile", "_sector_zscore"))]
     regime_cols = [c for c in df.columns if c.startswith("regime_")]
@@ -3386,7 +3789,9 @@ def postprocess_dataset(df: pd.DataFrame,
                     "avg_delivery_", "roe", "roa",
                     "roic", "operating", "gross", "fcf", "ocf", "revenue", "eps",
                     "debt", "current", "net_debt", "interest", "pe_", "pb_",
-                    "ev_", "price_to", "peg", "regime_"))]
+                    "ev_", "price_to", "peg", "regime_", "total_asset_", "capex_",
+                    "accruals", "shares_outstanding_", "dividend_", "buyback_",
+                    "piotroski_", "altman_", "volume_trend_", "ownership_"))]
 
     def winsorize_group(grp):
         for col in feature_cols:
@@ -3464,7 +3869,9 @@ def train_lambdamart(train_path: str, val_path: str,
                     "avg_volume_", "avg_delivery_", "roe",
                     "roa", "roic", "operating", "gross", "fcf", "ocf", "revenue",
                     "eps", "debt", "current", "net_debt", "interest", "pe_", "pb_",
-                    "ev_", "price_to", "peg", "regime_"))]
+                    "ev_", "price_to", "peg", "regime_", "total_asset_", "capex_",
+                    "accruals", "shares_outstanding_", "dividend_", "buyback_",
+                    "piotroski_", "altman_", "volume_trend_", "ownership_"))]
 
     log.info("Features: %d", len(feature_cols))
     log.info("Train rows: %d | Val rows: %d", len(train_df), len(val_df))
@@ -3749,7 +4156,13 @@ def main():
     parser.add_argument("--disable-sector-relative-if-unknown-share", type=float, default=0.02,
                         help="Gate threshold for Unknown sector share in the bhavcopy build report")
     parser.add_argument("--reporting-lag-days", type=int, default=75,
-                        help="Reserved audit setting for future PIT fundamentals; bhavcopy-only build stores NaT fundamentals")
+                        help="Legacy reporting-lag audit setting; Phase-4 history must provide explicit availability dates")
+    parser.add_argument("--india-fundamental-history", default=None,
+                        help="Normalized PIT India fundamentals parquet/csv with period and availability dates")
+    parser.add_argument("--require-pit-fundamentals", action="store_true",
+                        help="Drop India bhavcopy rows without a filed fundamental record available by rebalance")
+    parser.add_argument("--ownership-store", default=None,
+                        help="Optional Phase-5 ownership SQLite store to join by filing/trade availability date")
     parser.add_argument("--train-model", action="store_true",
                         help="Train LambdaMART model after building dataset")
     parser.add_argument("--skip-eda", action="store_true",
@@ -3802,6 +4215,15 @@ def main():
         _validate_existing_file_arg(parser, "--india-membership-history", args.india_membership_history, required=True)
         _validate_existing_file_arg(parser, "--benchmark-store", args.benchmark_store, required=True)
         _validate_existing_file_arg(parser, "--corporate-actions", args.corporate_actions, required=False)
+        _validate_existing_file_arg(parser, "--india-fundamental-history", args.india_fundamental_history, required=False)
+        _validate_existing_file_arg(parser, "--ownership-store", args.ownership_store, required=False)
+        if args.require_pit_fundamentals and not args.india_fundamental_history:
+            parser.error("--require-pit-fundamentals requires --india-fundamental-history")
+
+    # Validate an explicitly supplied database for every market. SQLite creates
+    # a new empty file on connect, so failing early prevents a typo from
+    # silently turning Phase-5 coverage into zero.
+    _validate_existing_file_arg(parser, "--ownership-store", args.ownership_store, required=False)
 
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -3875,6 +4297,7 @@ def main():
             fundamental_provider=args.fundamental_provider,
             alpha_vantage_client=alpha_vantage_client,
             workers=args.workers,
+            ownership_store_path=args.ownership_store,
         )
         datasets.append(df_us)
 
@@ -3893,6 +4316,9 @@ def main():
                 rebalance_mode=args.rebalance,
                 ticker_metadata=in_ticker_metadata,
                 unknown_sector_threshold=args.disable_sector_relative_if_unknown_share,
+                fundamental_history_path=args.india_fundamental_history,
+                require_pit_fundamentals=args.require_pit_fundamentals,
+                ownership_store_path=args.ownership_store,
             )
         else:
             in_tickers = (
@@ -3914,6 +4340,7 @@ def main():
                 alpha_vantage_client=alpha_vantage_client,
                 workers=args.workers,
                 ticker_metadata=in_ticker_metadata,
+                ownership_store_path=args.ownership_store,
             )
         datasets.append(df_in)
 

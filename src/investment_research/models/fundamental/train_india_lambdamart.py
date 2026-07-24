@@ -453,6 +453,10 @@ def run_india_training(args: argparse.Namespace) -> dict[str, Any]:
                 "model_version": args.primary_model_version,
                 "num_boost_round": rounds,
                 "save_predictions": args.save_final_predictions,
+                "market": "INDIA",
+                "ownership_promotion_evidence": getattr(
+                    args, "ownership_promotion_evidence", ""
+                ),
             },
         )
         primary_manifest = run_final_training(final_primary)
@@ -469,6 +473,10 @@ def run_india_training(args: argparse.Namespace) -> dict[str, Any]:
                 "model_version": args.challenger_model_version,
                 "num_boost_round": rounds,
                 "save_predictions": args.save_final_predictions,
+                "market": "INDIA",
+                "ownership_promotion_evidence": getattr(
+                    args, "ownership_promotion_evidence", ""
+                ),
             },
         )
         challenger_manifest = run_final_training(final_challenger)
@@ -543,6 +551,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--k-values", default="5,10")
     parser.add_argument("--compare-preprocess-override", default="")
     parser.add_argument("--save-final-predictions", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument(
+        "--ownership-promotion-evidence",
+        default="",
+        help="Passed Phase 6 evidence JSON; mandatory if final features include ownership",
+    )
 
     parser.add_argument("--min-train-queries", type=int, default=16)
     parser.add_argument("--val-queries", type=int, default=4)

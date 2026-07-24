@@ -1,7 +1,14 @@
 import unittest
+from unittest.mock import patch
 
 from investment_research.orchestration.combiner.engine import CombinerEngine
-from investment_research.orchestration.combiner.llm_provider import choose_ollama_model
+from investment_research.orchestration.combiner.llm_provider import (
+    DEFAULT_OLLAMA_TIMEOUT_SECONDS,
+    OllamaExplanationClient,
+    build_default_ollama_client,
+    choose_ollama_model,
+)
+from investment_research.orchestration.reports.peer_review_report import render_report
 from tests.test_combiner_rules import make_fundamental, make_regime, make_sentiment
 
 
@@ -79,6 +86,63 @@ class CombinerEngineTests(unittest.TestCase):
         model = choose_ollama_model(["llama3.1"], requested_model="qwen2.5:7b")
 
         self.assertEqual(model, "qwen2.5:7b")
+
+    def test_default_ollama_client_accepts_positive_timeout_override(self):
+        with patch.dict("os.environ", {"COMBINER_OLLAMA_TIMEOUT_SECONDS": "45"}):
+            client = build_default_ollama_client()
+
+        self.assertEqual(client.timeout_seconds, 45.0)
+
+    def test_default_ollama_client_rejects_invalid_timeout_override(self):
+        for value in ("invalid", "0", "-2", "nan"):
+            with self.subTest(value=value), patch.dict(
+                "os.environ", {"COMBINER_OLLAMA_TIMEOUT_SECONDS": value}
+            ):
+                client = build_default_ollama_client()
+                self.assertEqual(client.timeout_seconds, DEFAULT_OLLAMA_TIMEOUT_SECONDS)
+
+    def test_ollama_timeout_has_actionable_error(self):
+        client = OllamaExplanationClient(timeout_seconds=1)
+        with patch(
+            "investment_research.orchestration.combiner.llm_provider.urllib.request.urlopen",
+            side_effect=TimeoutError,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "timed out after 1 seconds"):
+                client.generate("system", "user")
+
+    def test_report_explains_llm_fallback_and_missing_transcript(self):
+        recommendation = CombinerEngine(
+            enable_llm_explanations=True,
+            explanation_client=FailingExplanationClient(),
+        ).run(
+            fundamental_outputs=[make_fundamental(alpha_score=70.0)],
+            sentiment_outputs={"AAPL": make_sentiment(news=(0.4, 0.7))},
+            regime_output=make_regime(),
+        )[0]
+
+        report = render_report(
+            {
+                "run_id": "sentiment-observability",
+                "tickers": ["AAPL"],
+                "combined_recommendations": [recommendation],
+                "sentiment_outputs": {"AAPL": make_sentiment(news=(0.4, 0.7))},
+                "ingestion_status": {
+                    "AAPL": {
+                        "status": "loaded",
+                        "count": 1,
+                        "attempted_lookbacks": [7],
+                        "source_status": {
+                            "fmp": {"status": "unavailable", "reason": "missing API key"}
+                        },
+                    }
+                },
+            }
+        )
+
+        self.assertIn("Explanation fallback detail", report)
+        self.assertIn("ollama offline", report)
+        self.assertIn("N/A (no transcript)", report)
+        self.assertIn("fmp=unavailable (missing API key)", report)
 
 
 if __name__ == "__main__":

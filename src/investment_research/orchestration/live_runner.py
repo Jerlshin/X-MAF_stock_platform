@@ -12,9 +12,11 @@ import pandas as pd
 
 from investment_research.orchestration.graph import build_graph
 from investment_research.agents.fundamental.lambdamart_feature_contract import get_market_contract_config
+from investment_research.agents.fundamental.live_india_feature_builder import build_live_india_model_frame
 from investment_research.agents.fundamental.live_lambdamart_feature_builder import build_live_model_frame
 from investment_research.agents.fundamental.model_scorer import normalize_model_market
 from investment_research.agents.fundamental.peer_universe import (
+    load_cached_market_snapshots,
     load_cached_peer_snapshots,
     merge_snapshot_universe,
 )
@@ -23,11 +25,26 @@ from investment_research.data.fundamental.market_data import MarketDataService, 
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.ownership.signals import build_ownership_overlay
+from investment_research.data.ownership.store import OwnershipStore
+from investment_research.data.screener_import.store import (
+    DEFAULT_SCREENER_IMPORT_DB_PATH,
+    ScreenerImportStore,
+    apply_imported_shareholding,
+    merge_snapshot_with_import,
+)
+from investment_research.data.model_integrity import (
+    ModelSafetyPolicy,
+    RuntimeModelSafety,
+    assess_runtime_model_frame,
+    load_model_safety_policy,
+)
 from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, RUNTIME_REPORT_ROOT
 
 
 DEFAULT_DB_PATH = str(CACHE_ROOT / "fundamental_agent_live.sqlite")
 DEFAULT_REPORT_DIR = str(RUNTIME_REPORT_ROOT / "orchestrator")
+DEFAULT_OWNERSHIP_DB_PATH = str(CACHE_ROOT / "ownership_live.sqlite")
 DEFAULT_TICKERS = ("GOOGL", "MSFT", "AAPL")
 DEFAULT_INDIA_MODEL_FEATURE_PANEL = str(
     INDIA_DATASETS_ROOT
@@ -303,11 +320,15 @@ def load_fundamental_snapshots(
     db_path: str | Path = DEFAULT_DB_PATH,
     refresh_data: bool = True,
     allow_cache_fallback: bool = True,
+    screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
 ) -> tuple[list[FundamentalSnapshot], dict[str, str], dict[str, list[str]]]:
     """Fetch live fundamentals when requested, falling back to cached snapshots."""
 
     store = SnapshotStore(str(db_path))
-    ingestion = FundamentalIngestionService(store=store)
+    screener_store = None
+    if str(market).strip().upper() == "INDIA" and Path(screener_import_db_path).exists():
+        screener_store = ScreenerImportStore(screener_import_db_path)
+    ingestion = FundamentalIngestionService(store=store, screener_store=screener_store)
     snapshots: list[FundamentalSnapshot] = []
     status: dict[str, str] = {}
     errors: dict[str, list[str]] = {}
@@ -331,6 +352,27 @@ def load_fundamental_snapshots(
                 cache_status = f"cache:{cached.as_of_date}"
                 status[ticker] = f"{status[ticker]}|{cache_status}" if ticker in status else cache_status
 
+        if (
+            snapshot is not None
+            and screener_store is not None
+            and "screener_import" not in snapshot.source_freshness
+        ):
+            snapshot, _ = merge_snapshot_with_import(
+                snapshot,
+                screener_store,
+                known_by=snapshot.as_of_date,
+            )
+
+        if snapshot is not None:
+            import_status = snapshot.source_freshness.get("screener_import")
+            if isinstance(import_status, dict):
+                fallback_count = len(import_status.get("fallback_fields") or [])
+                diagnostic_count = len(import_status.get("diagnostics") or [])
+                if fallback_count:
+                    status[ticker] = f"{status.get(ticker, 'loaded')}|screener_import_fallback:{fallback_count}"
+                elif diagnostic_count:
+                    status[ticker] = f"{status.get(ticker, 'loaded')}|screener_import_diagnostics:{diagnostic_count}"
+
         if snapshot is None:
             message = "No usable fundamental snapshot."
             if fetch_error:
@@ -344,50 +386,68 @@ def load_fundamental_snapshots(
     return snapshots, status, errors
 
 
-def _market_data_usable(market_data: RegimeMarketData, *, include_macro: bool) -> bool:
+def _market_data_usable(
+    market_data: RegimeMarketData,
+    *,
+    require_macro: bool,
+) -> bool:
     if market_data.price_frame.empty or market_data.vix_frame.empty:
         return False
-    if include_macro and market_data.macro_frame is not None and market_data.macro_frame.empty:
+    if require_macro and (market_data.macro_frame is None or market_data.macro_frame.empty):
         return False
     return True
 
 
 def load_regime_market_data(
     *,
+    market: str = "US",
     as_of_date: str | None = None,
     include_macro: bool = True,
     refresh_data: bool = True,
     allow_cache_fallback: bool = True,
-    benchmark_symbol: str = "SPY",
-    vix_symbol: str = "^VIX",
+    benchmark_symbol: str | None = None,
+    vix_symbol: str | None = None,
 ) -> RegimeMarketData:
-    """Load SPY/VIX/FRED inputs with live-first and cache fallback behavior."""
+    """Load market-native regime inputs with live-first/cache fallback behavior.
+
+    India deliberately never substitutes US rates when an RBI/DBIE export is
+    unavailable. Its rate and macro-growth regimes remain UNKNOWN instead.
+    """
 
     # For latest runs, let MarketDataService use its default end-date convention.
     service_as_of = None if as_of_date in (None, "", date.today().isoformat()) else as_of_date
+    normalized_market = normalize_market(market)
+    require_macro = bool(include_macro and normalized_market == "US")
 
     if refresh_data:
         fresh_service = MarketDataService(price_ttl_days=0, fred_ttl_days=0)
         fresh = fresh_service.get_regime_inputs(
             as_of_date=service_as_of,
+            market=normalized_market,
             benchmark_symbol=benchmark_symbol,
             vix_symbol=vix_symbol,
             include_macro=include_macro,
         )
-        if _market_data_usable(fresh, include_macro=include_macro) or not allow_cache_fallback:
+        if _market_data_usable(fresh, require_macro=require_macro) or not allow_cache_fallback:
             return fresh
 
     cache_service = MarketDataService(price_ttl_days=3650, fred_ttl_days=3650)
     return cache_service.get_regime_inputs(
         as_of_date=service_as_of,
+        market=normalized_market,
         benchmark_symbol=benchmark_symbol,
         vix_symbol=vix_symbol,
         include_macro=include_macro,
     )
 
 
-def load_model_feature_frame(path: str | Path | None, tickers: list[str]) -> pd.DataFrame | None:
-    """Load the latest rows from an optional LambdaMART feature panel."""
+def load_model_feature_frame(
+    path: str | Path | None,
+    tickers: list[str],
+    *,
+    as_of_date: str | date | pd.Timestamp | None = None,
+) -> pd.DataFrame | None:
+    """Load the latest rows on or before a decision date from a feature panel."""
 
     if not path:
         return None
@@ -403,6 +463,13 @@ def load_model_feature_frame(path: str | Path | None, tickers: list[str]) -> pd.
     if "rebalance_date" in frame.columns:
         frame = frame.copy()
         frame["rebalance_date"] = pd.to_datetime(frame["rebalance_date"])
+        if as_of_date is not None:
+            decision_date = pd.Timestamp(as_of_date).normalize()
+            frame = frame[frame["rebalance_date"].dt.normalize().le(decision_date)]
+            if frame.empty:
+                raise ValueError(
+                    f"Model feature panel has no rows on or before {decision_date.date().isoformat()}."
+                )
         frame = frame[frame["rebalance_date"].eq(frame["rebalance_date"].max())]
 
     ticker_set = set(tickers)
@@ -421,6 +488,44 @@ class ModelFeatureResolution:
     panel_path: Path | None = None
     status: str = "not_used"
     diagnostics: list[str] = field(default_factory=list)
+    safety: RuntimeModelSafety | None = None
+
+
+def _apply_model_safety(
+    resolution: ModelFeatureResolution,
+    frame: pd.DataFrame | None,
+    *,
+    market: str,
+    as_of_date: str,
+    policy: ModelSafetyPolicy,
+) -> bool:
+    """Attach a safety decision and clear the frame when any blocker fires."""
+
+    safety = assess_runtime_model_frame(
+        frame,
+        market=market,
+        decision_date=as_of_date,
+        policy=policy,
+    )
+    resolution.safety = safety
+    if safety.allowed:
+        resolution.frame = frame
+        resolution.diagnostics.append(
+            "data:model_feature_safety=allowed:"
+            f"artifact={safety.artifact_status},latest={safety.latest_rebalance_date},"
+            f"age_days={safety.panel_age_days}"
+        )
+        return True
+
+    codes = ",".join(safety.finding_codes) or "unclassified"
+    resolution.frame = None
+    resolution.source = "none"
+    resolution.status = f"quarantined:{codes}"
+    resolution.diagnostics.append(
+        "data:model_feature_safety=quarantined:"
+        f"artifact={safety.artifact_status},findings={codes}"
+    )
+    return False
 
 
 def _build_live_regime_frame(as_of_date: pd.Timestamp) -> tuple[pd.DataFrame | None, str | None]:
@@ -448,29 +553,96 @@ def resolve_model_feature_frame(
     explicit_panel: str | Path | None = None,
     use_live_features: bool = True,
     include_regime_features: bool = True,
+    ownership_db_path: str | Path | None = None,
 ) -> ModelFeatureResolution:
     """Resolve the model feature frame, preferring live features where valid.
 
     Precedence:
       1. An explicit panel path always wins, so backtests and reproductions stay
          pinned to a fixed file.
-      2. Markets whose contract is snapshot-derivable (US) build features live
-         from the requested tickers unioned with their cached sector peers.
-      3. Everything else falls back to the market's prepared panel, which is as
-         fresh as its last build rather than as fresh as this run.
+      2. US builds its fundamental contract from current snapshots and cached
+         sector peers; India builds its technical contract from current adjusted
+         prices and deterministic sector peers.
+      3. A prepared panel is only a fail-closed fallback and still has to pass
+         the configured freshness and point-in-time lineage gates.
     """
     resolution = ModelFeatureResolution()
+    policy = load_model_safety_policy(market)
+
+    # Artifact approval is evaluated before any network-backed live feature
+    # work. This makes a known-invalid saved model fail closed and cheaply.
+    if not policy.artifact_permitted:
+        _apply_model_safety(
+            resolution,
+            None,
+            market=market,
+            as_of_date=as_of_date,
+            policy=policy,
+        )
+        return resolution
 
     if explicit_panel:
         panel_path = Path(explicit_panel)
-        resolution.frame = load_model_feature_frame(panel_path, tickers)
+        frame = load_model_feature_frame(panel_path, tickers, as_of_date=as_of_date)
         resolution.source = "panel"
         resolution.panel_path = panel_path
         resolution.status = "loaded"
         resolution.diagnostics.append(f"data:model_feature_panel={panel_path} (explicit override)")
+        _apply_model_safety(
+            resolution,
+            frame,
+            market=market,
+            as_of_date=as_of_date,
+            policy=policy,
+        )
         return resolution
 
     config = get_market_contract_config(market)
+    ownership_store = None
+    if ownership_db_path is not None and Path(ownership_db_path).expanduser().exists():
+        ownership_store = OwnershipStore(ownership_db_path)
+    if use_live_features and config.market == "INDIA":
+        try:
+            # Phase 4 makes India snapshot-derivable for fundamentals even
+            # though its currently promoted contract is price-only. Use the
+            # market-wide cache reader, which does not reject India based on
+            # the old artifact's contract classification.
+            peers = load_cached_market_snapshots(
+                market=market,
+                db_path=db_path,
+                exclude_tickers=tickers,
+            )
+            universe = merge_snapshot_universe(snapshots, peers)
+            live = build_live_india_model_frame(
+                universe,
+                requested_tickers=tickers,
+                as_of_date=as_of_date,
+                ownership_store=ownership_store,
+            )
+            resolution.diagnostics.extend(f"data:{item}" for item in live.diagnostics)
+            if live.is_scorable():
+                resolution.source = "live"
+                resolution.status = (
+                    f"live:peers={live.peer_count},coverage={live.coverage.min_row_coverage:.2f}"
+                )
+                if _apply_model_safety(
+                    resolution,
+                    live.frame,
+                    market=market,
+                    as_of_date=as_of_date,
+                    policy=policy,
+                ):
+                    return resolution
+            resolution.status = (
+                f"live_rejected:coverage={live.coverage.min_row_coverage:.2f}"
+                f",peers={live.peer_count}"
+            )
+        except Exception as exc:
+            resolution.status = f"live_error:{_compact_error(exc)}"
+            resolution.diagnostics.append(
+                f"data:live_india_model_features=error:{_compact_error(exc)}"
+            )
+
     if use_live_features and config.snapshot_derivable:
         try:
             peers = load_cached_peer_snapshots(
@@ -491,16 +663,23 @@ def resolve_model_feature_frame(
                 market=market,
                 as_of_date=as_of_date,
                 regime_frame=regime_frame,
+                ownership_store=ownership_store,
             )
             resolution.diagnostics.extend(f"data:{item}" for item in live.diagnostics)
 
             if live.is_scorable():
-                resolution.frame = live.frame
                 resolution.source = "live"
                 resolution.status = (
                     f"live:peers={live.peer_count},coverage={live.coverage.min_row_coverage:.2f}"
                 )
-                return resolution
+                if _apply_model_safety(
+                    resolution,
+                    live.frame,
+                    market=market,
+                    as_of_date=as_of_date,
+                    policy=policy,
+                ):
+                    return resolution
 
             # Coverage too thin to trust. Fall through to the prepared panel
             # rather than scoring the model on mostly-missing features.
@@ -518,12 +697,19 @@ def resolve_model_feature_frame(
         return resolution
 
     try:
-        resolution.frame = load_model_feature_frame(fallback_panel, tickers)
+        frame = load_model_feature_frame(fallback_panel, tickers, as_of_date=as_of_date)
         resolution.source = "panel"
         resolution.panel_path = fallback_panel
         resolution.status = "panel_fallback" if resolution.status.startswith("live") else "loaded"
         resolution.diagnostics.append(
             f"data:model_feature_panel={fallback_panel} (prepared panel; not refreshed by this run)"
+        )
+        _apply_model_safety(
+            resolution,
+            frame,
+            market=market,
+            as_of_date=as_of_date,
+            policy=policy,
         )
     except Exception as exc:
         resolution.status = f"skipped:{_compact_error(exc)}"
@@ -545,6 +731,44 @@ def _save_report(report_markdown: str, *, report_dir: str | Path, run_id: str) -
     return path
 
 
+def load_ownership_overlays(
+    tickers: list[str],
+    *,
+    as_of_date: str,
+    db_path: str | Path = DEFAULT_OWNERSHIP_DB_PATH,
+    screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Load filed ownership evidence without performing network retrieval in scoring."""
+
+    store = OwnershipStore(db_path)
+    overlays: dict[str, Any] = {}
+    status: dict[str, str] = {}
+    import_store = (
+        ScreenerImportStore(screener_import_db_path)
+        if Path(screener_import_db_path).exists()
+        else None
+    )
+    for ticker in tickers:
+        overlay = build_ownership_overlay(store, ticker, as_of_date)
+        used_import = False
+        if import_store is not None and overlay.latest_filing_date is None:
+            imported = import_store.latest_shareholding(ticker, as_of_date)
+            if imported is not None:
+                overlay = apply_imported_shareholding(overlay, imported)
+                used_import = overlay.latest_filing_date == imported.imported_at.date().isoformat()
+        if overlay.has_evidence:
+            overlays[ticker] = overlay
+            source_prefix = "loaded:screener_import_fallback," if used_import else "loaded:"
+            status[ticker] = (
+                f"{source_prefix}snapshot={'yes' if overlay.latest_filing_date else 'no'},"
+                f"bulk_block_30d={overlay.bulk_deal_count_30d},"
+                f"insider_90d={overlay.insider_transaction_count_90d}"
+            )
+        else:
+            status[ticker] = f"unavailable:no_filed_or_recent_evidence_by_{as_of_date}"
+    return overlays, status
+
+
 def run_live_pipeline(
     tickers: Iterable[str] | str,
     *,
@@ -552,6 +776,8 @@ def run_live_pipeline(
     horizon: str = "long_term",
     as_of_date: str | None = None,
     db_path: str | Path = DEFAULT_DB_PATH,
+    ownership_db_path: str | Path = DEFAULT_OWNERSHIP_DB_PATH,
+    screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
     report_dir: str | Path = DEFAULT_REPORT_DIR,
     refresh_data: bool = True,
     allow_cache_fallback: bool = True,
@@ -581,11 +807,13 @@ def run_live_pipeline(
         db_path=db_path,
         refresh_data=refresh_data,
         allow_cache_fallback=allow_cache_fallback,
+        screener_import_db_path=screener_import_db_path,
     )
     if not snapshots:
         raise RuntimeError("No fundamental snapshots were available for the selected tickers.")
 
     regime_data = load_regime_market_data(
+        market=normalized_market,
         as_of_date=as_of_date,
         include_macro=include_macro,
         refresh_data=refresh_data,
@@ -601,12 +829,27 @@ def run_live_pipeline(
         explicit_panel=model_feature_panel,
         use_live_features=use_live_model_features,
         include_regime_features=include_macro,
+        ownership_db_path=ownership_db_path,
     )
     model_feature_frame = model_features.frame
+    fundamental_peers = load_cached_market_snapshots(
+        market=normalized_market,
+        db_path=db_path,
+        exclude_tickers=normalized_tickers,
+    )
+    ownership_overlays, ownership_status = load_ownership_overlays(
+        normalized_tickers,
+        as_of_date=resolved_as_of,
+        db_path=ownership_db_path,
+        screener_import_db_path=screener_import_db_path,
+    )
 
     diagnostics = [f"data:fundamental:{ticker}={status}" for ticker, status in sorted(fundamental_status.items())]
     diagnostics.extend(f"data:regime:{source}={status}" for source, status in sorted(regime_data.source_status.items()))
     diagnostics.extend(model_features.diagnostics)
+    diagnostics.extend(
+        f"data:ownership:{ticker}={status}" for ticker, status in sorted(ownership_status.items())
+    )
 
     state = {
         "run_id": run_id,
@@ -615,14 +858,21 @@ def run_live_pipeline(
         "market": normalized_market,
         "tickers": normalized_tickers,
         "fundamental_snapshots": snapshots,
+        "fundamental_peer_snapshots": fundamental_peers,
         "model_feature_frame": model_feature_frame,
         "sentiment_lookback_days": sentiment_lookback_days,
         "text_corpus_stream": {},
+        "ownership_overlays": ownership_overlays,
+        "ownership_status": ownership_status,
         "regime_price_frame": regime_data.price_frame,
         "regime_vix_frame": regime_data.vix_frame,
         "regime_macro_frame": regime_data.macro_frame,
         "enable_combiner_llm_explanations": enable_llm_explanations,
         "combiner_ollama_model": ollama_model or "",
+        "recommendation_evidence_context": {
+            "model_available": model_feature_frame is not None,
+            "model_status": model_features.status,
+        },
         "diagnostics": diagnostics,
         "errors": initial_errors,
     }
@@ -634,12 +884,21 @@ def run_live_pipeline(
         "market": normalized_market,
         "fundamentals": fundamental_status,
         "sentiment": final_state.get("ingestion_status", {}),
+        "ownership": ownership_status,
+        "screener_import": (
+            ScreenerImportStore(screener_import_db_path).status()
+            if Path(screener_import_db_path).exists()
+            else {"source": "authorized_operator_files", "status": "not_imported"}
+        ),
         "regime": regime_data.source_status,
         "model_feature_panel": (
             str(model_features.panel_path) if model_features.panel_path is not None else None
         ),
         "model_feature_panel_status": model_features.status,
         "model_feature_source": model_features.source,
+        "model_feature_safety": (
+            model_features.safety.to_dict() if model_features.safety is not None else None
+        ),
     }
     final_state["source_status"] = source_status
     final_state["report_path"] = str(report_path) if report_path else None

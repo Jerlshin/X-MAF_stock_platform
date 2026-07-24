@@ -9,7 +9,11 @@ import pytest
 
 from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
 from investment_research.xmaf.connectors.feeders.base import BaseFeeder
-from investment_research.xmaf.connectors.schemas import IngestedSignal, IngestionRequest
+from investment_research.xmaf.connectors.schemas import (
+    IngestedSignal,
+    IngestionRequest,
+    ticker_is_mentioned,
+)
 
 _NOW = datetime(2026, 6, 1, tzinfo=timezone.utc)
 
@@ -79,7 +83,9 @@ class TestBaseFeederSafeFetch:
                 raise RuntimeError("should never be called")
 
         req = IngestionRequest(ticker="AAPL")
-        assert OfflineFeeder().safe_fetch(req) == []
+        feeder = OfflineFeeder()
+        assert feeder.safe_fetch(req) == []
+        assert feeder.last_fetch_status["status"] == "unavailable"
 
     def test_returns_empty_on_network_error(self):
         class BrokenFeeder(BaseFeeder):
@@ -117,3 +123,31 @@ class TestBaseFeederSafeFetch:
         """IngestionRequest normalises the ticker to uppercase via @field_validator."""
         req = IngestionRequest(ticker="nvda")
         assert req.ticker == "NVDA"
+
+
+class TestMarketAwareIngestion:
+    def test_india_skips_us_only_sources_and_records_reason(self):
+        class CountingFeeder(BaseFeeder):
+            def __init__(self, source_name):
+                self.source_name = source_name
+                self.calls = 0
+
+            def _fetch(self, request):
+                self.calls += 1
+                return []
+
+        alpaca = CountingFeeder("alpaca")
+        fmp = CountingFeeder("fmp")
+        yahoo = CountingFeeder("yfinance")
+        feeder = UnifiedDataFeeder(feeders=[alpaca, fmp, yahoo])
+
+        feeder.fetch_all(IngestionRequest(ticker="RELIANCE.NS"))
+
+        assert alpaca.calls == 0
+        assert fmp.calls == 0
+        assert yahoo.calls == 1
+        assert feeder.last_source_status["alpaca"]["reason"] == "market_not_supported_for_india_symbol"
+
+    def test_india_suffix_and_company_alias_resolve(self):
+        assert ticker_is_mentioned("Reliance Industries reports earnings", "RELIANCE.NS")
+        assert ticker_is_mentioned("$TCS raises guidance", "TCS.NS")
