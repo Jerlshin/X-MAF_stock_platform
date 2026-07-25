@@ -21,6 +21,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sqlite3
+import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
@@ -28,6 +30,7 @@ from typing import Any, Dict, List, Literal, Optional
 import requests
 import requests.exceptions
 
+from investment_research.paths import CACHE_ROOT
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import AnnotatedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.config import (
     LLM_API_KEY,
@@ -45,8 +48,75 @@ logger = logging.getLogger(__name__)
 _SCORE_TIMEOUT: float = float(os.getenv("TIER2_SCORE_TIMEOUT", "60.0"))
 _EVASION_TIMEOUT: float = float(os.getenv("TIER2_EVASION_TIMEOUT", "30.0"))
 _CONNECT_TIMEOUT: float = float(os.getenv("TIER2_CONNECT_TIMEOUT", "3.0"))
+_LLM_SEED: int = int(os.getenv("TIER2_LLM_SEED", "17"))
+_LLM_TEMPERATURE: float = 0.0
+_LLM_TOP_K: int = 1
+_LLM_TOP_P: float = 1.0
+_LLM_NUM_CTX: int = int(os.getenv("TIER2_LLM_NUM_CTX", "8192"))
+_VERDICT_CACHE_PATH = Path(
+    os.getenv("TIER2_VERDICT_CACHE_PATH", str(CACHE_ROOT / "tier2_verdicts.sqlite"))
+).expanduser()
 
 _IS_OLLAMA: bool = "localhost:11434" in TIER2_LLM_URL
+
+
+def _cache_key(prompt: str) -> str:
+    payload = json.dumps(
+        {
+            "model": TIER2_LLM_MODEL,
+            "prompt": prompt,
+            "temperature": _LLM_TEMPERATURE,
+            "seed": _LLM_SEED,
+            "top_k": _LLM_TOP_K,
+            "top_p": _LLM_TOP_P,
+            "num_ctx": _LLM_NUM_CTX,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _cached_verdict(key: str) -> str | None:
+    if not _VERDICT_CACHE_PATH.exists():
+        return None
+    try:
+        with sqlite3.connect(_VERDICT_CACHE_PATH, timeout=5) as connection:
+            connection.execute("PRAGMA busy_timeout = 5000")
+            row = connection.execute(
+                "SELECT response FROM verdict_cache WHERE cache_key = ?",
+                (key,),
+            ).fetchone()
+            return str(row[0]) if row else None
+    except sqlite3.Error:
+        return None
+
+
+def _store_verdict(key: str, response: str) -> None:
+    try:
+        _VERDICT_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(_VERDICT_CACHE_PATH, timeout=5) as connection:
+            connection.execute("PRAGMA busy_timeout = 5000")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS verdict_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    response TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO verdict_cache(cache_key, response, model)
+                VALUES (?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET response = excluded.response
+                """,
+                (key, response, TIER2_LLM_MODEL),
+            )
+    except sqlite3.Error as exc:
+        logger.warning("Tier 2 verdict cache write failed: %s", exc)
 
 # ---------------------------------------------------------------------------
 # Prompt loading — resolve relative to this file at import time
@@ -152,6 +222,11 @@ def _call_llm(prompt: str, timeout: float) -> Optional[str]:
     Any network error or non-200 status returns None and logs a WARNING so the
     caller can use its neutral fallback without raising.
     """
+    key = _cache_key(prompt)
+    cached = _cached_verdict(key)
+    if cached is not None:
+        return cached
+
     try:
         if _IS_OLLAMA:
             payload: Dict[str, Any] = {
@@ -159,6 +234,13 @@ def _call_llm(prompt: str, timeout: float) -> Optional[str]:
                 "prompt": prompt,
                 "stream": False,
                 "format": "json",
+                "options": {
+                    "temperature": _LLM_TEMPERATURE,
+                    "seed": _LLM_SEED,
+                    "top_k": _LLM_TOP_K,
+                    "top_p": _LLM_TOP_P,
+                    "num_ctx": _LLM_NUM_CTX,
+                },
             }
             resp = requests.post(
                 TIER2_LLM_URL,
@@ -175,7 +257,10 @@ def _call_llm(prompt: str, timeout: float) -> Optional[str]:
                 )
                 return None
             resp.raise_for_status()
-            return resp.json().get("response", "")
+            response_text = resp.json().get("response", "")
+            if response_text:
+                _store_verdict(key, response_text)
+            return response_text
 
         else:
             headers = {
@@ -186,6 +271,9 @@ def _call_llm(prompt: str, timeout: float) -> Optional[str]:
                 "model": TIER2_LLM_MODEL,
                 "messages": [{"role": "user", "content": prompt}],
                 "response_format": {"type": "json_object"},
+                "temperature": _LLM_TEMPERATURE,
+                "top_p": _LLM_TOP_P,
+                "seed": _LLM_SEED,
             }
             resp = requests.post(
                 TIER2_LLM_URL,
@@ -194,7 +282,10 @@ def _call_llm(prompt: str, timeout: float) -> Optional[str]:
                 timeout=(_CONNECT_TIMEOUT, timeout),
             )
             resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"]
+            response_text = resp.json()["choices"][0]["message"]["content"]
+            if response_text:
+                _store_verdict(key, response_text)
+            return response_text
 
     except requests.exceptions.Timeout:
         logger.warning(

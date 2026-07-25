@@ -9,7 +9,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -214,6 +214,13 @@ class NewsArticle:
     is_substantive: bool
     contains_financial_keywords: bool
     entity_distinctiveness: str | None
+    provider_metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def summary(self) -> str:
+        """Exa-generated abstractive summary when it was requested and stored."""
+        value = self.provider_metadata.get("summary") if self.provider_metadata else None
+        return str(value or "").strip()
 
 
 @dataclass(frozen=True)
@@ -226,18 +233,43 @@ class BudgetReservation:
 class NewsStore:
     """Idempotent news store with PIT reads and auditable query coverage."""
 
-    def __init__(self, path: str | Path = DEFAULT_NEWS_DB_PATH):
+    def __init__(self, path: str | Path = DEFAULT_NEWS_DB_PATH, *, read_only: bool = False):
         self.path = str(Path(path).expanduser().resolve())
-        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.read_only = bool(read_only)
         self._lock = threading.RLock()
+        if self.read_only:
+            # Reader-only handle (used by the report digest). It must never create
+            # or migrate the schema, so it works even on a read-only filesystem
+            # and never contends with the writer's connection.
+            return
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
             connection.executescript(SCHEMA)
 
+    @classmethod
+    def open_readonly(cls, path: str | Path = DEFAULT_NEWS_DB_PATH) -> "NewsStore":
+        """Open an existing store for reads only, without touching the schema."""
+
+        return cls(path, read_only=True)
+
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=10)
+        if self.read_only:
+            # ``immutable=1`` reads the main database file directly without
+            # touching the WAL shared-memory index, which a plain ``mode=ro``
+            # handle cannot create on a read-only or networked filesystem
+            # ("attempt to write a readonly database"). Safe because the digest
+            # runs after ingestion has finished writing.
+            connection = sqlite3.connect(
+                f"file:{Path(self.path).as_posix()}?immutable=1",
+                uri=True,
+                timeout=10,
+            )
+        else:
+            connection = sqlite3.connect(self.path, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout = 10000")
-        connection.execute("PRAGMA foreign_keys = ON")
+        if not self.read_only:
+            connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
     def upsert_article(
@@ -390,6 +422,12 @@ class NewsStore:
                 highlights = tuple(json.loads(row["highlights_json"]))
             except (TypeError, ValueError):
                 highlights = ()
+            try:
+                provider_metadata = json.loads(row["provider_metadata_json"]) or {}
+                if not isinstance(provider_metadata, dict):
+                    provider_metadata = {}
+            except (TypeError, ValueError, KeyError):
+                provider_metadata = {}
             records.append(
                 NewsArticle(
                     url_hash=row["url_hash"],
@@ -412,6 +450,7 @@ class NewsStore:
                     is_substantive=bool(row["is_substantive"]),
                     contains_financial_keywords=bool(row["contains_financial_keywords"]),
                     entity_distinctiveness=row["entity_distinctiveness"],
+                    provider_metadata=provider_metadata,
                 )
             )
         return records

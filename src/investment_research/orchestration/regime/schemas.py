@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RegimeFeatures(BaseModel):
@@ -31,7 +31,25 @@ class RegimeNodeOutput(BaseModel):
     rate_regime: Literal["EASING", "NEUTRAL", "TIGHTENING", "UNKNOWN"]
     macro_growth_regime: Literal["EXPANSION", "SLOWDOWN", "CONTRACTION", "RECOVERY", "UNKNOWN"]
     overall_regime: Literal["RISK_ON", "RISK_OFF", "MIXED", "UNKNOWN"]
-    confidence: float
+    subregime_coverage: float | None = Field(default=None, ge=0.0, le=1.0)
+    confidence: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Compatibility alias for subregime_coverage.",
+    )
     drivers: list[str] = Field(default_factory=list)
     features_used: dict[str, float | None] = Field(default_factory=dict)
     diagnostics: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _sync_coverage_alias(self) -> "RegimeNodeOutput":
+        value = (
+            self.subregime_coverage
+            if self.subregime_coverage is not None
+            else self.confidence
+        )
+        resolved = float(value or 0.0)
+        self.subregime_coverage = resolved
+        self.confidence = resolved
+        return self

@@ -12,6 +12,7 @@ from investment_research.orchestration.combiner.llm_provider import (
 )
 from investment_research.orchestration.combiner.rules import CombinationDecision, combine_signals
 from investment_research.orchestration.combiner.schemas import CombinedRecommendation
+from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
 
 
 SYSTEM_PROMPT = (
@@ -95,7 +96,9 @@ def _deterministic_explanation(decision: CombinationDecision) -> str:
             (
                 f"Step 2 - Adjustments: {adjustment} After these adjustments, "
                 f"the combined score is {decision.combined_score:.1f}/100 with "
-                f"{decision.adjusted_confidence} confidence."
+                f"{decision.confidence_assessment.label} analysis confidence "
+                f"(E={decision.confidence_assessment.evidence_sufficiency:.2f}, "
+                f"A={decision.confidence_assessment.signal_agreement:.2f})."
             ),
             f"Helpful facts: {helpful}",
             f"Main risks: {risks}",
@@ -114,6 +117,10 @@ def _prompt_payload(decision: CombinationDecision) -> str:
         "combined_score": round(decision.combined_score, 2),
         "base_confidence": decision.base_confidence,
         "adjusted_confidence": decision.adjusted_confidence,
+        "confidence_assessment": decision.confidence_assessment.model_dump(mode="json"),
+        "raw_label": decision.raw_label,
+        "published_label": decision.published_label,
+        "label_policy_reason": decision.label_policy_reason,
         "sentiment_score": None if decision.sentiment_score is None else round(decision.sentiment_score, 3),
         "sentiment_conviction": (
             None if decision.sentiment_conviction is None else round(decision.sentiment_conviction, 3)
@@ -187,10 +194,25 @@ class CombinerEngine:
         ownership_outputs: dict[str, Any] | None = None,
         investment_horizon: str | None = None,
         evidence_context: dict[str, Any] | None = None,
+        as_of_date: str = "",
+        evidence_digests: dict[str, str] | None = None,
+        component_hashes: dict[str, dict[str, str]] | None = None,
+        label_policy_store: LabelPolicyStore | None = None,
+        enable_label_stability: bool = False,
+        material_events: dict[str, str] | None = None,
+        replay_published_labels: dict[str, str] | None = None,
+        replay_label_policy_reasons: dict[str, str] | None = None,
+        replay_explanations: dict[str, dict[str, Any]] | None = None,
     ) -> list[CombinedRecommendation]:
         sentiment_by_ticker = sentiment_outputs or {}
         ownership_by_ticker = ownership_outputs or {}
         recommendations: list[CombinedRecommendation] = []
+        digests = evidence_digests or {}
+        hashes = component_hashes or {}
+        events = material_events or {}
+        replay_labels = replay_published_labels or {}
+        replay_reasons = replay_label_policy_reasons or {}
+        fixed_explanations = replay_explanations or {}
         for fundamental_output in fundamental_outputs:
             ticker = str(getattr(fundamental_output, "ticker", "UNKNOWN"))
             decision = combine_signals(
@@ -201,22 +223,69 @@ class CombinerEngine:
                 investment_horizon=investment_horizon,
                 evidence_context=evidence_context,
             )
-            explanation, source, model, explanation_diagnostics = self._explain(decision)
+            decision.evidence_digest = str(digests.get(ticker, ""))
+            if ticker in replay_labels:
+                decision.published_label = str(replay_labels[ticker])
+                decision.final_label = decision.published_label
+                decision.label_policy_reason = str(
+                    replay_reasons.get(ticker)
+                    or "Published label restored from replay manifest."
+                )
+            elif (
+                enable_label_stability
+                and decision.investment_horizon == "long_term"
+                and label_policy_store is not None
+                and decision.evidence_digest
+            ):
+                policy_result = label_policy_store.apply(
+                    ticker=ticker,
+                    horizon=decision.investment_horizon,
+                    observation_date=str(as_of_date)[:10],
+                    evidence_digest=decision.evidence_digest,
+                    raw_score=decision.raw_score,
+                    raw_label=decision.raw_label,
+                    component_hashes=dict(hashes.get(ticker, {})),
+                    contributions=decision.score_contributions,
+                    material_event=events.get(ticker),
+                )
+                decision.published_label = policy_result.published_label
+                decision.final_label = policy_result.published_label
+                decision.label_policy_reason = policy_result.reason
+                decision.run_diff = policy_result.run_diff
+
+            if ticker in fixed_explanations:
+                fixed = fixed_explanations[ticker]
+                explanation = str(fixed.get("text") or "")
+                source = str(fixed.get("source") or "deterministic")
+                model = fixed.get("model")
+                explanation_diagnostics = []
+            else:
+                explanation, source, model, explanation_diagnostics = self._explain(decision)
             recommendations.append(
                 CombinedRecommendation(
                     ticker=decision.ticker,
                     base_label=decision.base_label,
                     final_label=decision.final_label,
                     alpha_score=decision.alpha_score,
+                    raw_score=decision.raw_score,
                     combined_score=decision.combined_score,
+                    raw_label=decision.raw_label,
+                    published_label=decision.published_label,
                     base_confidence=decision.base_confidence,
                     adjusted_confidence=decision.adjusted_confidence,
+                    confidence_assessment=decision.confidence_assessment,
                     sentiment_score=decision.sentiment_score,
                     sentiment_conviction=decision.sentiment_conviction,
                     investment_horizon=decision.investment_horizon,
                     regime_overall=decision.regime_overall,
                     regime_context=decision.regime_context,
                     confidence_components=decision.confidence_components,
+                    score_contributions=decision.score_contributions,
+                    boundary_distances=decision.boundary_distances,
+                    near_boundary=decision.near_boundary,
+                    label_policy_reason=decision.label_policy_reason,
+                    evidence_digest=decision.evidence_digest,
+                    run_diff=decision.run_diff,
                     ownership_context=decision.ownership_context,
                     modifiers=decision.modifiers,
                     risk_warnings=decision.risk_warnings,

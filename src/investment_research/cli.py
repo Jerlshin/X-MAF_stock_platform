@@ -40,6 +40,9 @@ def _print_summary(result) -> None:
     print("=== Live Orchestrator Run ===")
     print(f"Run ID: {result.run_id}")
     print(f"Report: {result.report_path or 'not saved'}")
+    print(f"Manifest: {result.manifest_path or 'not saved'}")
+    if result.report_pdf_path is None and result.report_path is not None:
+        print("Note: PDF report unavailable (install reportlab + matplotlib); saved Markdown fallback.")
 
     print("\n=== Data Sources ===")
     for ticker, status in sorted(result.source_status.get("fundamentals", {}).items()):
@@ -118,7 +121,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--as-of-date", default=None, help="Optional YYYY-MM-DD report date.")
     parser.add_argument("--db-path", default=DEFAULT_DB_PATH, help="SQLite fundamental snapshot cache.")
-    parser.add_argument("--report-dir", default=DEFAULT_REPORT_DIR, help="Directory for generated Markdown reports.")
+    parser.add_argument("--report-dir", default=DEFAULT_REPORT_DIR, help="Directory for generated PDF reports (Markdown fallback).")
     parser.add_argument("--cache-only", action="store_true", help="Use cached data only; do not request live refresh.")
     parser.add_argument("--no-cache-fallback", action="store_true", help="Fail missing data instead of falling back to cache.")
     parser.add_argument("--no-macro", action="store_true", help="Skip FRED macro regime inputs.")
@@ -138,6 +141,31 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--llm-explanations", action="store_true", help="Use Ollama explanations in the combiner.")
     parser.add_argument("--ollama-model", default="", help="Optional Ollama model override.")
+    parser.add_argument(
+        "--replay-manifest",
+        default="",
+        help="Replay an immutable manifest with zero live data calls.",
+    )
+    parser.add_argument(
+        "--manifest-path",
+        default="",
+        help="Optional output path for the captured live-run manifest.",
+    )
+    parser.add_argument(
+        "--no-manifest",
+        action="store_true",
+        help="Do not save a scoring-input manifest for a live run.",
+    )
+    parser.add_argument(
+        "--no-label-stability",
+        action="store_true",
+        help="Publish the raw label without long-term hysteresis.",
+    )
+    parser.add_argument(
+        "--label-history-db",
+        default="",
+        help="Optional SQLite path for label-policy observations.",
+    )
     parser.add_argument("--json", action="store_true", help="Print a compact JSON payload instead of text.")
     return parser.parse_args()
 
@@ -162,6 +190,11 @@ def main() -> None:
         sentiment_lookback_days=args.sentiment_lookback_days,
         enable_llm_explanations=args.llm_explanations,
         ollama_model=args.ollama_model or None,
+        save_manifest_snapshot=not args.no_manifest,
+        manifest_path=args.manifest_path or None,
+        replay_manifest=args.replay_manifest or None,
+        enable_label_stability=not args.no_label_stability,
+        label_history_db_path=args.label_history_db or None,
     )
 
     if args.json:
@@ -169,6 +202,7 @@ def main() -> None:
         payload = {
             "run_id": result.run_id,
             "report_path": str(result.report_path) if result.report_path else None,
+            "manifest_path": str(result.manifest_path) if result.manifest_path else None,
             "source_status": result.source_status,
             "diagnostics": state.get("diagnostics", []),
             "errors": state.get("errors", {}),

@@ -37,10 +37,12 @@ RUNTIME_ROOT = WORKTREE_ROOT / "runtime"
 CACHE_ROOT = RUNTIME_ROOT / "cache"
 LOG_ROOT = RUNTIME_ROOT / "logs"
 RUNTIME_REPORT_ROOT = RUNTIME_ROOT / "reports"
+RUNTIME_MANIFEST_ROOT = RUNTIME_ROOT / "manifests"
+RUNTIME_LABEL_HISTORY_PATH = RUNTIME_ROOT / "decision_history.sqlite"
 
 
 def ensure_runtime_directories() -> None:
     """Create only writable runtime directories; datasets remain user-managed."""
 
-    for path in (CACHE_ROOT, LOG_ROOT, RUNTIME_REPORT_ROOT):
+    for path in (CACHE_ROOT, LOG_ROOT, RUNTIME_REPORT_ROOT, RUNTIME_MANIFEST_ROOT):
         path.mkdir(parents=True, exist_ok=True)

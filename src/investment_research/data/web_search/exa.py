@@ -94,6 +94,7 @@ class ExaResult:
     highlights: tuple[str, ...]
     domain: str
     request_id: str = ""
+    summary: str = ""
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ class _SearchArgs:
     include_text: str | None
     user_location: str | None
     max_age_hours: int | None
+    summary_query: str | None
 
     @property
     def cache_key(self) -> tuple[Any, ...]:
@@ -137,6 +139,7 @@ class _SearchArgs:
             self.include_text,
             self.user_location,
             self.max_age_hours,
+            self.summary_query,
         )
 
 
@@ -177,6 +180,7 @@ class ExaSearchClient:
         include_text: str | None = None,
         user_location: str | None = None,
         max_age_hours: int | None = None,
+        summary_query: str | None = None,
     ) -> _SearchArgs:
         clean_query = " ".join(str(query or "").split())
         if not clean_query:
@@ -222,6 +226,7 @@ class ExaSearchClient:
                 raise ValueError("max_age_hours must be a non-negative integer")
 
         clean_category = " ".join(str(category or "").split()) or None
+        clean_summary_query = " ".join(str(summary_query or "").split()) or None
         return _SearchArgs(
             query=clean_query,
             start=start,
@@ -234,6 +239,7 @@ class ExaSearchClient:
             include_text=phrase,
             user_location=location,
             max_age_hours=age,
+            summary_query=clean_summary_query,
         )
 
     def _cached_response(self, args: _SearchArgs) -> ExaSearchResponse | None:
@@ -277,6 +283,7 @@ class ExaSearchClient:
         include_text: str | None = None,
         user_location: str | None = None,
         max_age_hours: int | None = None,
+        summary_query: str | None = None,
     ) -> ExaSearchResponse:
         if not self.available:
             raise RuntimeError("EXA_API_KEY is missing or is a placeholder")
@@ -292,6 +299,7 @@ class ExaSearchClient:
             include_text=include_text,
             user_location=user_location,
             max_age_hours=max_age_hours,
+            summary_query=summary_query,
         )
         cached = self._cached_response(args)
         if cached is not None:
@@ -308,6 +316,9 @@ class ExaSearchClient:
                 "highlights": {"maxCharacters": min(args.max_content_chars, 2_000)},
             },
         }
+        if args.summary_query:
+            # Abstractive, query-tailored summary (Exa generates this via an LLM).
+            payload["contents"]["summary"] = {"query": args.summary_query}
         if args.include_domains:
             payload["includeDomains"] = list(args.include_domains)
         if args.exclude_domains:
@@ -383,6 +394,7 @@ class ExaSearchClient:
                 for value in raw_highlights
                 if str(value).strip()
             )
+            summary = str(item.get("summary") or "").strip()[: args.max_content_chars]
             normalized.append(
                 ExaResult(
                     result_id=str(item.get("id") or url),
@@ -393,6 +405,7 @@ class ExaSearchClient:
                     highlights=highlights,
                     domain=host,
                     request_id=request_id,
+                    summary=summary,
                 )
             )
 

@@ -23,6 +23,24 @@ class FundamentalSnapshot:
     source_freshness: Dict[str, Any]
     source_version: str = "yfinance"
     data_quality_score: float = 0.0
+    # Basis of the scored point values: "audited_annual" or
+    # "unaudited_interim_ttm" when a fresher quarterly overlay was applied.
+    statement_basis: str = "audited_annual"
+    # Age of the statement actually scored, which differs from
+    # annual_statement_age_days whenever an interim overlay is in force.
+    effective_statement_age_days: Optional[int] = None
+    effective_period_end: str = ""
+    # Per-field record of where each scored value came from, so a fallback is
+    # never silent. Keyed by field name; values are FieldProvenance dicts.
+    field_provenance: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.data_quality_score = _bounded_percent(
+            self.data_quality_score,
+            "data_quality_score",
+        )
+        if not self.effective_period_end:
+            self.effective_period_end = self.fiscal_period_end
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -67,6 +85,12 @@ class FundamentalAgentOutput:
     peer_group_label: Optional[str] = None
     peer_count: Optional[int] = None
     annual_statement_age_days: Optional[int] = None
+    # Age and basis of the statement actually scored. Confidence reads these in
+    # preference to annual_statement_age_days so that a fresh interim view is
+    # credited, and disclosed, rather than being penalised as a stale annual.
+    effective_statement_age_days: Optional[int] = None
+    statement_basis: str = "audited_annual"
+    effective_period_end: Optional[str] = None
     model_score_12m: Optional[float] = None
     model_score_blend: Optional[float] = None
     model_rank_12m: Optional[float] = None
@@ -83,6 +107,13 @@ class FundamentalAgentOutput:
     llm_explanation: Optional[str] = None
     evidence: List[Dict[str, Any]] = field(default_factory=list)
     agent_version: str = "1.0.0"
+
+    def __post_init__(self) -> None:
+        self.data_quality_score = _bounded_percent(
+            self.data_quality_score,
+            "data_quality_score",
+        )
+        self.alpha_score = _bounded_percent(self.alpha_score, "alpha_score")
 
     def has_model_signal(self) -> bool:
         return self.model_ensemble_rank is not None
@@ -166,3 +197,15 @@ class FundamentalAgentOutput:
         payload = asdict(self)
         payload["model_signal"] = self.model_signal()
         return payload
+
+
+def _bounded_percent(value: Any, field_name: str) -> float:
+    """Validate the repository-wide 0-100 score contract."""
+
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} must be numeric") from exc
+    if parsed != parsed or not 0.0 <= parsed <= 100.0:
+        raise ValueError(f"{field_name} must be between 0 and 100")
+    return parsed

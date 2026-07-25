@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -17,7 +18,7 @@ from investment_research.orchestration.live_runner import (
     parse_tickers,
     run_live_pipeline,
 )
-from investment_research.paths import RUNTIME_REPORT_ROOT, UI_ROOT
+from investment_research.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT, UI_ROOT
 
 
 app = FastAPI(title="StockStartAI Investment Research System")
@@ -33,6 +34,9 @@ class ReportRequest(BaseModel):
     sentiment_lookback_days: int = Field(default=7, ge=1, le=30)
     enable_llm_explanations: bool = False
     model_feature_panel: str | None = None
+    as_of_date: str | None = None
+    replay_manifest: str | None = None
+    enable_label_stability: bool = True
 
 
 def _model_dump(value: Any) -> dict[str, Any]:
@@ -63,6 +67,8 @@ def _serialize_pipeline_result(
         "horizon": state.get("horizon", fallback_horizon),
         "download_url": f"/api/report/{result.run_id}/download",
         "report_path": str(result.report_path) if result.report_path else None,
+        "report_pdf_path": str(result.report_pdf_path) if result.report_pdf_path else None,
+        "manifest_path": str(result.manifest_path) if result.manifest_path else None,
         "report_markdown": result.report_markdown,
         "source_status": result.source_status,
         "diagnostics": state.get("diagnostics", []),
@@ -178,8 +184,15 @@ def create_report(request: ReportRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    replay_path: Path | None = None
+    if request.replay_manifest:
+        candidate = (RUNTIME_MANIFEST_ROOT / Path(request.replay_manifest).name).resolve()
+        if not candidate.is_relative_to(RUNTIME_MANIFEST_ROOT.resolve()) or not candidate.exists():
+            raise HTTPException(status_code=404, detail="Replay manifest not found.")
+        replay_path = candidate
+
     tickers = parse_tickers(request.tickers, market=market)
-    if not tickers:
+    if not tickers and replay_path is None:
         raise HTTPException(status_code=400, detail="At least one ticker is required.")
     if len(tickers) > 25:
         raise HTTPException(status_code=400, detail="Select 25 or fewer tickers.")
@@ -188,12 +201,15 @@ def create_report(request: ReportRequest) -> dict[str, Any]:
         "tickers": tickers,
         "market": market,
         "horizon": request.horizon,
+        "as_of_date": request.as_of_date,
         "refresh_data": request.refresh_data,
         "allow_cache_fallback": True,
         "include_macro": request.include_macro,
         "model_feature_panel": request.model_feature_panel or None,
         "sentiment_lookback_days": request.sentiment_lookback_days,
         "enable_llm_explanations": request.enable_llm_explanations,
+        "replay_manifest": str(replay_path) if replay_path is not None else None,
+        "enable_label_stability": request.enable_label_stability,
     }
     try:
         return _run_pipeline_isolated(pipeline_kwargs)
@@ -204,10 +220,13 @@ def create_report(request: ReportRequest) -> dict[str, Any]:
 @app.get("/api/report/{run_id}/download")
 def download_report(run_id: str) -> FileResponse:
     safe_run_id = "".join(char for char in run_id if char.isalnum() or char in "-_.")
-    path = RUNTIME_REPORT_ROOT / "orchestrator" / f"{safe_run_id}.md"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Report not found.")
-    return FileResponse(path, filename=path.name, media_type="text/markdown")
+    pdf_path = RUNTIME_REPORT_ROOT / "orchestrator" / f"{safe_run_id}.pdf"
+    if pdf_path.exists():
+        return FileResponse(pdf_path, filename=pdf_path.name, media_type="application/pdf")
+    md_path = RUNTIME_REPORT_ROOT / "orchestrator" / f"{safe_run_id}.md"
+    if md_path.exists():
+        return FileResponse(md_path, filename=md_path.name, media_type="text/markdown")
+    raise HTTPException(status_code=404, detail="Report not found.")
 
 
 if __name__ == "__main__":

@@ -10,9 +10,19 @@ from typing import Any, Dict, Optional
 
 from investment_research.config.fundamental import CORE_FIELDS, MARKET_BENCHMARKS, MAX_CORE_MISSING_RATIO, MIN_ANNUAL_REVENUE_POINTS
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
+from investment_research.data.fundamental.interim_overlay import (
+    annual_provenance,
+    build_interim_overlay,
+)
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.paths import CACHE_ROOT
+
+
+# Points deducted from the data-quality score when scored values rest on an
+# unaudited interim view instead of an audited annual statement. Small by
+# design: fresh interim data beats stale annual data, but it is not equivalent.
+INTERIM_QUALITY_PENALTY = 4.0
 
 
 def _iso_today() -> str:
@@ -141,6 +151,12 @@ class FundamentalIngestionService:
     store: SnapshotStore
     client: Any | None = None
     screener_store: Any | None = None
+    # Days added to a quarter end to estimate when its figures became public.
+    # 0 is correct for live runs, because the provider only returns statements
+    # it has already received. Historical replay and backtests must set the
+    # statutory filing lag (45 days for Indian quarterly results under SEBI
+    # LODR Regulation 33) so the reconstruction cannot see unpublished figures.
+    reporting_lag_days: int = 0
 
     def _resolve_client(self) -> Any:
         if self.client is not None:
@@ -244,6 +260,83 @@ class FundamentalIngestionService:
         pe_ratio = _clean_number(info.get("trailingPE"))
         pb_ratio = _clean_number(info.get("priceToBook"))
 
+        annual_period_end = next(iter(annual_revenue.keys()), "")
+
+        # --- Tier 2 of the data ladder: interim (TTM) overlay ------------------
+        # The quarterly statements were already fetched above. When the newest
+        # annual statement is materially stale, prefer a trailing-twelve-month
+        # view built from those quarters rather than scoring ratios off a point
+        # value that can be well over a year old. Flows are summed over four
+        # quarters, balance-sheet items are taken point-in-time, and every
+        # overlaid field carries provenance so the substitution is never silent.
+        overlay = build_interim_overlay(
+            quarterly_income=quarterly_income,
+            quarterly_balance=quarterly_balance,
+            quarterly_cash=quarterly_cash,
+            annual_period_end=annual_period_end,
+            as_of_date=resolved_as_of,
+            reporting_lag_days=self.reporting_lag_days,
+        )
+
+        annual_latest_values = {
+            "latest_revenue": latest_revenue,
+            "latest_operating_income": latest_operating_income,
+            "latest_net_income": latest_net_income,
+            "latest_ebitda": latest_ebitda,
+            "latest_free_cash_flow": latest_free_cash_flow,
+            "latest_operating_cash_flow": latest_operating_cash_flow,
+            "latest_total_debt": latest_total_debt,
+            "latest_cash": latest_cash,
+            "latest_equity": latest_equity,
+            "latest_current_assets": latest_current_assets,
+            "latest_current_liabilities": latest_current_liabilities,
+            "latest_total_assets": latest_total_assets,
+        }
+        field_provenance = annual_provenance(
+            list(annual_latest_values.keys()),
+            period_end=annual_period_end,
+            reporting_lag_days=self.reporting_lag_days,
+        )
+        if overlay.applied:
+            # The annual statement is stale: the interim view takes over.
+            for name, value in overlay.values.items():
+                annual_latest_values[name] = value
+                field_provenance[name] = overlay.provenance[name]
+            gap_filled = []
+        else:
+            # The annual statement still leads, but any field it does not supply
+            # is better filled from quarterly data than left missing. This does
+            # not change the basis and each filled field keeps its own
+            # provenance, so the substitution stays visible.
+            gap_filled = [
+                name
+                for name, value in overlay.values.items()
+                if annual_latest_values.get(name) is None
+            ]
+            for name in gap_filled:
+                annual_latest_values[name] = overlay.values[name]
+                field_provenance[name] = overlay.provenance[name]
+            if gap_filled:
+                overlay.diagnostics.append(
+                    "interim_overlay: gap-filled "
+                    + ", ".join(sorted(gap_filled))
+                    + " from quarterly data without changing the annual basis"
+                )
+
+        if overlay.applied or gap_filled:
+            latest_revenue = annual_latest_values["latest_revenue"]
+            latest_operating_income = annual_latest_values["latest_operating_income"]
+            latest_net_income = annual_latest_values["latest_net_income"]
+            latest_ebitda = annual_latest_values["latest_ebitda"]
+            latest_free_cash_flow = annual_latest_values["latest_free_cash_flow"]
+            latest_operating_cash_flow = annual_latest_values["latest_operating_cash_flow"]
+            latest_total_debt = annual_latest_values["latest_total_debt"]
+            latest_cash = annual_latest_values["latest_cash"]
+            latest_equity = annual_latest_values["latest_equity"]
+            latest_current_assets = annual_latest_values["latest_current_assets"]
+            latest_current_liabilities = annual_latest_values["latest_current_liabilities"]
+            latest_total_assets = annual_latest_values["latest_total_assets"]
+
         latest_values = {
             "latest_revenue": latest_revenue,
             "latest_operating_income": latest_operating_income,
@@ -266,15 +359,30 @@ class FundamentalIngestionService:
         if _missing_ratio(latest_values) > MAX_CORE_MISSING_RATIO:
             eligibility_reasons.append("More than 35% of core fields are missing.")
 
-        fiscal_period_end = next(iter(annual_revenue.keys()), "")
+        fiscal_period_end = annual_period_end
         age_days = _statement_age_days(resolved_as_of, fiscal_period_end)
+
+        # Freshness is judged on the statement actually scored. With an interim
+        # overlay in force that is the newest quarter, not the stale annual.
+        effective_period_end = overlay.period_end if overlay.applied else fiscal_period_end
+        effective_age_days = _statement_age_days(resolved_as_of, effective_period_end)
+        if effective_age_days is None:
+            effective_age_days = age_days
+
         completeness_score = max(0.0, 100.0 * (1.0 - _missing_ratio(latest_values)))
         freshness_penalty = 0.0
-        if age_days is not None and age_days > 540:
+        if effective_age_days is not None and effective_age_days > 540:
             freshness_penalty = 25.0
-        elif age_days is not None and age_days > 365:
+        elif effective_age_days is not None and effective_age_days > 365:
             freshness_penalty = 10.0
+        if overlay.applied:
+            # An unaudited interim view is fresher but not equivalent evidence.
+            freshness_penalty += INTERIM_QUALITY_PENALTY
         data_quality_score = round(max(0.0, completeness_score - freshness_penalty), 2)
+
+        serialized_provenance = {
+            name: record.to_dict() for name, record in sorted(field_provenance.items())
+        }
 
         derived_metrics = {
             "annual_revenue": annual_revenue,
@@ -338,12 +446,25 @@ class FundamentalIngestionService:
             missing_fields=missing_fields,
             eligibility_status="ELIGIBLE" if not eligibility_reasons else "INCOMPLETE",
             eligibility_reasons=eligibility_reasons,
+            # The overlay fields also live inside source_freshness because that
+            # blob is already persisted as JSON by SnapshotStore, so a snapshot
+            # round-trips without a schema migration and older rows without
+            # these keys simply fall back to the annual defaults.
             source_freshness={
                 "annual_statement_age_days": age_days,
                 "latest_statement_period": fiscal_period_end,
+                "effective_statement_age_days": effective_age_days,
+                "effective_period_end": effective_period_end,
+                "statement_basis": overlay.basis,
+                "interim_overlay": overlay.to_dict(),
+                "field_provenance": serialized_provenance,
             },
             source_version="yfinance",
             data_quality_score=data_quality_score,
+            statement_basis=overlay.basis,
+            effective_statement_age_days=effective_age_days,
+            effective_period_end=effective_period_end,
+            field_provenance=serialized_provenance,
         )
         normalized_market = str(market or "").strip().upper()
         if normalized_market in {"IN", "INDIA", "NSE", "BSE"}:

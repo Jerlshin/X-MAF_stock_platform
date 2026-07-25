@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, time, timezone
 from typing import Any
 
 from investment_research.orchestration.state import StockOrchestratorState
@@ -46,6 +47,20 @@ def _retry_can_help(source_status: dict[str, Any]) -> bool:
     return any(status.get("status") == "empty" for status in source_status.values())
 
 
+def _as_of_boundary(value: Any) -> datetime:
+    """Resolve a report date to an inclusive UTC evidence boundary."""
+
+    text = str(value or "").strip()
+    if not text:
+        return datetime.now(timezone.utc)
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if len(text) <= 10:
+        parsed = datetime.combine(parsed.date(), time.max, tzinfo=timezone.utc)
+    elif parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
     """Fetch one normalized X-MAF signal stream per ticker.
 
@@ -63,6 +78,7 @@ def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
     statuses: dict[str, Any] = dict(state.get("ingestion_status", {}))
     feeder = state.get("ingestion_feeder") or _get_default_feeder()
     lookback_days = int(state.get("sentiment_lookback_days", 7))
+    as_of = _as_of_boundary(state.get("as_of_date"))
     fetched = 0
 
     for ticker in state.get("tickers", []):
@@ -75,13 +91,21 @@ def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
             }
             continue
         try:
-            request = IngestionRequest(ticker=ticker, lookback_days=lookback_days)
+            request = IngestionRequest(
+                ticker=ticker,
+                lookback_days=lookback_days,
+                as_of=as_of,
+            )
             signals = list(feeder.fetch_all(request))
             source_status = _feeder_source_status(feeder)
             attempted_lookbacks = [lookback_days]
             if not signals and lookback_days < 30 and _retry_can_help(source_status):
                 retry_lookback = min(30, max(14, lookback_days * 2))
-                retry_request = IngestionRequest(ticker=ticker, lookback_days=retry_lookback)
+                retry_request = IngestionRequest(
+                    ticker=ticker,
+                    lookback_days=retry_lookback,
+                    as_of=as_of,
+                )
                 signals = list(feeder.fetch_all(retry_request))
                 source_status = _feeder_source_status(feeder)
                 attempted_lookbacks.append(retry_lookback)
@@ -122,6 +146,11 @@ def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
     next_state: StockOrchestratorState = dict(state)
     next_state["text_corpus_stream"] = corpus
     next_state["ingestion_status"] = statuses
+    # Expose the live news store so the report digest reads the same file the
+    # feeder just wrote, without opening a second writable connection.
+    news_store = getattr(feeder, "news_store", None)
+    if news_store is not None:
+        next_state["news_store"] = news_store
     next_state["diagnostics"] = diagnostics
     next_state["errors"] = errors
     return next_state

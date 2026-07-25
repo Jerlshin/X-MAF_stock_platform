@@ -111,6 +111,9 @@ class ExaNewsFeeder(BaseFeeder):
             self.budget_ledger = budget_ledger
         configured_mode = str(os.getenv("EXA_NEWS_QUERY_MODE", "query_pack")).strip().lower()
         self.planner = planner or NewsQueryPlanner(legacy_mode=configured_mode == "legacy")
+        # Opt-in: request Exa's abstractive, query-tailored summary per article.
+        # Off by default because summaries add per-result LLM cost at Exa's side.
+        self.include_summary = _enabled(os.getenv("EXA_NEWS_INCLUDE_SUMMARY"))
 
     def is_available(self) -> bool:
         return (
@@ -195,10 +198,26 @@ class ExaNewsFeeder(BaseFeeder):
             raise RuntimeError(self._initialization_error or "EXA persistence is unavailable")
 
         ticker = request.ticker.upper()
-        now = datetime.now(timezone.utc)
-        start = now - timedelta(days=request.lookback_days)
+        now = request.window_end
+        start = request.window_start
         company = self.alias_store.resolve(ticker)
         records = self._read_stored(ticker, start, now, now)
+        operational_now = datetime.now(timezone.utc)
+        if now.date() < operational_now.date():
+            self._set_rich_status(
+                "cached",
+                ticker=ticker,
+                records=records,
+                reason=(
+                    "historical point-in-time request; remote retrieval disabled "
+                    "and only evidence known by the as-of boundary was returned"
+                ),
+                remote_calls=0,
+                accepted=0,
+                new=0,
+                now=operational_now,
+            )
+            return self._signals(records)
 
         if not self.client.available:
             self._set_rich_status(
@@ -254,6 +273,12 @@ class ExaNewsFeeder(BaseFeeder):
                 "include_text": spec.include_text,
                 "user_location": spec.user_location,
             }
+            if self.include_summary:
+                # Tailor the abstractive summary to what this ticker's readers need.
+                search_kwargs["summary_query"] = (
+                    f"Summarize the key facts about {company.canonical_name or company.ticker} "
+                    "in one or two sentences for an investor."
+                )
             cached_response = self.client.get_cached_response(spec.query, **search_kwargs)
             reservation = None
             if cached_response is None:
@@ -367,6 +392,7 @@ class ExaNewsFeeder(BaseFeeder):
                     provider_metadata={
                         "request_id": response.request_id,
                         "search_type": response.search_type,
+                        **({"summary": result.summary} if result.summary else {}),
                     },
                     seen_at=now,
                 )

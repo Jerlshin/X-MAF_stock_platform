@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from investment_research.orchestration.combiner.engine import CombinerEngine
+from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
+from investment_research.orchestration.run_manifest import (
+    component_hashes_for_ticker,
+    content_digest,
+)
 from investment_research.orchestration.state import StockOrchestratorState
 
 
@@ -25,6 +30,18 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
         )
 
     try:
+        component_hashes = dict(state.get("component_hashes", {}))
+        for ticker in state.get("tickers", []):
+            component_hashes.setdefault(
+                ticker,
+                component_hashes_for_ticker(state, ticker),
+            )
+        evidence_digests = dict(state.get("evidence_digests", {}))
+        for ticker, hashes in component_hashes.items():
+            evidence_digests.setdefault(ticker, content_digest(hashes))
+        label_store = state.get("label_policy_store")
+        if state.get("enable_label_stability") and label_store is None:
+            label_store = LabelPolicyStore()
         outputs = engine.run(
             fundamental_outputs=list(state.get("fundamental_outputs", [])),
             sentiment_outputs=state.get("sentiment_outputs", {}),
@@ -32,6 +49,15 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
             ownership_outputs=state.get("ownership_overlays", {}),
             investment_horizon=state.get("horizon", "short_term"),
             evidence_context=state.get("recommendation_evidence_context"),
+            as_of_date=state.get("as_of_date", ""),
+            evidence_digests=evidence_digests,
+            component_hashes=component_hashes,
+            label_policy_store=label_store,
+            enable_label_stability=bool(state.get("enable_label_stability", False)),
+            material_events=state.get("material_events"),
+            replay_published_labels=state.get("replay_published_labels"),
+            replay_label_policy_reasons=state.get("replay_label_policy_reasons"),
+            replay_explanations=state.get("replay_explanations"),
         )
     except Exception as exc:
         errors.setdefault("__combiner__", []).append(f"combiner_node: {exc}")
@@ -44,6 +70,9 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
 
     next_state: StockOrchestratorState = dict(state)
     next_state["combined_recommendations"] = outputs
+    if "component_hashes" in locals():
+        next_state["component_hashes"] = component_hashes
+        next_state["evidence_digests"] = evidence_digests
     next_state["diagnostics"] = diagnostics
     next_state["errors"] = errors
     return next_state

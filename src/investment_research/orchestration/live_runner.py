@@ -11,6 +11,15 @@ from typing import Any, Iterable
 import pandas as pd
 
 from investment_research.orchestration.graph import build_graph
+from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
+from investment_research.orchestration.run_manifest import (
+    build_manifest,
+    canonical_scoring_payload,
+    content_digest,
+    load_manifest,
+    save_manifest,
+    state_from_manifest,
+)
 from investment_research.agents.fundamental.lambdamart_feature_contract import get_market_contract_config
 from investment_research.agents.fundamental.live_india_feature_builder import build_live_india_model_frame
 from investment_research.agents.fundamental.live_lambdamart_feature_builder import build_live_model_frame
@@ -151,6 +160,8 @@ class LivePipelineResult:
     final_state: dict[str, Any]
     report_markdown: str
     report_path: Path | None
+    report_pdf_path: Path | None = None
+    manifest_path: Path | None = None
     source_status: dict[str, Any] = field(default_factory=dict)
 
 
@@ -308,9 +319,13 @@ def default_model_feature_panel_for_market(market: str | None = "US") -> Path | 
     return resolved if resolved.exists() else None
 
 
-def _latest_snapshot(store: SnapshotStore, ticker: str) -> FundamentalSnapshot | None:
-    snapshots = store.load_latest_snapshots([ticker])
-    return snapshots[0] if snapshots else None
+def _latest_snapshot(
+    store: SnapshotStore,
+    ticker: str,
+    *,
+    known_by: str | None = None,
+) -> FundamentalSnapshot | None:
+    return store.load_latest_snapshot(ticker, known_by=known_by)
 
 
 def load_fundamental_snapshots(
@@ -321,6 +336,7 @@ def load_fundamental_snapshots(
     refresh_data: bool = True,
     allow_cache_fallback: bool = True,
     screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
+    as_of_date: str | None = None,
 ) -> tuple[list[FundamentalSnapshot], dict[str, str], dict[str, list[str]]]:
     """Fetch live fundamentals when requested, falling back to cached snapshots."""
 
@@ -339,14 +355,18 @@ def load_fundamental_snapshots(
 
         if refresh_data:
             try:
-                snapshot = ingestion.fetch_snapshot(ticker, market=market)
+                snapshot = ingestion.fetch_snapshot(
+                    ticker,
+                    market=market,
+                    as_of_date=as_of_date,
+                )
                 status[ticker] = f"fetched:{snapshot.as_of_date}"
             except Exception as exc:
                 fetch_error = _compact_error(exc)
                 status[ticker] = f"fetch_error:{fetch_error}"
 
         if snapshot is None and (allow_cache_fallback or not refresh_data):
-            cached = _latest_snapshot(store, ticker)
+            cached = _latest_snapshot(store, ticker, known_by=as_of_date)
             if cached is not None:
                 snapshot = cached
                 cache_status = f"cache:{cached.as_of_date}"
@@ -611,6 +631,7 @@ def resolve_model_feature_frame(
                 market=market,
                 db_path=db_path,
                 exclude_tickers=tickers,
+                as_of_date=as_of_date,
             )
             universe = merge_snapshot_universe(snapshots, peers)
             live = build_live_india_model_frame(
@@ -649,6 +670,7 @@ def resolve_model_feature_frame(
                 market=market,
                 db_path=db_path,
                 exclude_tickers=tickers,
+                as_of_date=as_of_date,
             )
             universe = merge_snapshot_universe(snapshots, peers)
             regime_frame = None
@@ -731,6 +753,43 @@ def _save_report(report_markdown: str, *, report_dir: str | Path, run_id: str) -
     return path
 
 
+def _save_pdf_report(
+    final_state: dict[str, Any],
+    *,
+    report_dir: str | Path,
+    run_id: str,
+    diagnostics: list[str],
+    replay_mode: bool = False,
+) -> Path | None:
+    """Render the evidence-first PDF report; fall back gracefully if deps are missing."""
+
+    from investment_research.orchestration.reports.pdf_report import (
+        ReportDependencyError,
+        render_pdf_report,
+    )
+
+    directory = Path(report_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{_slug(run_id)}.pdf"
+
+    if replay_mode:
+        def _price_fetcher(_symbol: str, _start: str, _end: str):
+            return pd.DataFrame()
+    else:
+        price_service = MarketDataService()
+
+        def _price_fetcher(symbol: str, start: str, end: str):
+            return price_service.fetch_price_history(symbol, start, end)
+
+    try:
+        return render_pdf_report(final_state, path, price_fetcher=_price_fetcher)
+    except ReportDependencyError as exc:
+        diagnostics.append(f"report:pdf=skipped ({_compact_error(exc)})")
+    except Exception as exc:
+        diagnostics.append(f"report:pdf=failed ({_compact_error(exc)})")
+    return None
+
+
 def load_ownership_overlays(
     tickers: list[str],
     *,
@@ -788,8 +847,88 @@ def run_live_pipeline(
     enable_llm_explanations: bool = False,
     ollama_model: str | None = None,
     save_report: bool = True,
+    save_manifest_snapshot: bool = True,
+    manifest_path: str | Path | None = None,
+    replay_manifest: str | Path | None = None,
+    strict_replay: bool = True,
+    enable_label_stability: bool = True,
+    label_history_db_path: str | Path | None = None,
+    material_events: dict[str, str] | None = None,
 ) -> LivePipelineResult:
     """Run ingestion, analysis, combination, and report generation."""
+
+    if replay_manifest is not None:
+        loaded_manifest = load_manifest(replay_manifest)
+        replay_run_id = _make_run_id(list(loaded_manifest.bundle.tickers))
+        final_state = build_graph().invoke(
+            state_from_manifest(loaded_manifest, run_id=replay_run_id)
+        )
+        replay_digest = content_digest(canonical_scoring_payload(final_state))
+        final_state["replay_scoring_digest"] = replay_digest
+        if replay_digest != loaded_manifest.expected_scoring_digest:
+            message = (
+                "Replay scoring digest mismatch: "
+                f"expected {loaded_manifest.expected_scoring_digest}, got {replay_digest}"
+            )
+            final_state.setdefault("diagnostics", []).append(f"replay:mismatch={message}")
+            if strict_replay:
+                raise RuntimeError(message)
+        else:
+            final_state.setdefault("diagnostics", []).append(
+                f"replay:scoring_digest={replay_digest}"
+            )
+        source_status = dict(loaded_manifest.bundle.source_status)
+        source_status["replay_manifest"] = str(
+            Path(replay_manifest).expanduser().resolve()
+        )
+        source_status["manifest_digest"] = loaded_manifest.bundle_digest
+        final_state["source_status"] = source_status
+        final_state["manifest_path"] = str(
+            Path(replay_manifest).expanduser().resolve()
+        )
+
+        try:
+            from investment_research.orchestration.reports.peer_review_report import render_report
+
+            final_state["report_markdown"] = render_report(final_state)
+        except Exception as exc:
+            final_state.setdefault("diagnostics", []).append(
+                f"report:markdown_rerender=skipped ({_compact_error(exc)})"
+            )
+
+        report_markdown = final_state.get("report_markdown", "")
+        report_pdf_path: Path | None = None
+        report_path: Path | None = None
+        if save_report:
+            report_pdf_path = _save_pdf_report(
+                final_state,
+                report_dir=report_dir,
+                run_id=replay_run_id,
+                diagnostics=final_state.setdefault("diagnostics", []),
+                replay_mode=True,
+            )
+            report_path = (
+                report_pdf_path
+                if report_pdf_path is not None
+                else _save_report(
+                    report_markdown,
+                    report_dir=report_dir,
+                    run_id=replay_run_id,
+                )
+            )
+        final_state["report_path"] = str(report_path) if report_path else None
+        final_state["report_pdf_path"] = (
+            str(report_pdf_path) if report_pdf_path else None
+        )
+        return LivePipelineResult(
+            run_id=replay_run_id,
+            final_state=final_state,
+            report_markdown=report_markdown,
+            report_path=report_path,
+            report_pdf_path=report_pdf_path,
+            manifest_path=Path(replay_manifest).expanduser().resolve(),
+            source_status=source_status,
+        )
 
     normalized_market = normalize_market(market)
     normalized_tickers = parse_tickers(tickers, market=normalized_market)
@@ -808,13 +947,14 @@ def run_live_pipeline(
         refresh_data=refresh_data,
         allow_cache_fallback=allow_cache_fallback,
         screener_import_db_path=screener_import_db_path,
+        as_of_date=resolved_as_of,
     )
     if not snapshots:
         raise RuntimeError("No fundamental snapshots were available for the selected tickers.")
 
     regime_data = load_regime_market_data(
         market=normalized_market,
-        as_of_date=as_of_date,
+        as_of_date=resolved_as_of,
         include_macro=include_macro,
         refresh_data=refresh_data,
         allow_cache_fallback=allow_cache_fallback,
@@ -836,6 +976,7 @@ def run_live_pipeline(
         market=normalized_market,
         db_path=db_path,
         exclude_tickers=normalized_tickers,
+        as_of_date=resolved_as_of,
     )
     ownership_overlays, ownership_status = load_ownership_overlays(
         normalized_tickers,
@@ -850,6 +991,13 @@ def run_live_pipeline(
     diagnostics.extend(
         f"data:ownership:{ticker}={status}" for ticker, status in sorted(ownership_status.items())
     )
+    label_policy_store = None
+    if enable_label_stability:
+        label_policy_store = (
+            LabelPolicyStore(label_history_db_path)
+            if label_history_db_path is not None
+            else LabelPolicyStore()
+        )
 
     state = {
         "run_id": run_id,
@@ -869,6 +1017,9 @@ def run_live_pipeline(
         "regime_macro_frame": regime_data.macro_frame,
         "enable_combiner_llm_explanations": enable_llm_explanations,
         "combiner_ollama_model": ollama_model or "",
+        "enable_label_stability": enable_label_stability,
+        "label_policy_store": label_policy_store,
+        "material_events": dict(material_events or {}),
         "recommendation_evidence_context": {
             "model_available": model_feature_frame is not None,
             "model_status": model_features.status,
@@ -878,8 +1029,7 @@ def run_live_pipeline(
     }
 
     final_state = build_graph().invoke(state)
-    report_markdown = final_state.get("report_markdown", "")
-    report_path = _save_report(report_markdown, report_dir=report_dir, run_id=run_id) if save_report else None
+    diagnostics = final_state.setdefault("diagnostics", [])
     source_status = {
         "market": normalized_market,
         "fundamentals": fundamental_status,
@@ -901,12 +1051,66 @@ def run_live_pipeline(
         ),
     }
     final_state["source_status"] = source_status
+
+    # Recent-developments digest: read the accumulated EXA news store (no API cost)
+    # so the report can present richer company context than sentiment scoring uses.
+    try:
+        from investment_research.orchestration.reports.news_digest import build_news_digest
+
+        final_state["news_digest"] = build_news_digest(
+            normalized_tickers,
+            as_of_date=resolved_as_of,
+            store=final_state.get("news_store"),
+        )
+    except Exception as exc:
+        final_state["news_digest"] = {}
+        diagnostics.append(f"report:news_digest=skipped ({_compact_error(exc)})")
+
+    saved_manifest_path: Path | None = None
+    if save_manifest_snapshot:
+        try:
+            manifest = build_manifest(final_state, source_status=source_status)
+            saved_manifest_path = save_manifest(manifest, manifest_path)
+            final_state["manifest_digest"] = manifest.bundle_digest
+            final_state["manifest_path"] = str(saved_manifest_path)
+            source_status["manifest_path"] = str(saved_manifest_path)
+            source_status["manifest_digest"] = manifest.bundle_digest
+        except Exception as exc:
+            diagnostics.append(f"manifest:save=failed ({_compact_error(exc)})")
+            raise
+
+    # Re-render only after the digest, source status, and manifest are attached.
+    try:
+        from investment_research.orchestration.reports.peer_review_report import render_report
+
+        final_state["report_markdown"] = render_report(final_state)
+    except Exception as exc:
+        diagnostics.append(f"report:markdown_rerender=skipped ({_compact_error(exc)})")
+
+    report_markdown = final_state.get("report_markdown", "")
+    report_pdf_path: Path | None = None
+    report_path: Path | None = None
+    if save_report:
+        report_pdf_path = _save_pdf_report(
+            final_state,
+            report_dir=report_dir,
+            run_id=run_id,
+            diagnostics=diagnostics,
+        )
+        if report_pdf_path is not None:
+            report_path = report_pdf_path
+        else:
+            # Fallback so a report file always exists even without PDF dependencies.
+            report_path = _save_report(report_markdown, report_dir=report_dir, run_id=run_id)
     final_state["report_path"] = str(report_path) if report_path else None
+    final_state["report_pdf_path"] = str(report_pdf_path) if report_pdf_path else None
 
     return LivePipelineResult(
         run_id=run_id,
         final_state=final_state,
         report_markdown=report_markdown,
         report_path=report_path,
+        report_pdf_path=report_pdf_path,
+        manifest_path=saved_manifest_path,
         source_status=source_status,
     )

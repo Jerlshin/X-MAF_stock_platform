@@ -78,7 +78,7 @@ class RedditSocialFeeder(BaseFeeder):
     def _fetch(self, request: IngestionRequest) -> List[IngestedSignal]:
         ticker = request.ticker.upper()
         effective_days = min(request.lookback_days, self._MAX_LOOKBACK_DAYS)
-        cutoff = datetime.now(timezone.utc) - timedelta(days=effective_days)
+        cutoff = request.window_end - timedelta(days=effective_days)
         search_symbol = ticker.removesuffix(".NS").removesuffix(".BO")
         query = f"${search_symbol}" if len(search_symbol) <= 5 else search_symbol
 
@@ -89,7 +89,7 @@ class RedditSocialFeeder(BaseFeeder):
                     query=query, sort="hot", time_filter="week", limit=self.posts_per_sub
                 )
                 for post in results:
-                    sig = self._build_signal(post, sub_name, ticker, cutoff)
+                    sig = self._build_signal(post, sub_name, ticker, cutoff, request.window_end)
                     if sig is not None:
                         signals.append(sig)
                 time.sleep(self._RATE_LIMIT_DELAY)
@@ -99,9 +99,16 @@ class RedditSocialFeeder(BaseFeeder):
 
         return signals
 
-    def _build_signal(self, post, sub_name: str, ticker: str, cutoff: datetime):
+    def _build_signal(
+        self,
+        post,
+        sub_name: str,
+        ticker: str,
+        cutoff: datetime,
+        window_end: datetime,
+    ):
         post_dt = datetime.fromtimestamp(post.created_utc, tz=timezone.utc)
-        if post_dt < cutoff:
+        if post_dt < cutoff or post_dt > window_end:
             return None
 
         title = post.title or ""
@@ -119,7 +126,10 @@ class RedditSocialFeeder(BaseFeeder):
         salience = min(1.0, engagement_weight / self._SALIENCE_NORM)
 
         # --- Author trust -------------------------------------------------------
-        author_is_low_trust, author_karma, author_age_days = self._assess_author(post.author)
+        author_is_low_trust, author_karma, author_age_days = self._assess_author(
+            post.author,
+            as_of=window_end,
+        )
 
         blob = f"{title} {body}"
         permalink = getattr(post, "permalink", "") or ""
@@ -153,7 +163,7 @@ class RedditSocialFeeder(BaseFeeder):
             contains_financial_keywords=contains_financial_keywords(blob),
         )
 
-    def _assess_author(self, author):
+    def _assess_author(self, author, *, as_of: datetime):
         """Return (is_low_trust, combined_karma, age_days). Conservative on error:
         an unverifiable / deleted author is treated as low trust."""
         if author is None:
@@ -162,7 +172,7 @@ class RedditSocialFeeder(BaseFeeder):
             karma = int(getattr(author, "comment_karma", 0) or 0) + int(getattr(author, "link_karma", 0) or 0)
             created = getattr(author, "created_utc", None)
             if created:
-                age_days = (datetime.now(timezone.utc) - datetime.fromtimestamp(created, tz=timezone.utc)).days
+                age_days = (as_of - datetime.fromtimestamp(created, tz=timezone.utc)).days
             else:
                 age_days = 0
             low_trust = age_days < self._MIN_AUTHOR_AGE_DAYS or karma < self._MIN_AUTHOR_KARMA

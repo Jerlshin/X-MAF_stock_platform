@@ -21,11 +21,11 @@ Design notes
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -61,6 +61,18 @@ class IngestionRequest(BaseModel):
     lookback_days: int = Field(
         default=7, ge=1, le=30, description="How far back to scan, in days."
     )
+    as_of: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        description="Immutable point-in-time boundary for this request.",
+    )
+    window_start: datetime | None = Field(
+        default=None,
+        description="Inclusive evidence-window start; derived from lookback when omitted.",
+    )
+    window_end: datetime | None = Field(
+        default=None,
+        description="Inclusive evidence-window end; defaults to as_of.",
+    )
 
     @field_validator("ticker")
     @classmethod
@@ -69,6 +81,27 @@ class IngestionRequest(BaseModel):
         if not cleaned:
             raise ValueError("ticker must be a non-empty symbol")
         return cleaned
+
+    @field_validator("as_of", "window_start", "window_end")
+    @classmethod
+    def _utc_boundary(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def _resolve_window(self) -> "IngestionRequest":
+        end = self.window_end or self.as_of
+        start = self.window_start or (end - timedelta(days=self.lookback_days))
+        if start > end:
+            raise ValueError("window_start cannot be after window_end")
+        if end > self.as_of:
+            raise ValueError("window_end cannot be after as_of")
+        self.window_start = start
+        self.window_end = end
+        return self
 
 
 # ---------------------------------------------------------------------------

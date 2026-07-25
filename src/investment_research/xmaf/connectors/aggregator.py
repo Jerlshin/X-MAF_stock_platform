@@ -2,7 +2,8 @@ import hashlib
 import logging
 import re
 from collections import defaultdict
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal, IngestionRequest
 from .feeders import (
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 _WHITESPACE = re.compile(r"\s+")
 _NON_ALNUM = re.compile(r"[^a-z0-9 ]+")
+_TRACKING_QUERY_PREFIXES = ("utm_",)
+_TRACKING_QUERY_KEYS = {"gclid", "fbclid", "mc_cid", "mc_eid"}
 
 
 class UnifiedDataFeeder:
@@ -45,6 +48,20 @@ class UnifiedDataFeeder:
         ]
         self.last_source_status: Dict[str, dict] = {}
 
+    @property
+    def news_store(self) -> Any:
+        """Return the EXA feeder's news store, if one initialized successfully.
+
+        The report's Recent-Developments digest reuses this exact store so it
+        reads from the same file the pipeline just wrote, with no second
+        writable connection.
+        """
+
+        for feeder in self._feeders:
+            if getattr(feeder, "source_name", "") == "exa":
+                return getattr(feeder, "store", None)
+        return None
+
     @staticmethod
     def _market_for_ticker(ticker: str) -> str:
         normalized = ticker.upper().strip()
@@ -67,7 +84,11 @@ class UnifiedDataFeeder:
                 continue
             # safe_fetch never raises — a dead source degrades to [].
             payloads = feeder.safe_fetch(request)
-            raw_stream.extend(payloads)
+            raw_stream.extend(
+                signal
+                for signal in payloads
+                if request.window_start <= signal.published_at <= request.window_end
+            )
             status = getattr(feeder, "last_fetch_status", None) or {
                 "status": "loaded" if payloads else "empty",
                 "count": len(payloads),
@@ -87,8 +108,8 @@ class UnifiedDataFeeder:
             len(unique), request.ticker,
         )
 
-        # Recency-first; salience is the secondary key for stable, useful ordering.
-        unique.sort(key=lambda s: (s.published_at, s.salience), reverse=True)
+        # Total order: stable across source response ordering and process runs.
+        unique.sort(key=self._display_order_key)
         return unique
 
     def partition_by_modality(
@@ -106,7 +127,7 @@ class UnifiedDataFeeder:
     @classmethod
     def _deduplicate(cls, stream: List[IngestedSignal]) -> List[IngestedSignal]:
         """
-        Two-level dedup, first-occurrence-wins (premium-first ordering):
+        Two-level dedup with a deterministic best-evidence survivor:
           1. exact: (source_name, source_id) — same record pulled twice.
           2. cross-source: (normalized_title_hash, content_type) — same story
              from different providers (e.g. Alpaca vs Yahoo).
@@ -117,7 +138,7 @@ class UnifiedDataFeeder:
         seen_content: set = set()
         unique: List[IngestedSignal] = []
 
-        for sig in stream:
+        for sig in sorted(stream, key=cls._survivor_order_key):
             id_key = (sig.source_name, sig.source_id)
             if id_key in seen_ids:
                 continue
@@ -136,6 +157,55 @@ class UnifiedDataFeeder:
             unique.append(sig)
 
         return unique
+
+    @classmethod
+    def _survivor_order_key(cls, signal: IngestedSignal) -> tuple:
+        """Prefer credible, substantive evidence before deterministic tie-breaks."""
+
+        return (
+            -float(signal.source_credibility),
+            -float(signal.salience),
+            -int(bool(signal.is_substantive)),
+            -signal.published_at.timestamp(),
+            cls._canonical_url(signal.canonical_url),
+            str(signal.source_name),
+            str(signal.source_id),
+        )
+
+    @classmethod
+    def _display_order_key(cls, signal: IngestedSignal) -> tuple:
+        return (
+            -signal.published_at.timestamp(),
+            -float(signal.salience),
+            -float(signal.source_credibility),
+            cls._canonical_url(signal.canonical_url),
+            str(signal.source_name),
+            str(signal.source_id),
+        )
+
+    @staticmethod
+    def _canonical_url(url: str) -> str:
+        text = str(url or "").strip()
+        try:
+            parts = urlsplit(text)
+        except ValueError:
+            return text
+        query = [
+            (key, value)
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            if key.lower() not in _TRACKING_QUERY_KEYS
+            and not key.lower().startswith(_TRACKING_QUERY_PREFIXES)
+        ]
+        path = parts.path.rstrip("/") or "/"
+        return urlunsplit(
+            (
+                parts.scheme.lower(),
+                parts.netloc.lower(),
+                path,
+                urlencode(sorted(query)),
+                "",
+            )
+        )
 
     @staticmethod
     def _normalized_title_hash(title: str) -> str:

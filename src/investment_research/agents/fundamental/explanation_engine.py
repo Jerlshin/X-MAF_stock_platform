@@ -40,7 +40,12 @@ def _confidence(row: Dict[str, Any]) -> str:
     usable_dims = len(row.get("usable_dimensions", []))
     score += usable_dims * 6.0
 
-    age_days = row.get("source_freshness", {}).get("annual_statement_age_days")
+    # Judge freshness on the statement actually scored: an interim overlay can
+    # make a company with stale annuals current again.
+    freshness = row.get("source_freshness", {})
+    age_days = freshness.get("effective_statement_age_days")
+    if age_days is None:
+        age_days = freshness.get("annual_statement_age_days")
     if isinstance(age_days, int) and age_days > 540:
         return "low"
     if isinstance(age_days, int) and age_days > 365:
@@ -156,6 +161,16 @@ def build_outputs(scored_rows: Iterable[Dict[str, Any]]) -> List[FundamentalAgen
                 peer_count=int(row.get("peer_count", 0)),
                 annual_statement_age_days=row.get("source_freshness", {}).get(
                     "annual_statement_age_days"
+                ),
+                effective_statement_age_days=row.get("source_freshness", {}).get(
+                    "effective_statement_age_days"
+                ),
+                statement_basis=str(
+                    row.get("source_freshness", {}).get("statement_basis")
+                    or "audited_annual"
+                ),
+                effective_period_end=row.get("source_freshness", {}).get(
+                    "effective_period_end"
                 ),
                 evidence=_evidence(row),
                 **model_fields,

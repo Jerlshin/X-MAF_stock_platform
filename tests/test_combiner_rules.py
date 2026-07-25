@@ -24,6 +24,10 @@ def make_fundamental(ticker="AAPL", alpha_score=56.0, confidence="medium", red_f
         red_flags=red_flags or [],
         key_metrics={},
         confidence=confidence,
+        peer_group_type="sector",
+        peer_group_label="Technology",
+        peer_count=8,
+        annual_statement_age_days=100,
     )
 
 
@@ -90,6 +94,8 @@ class CombinerRulesTests(unittest.TestCase):
         self.assertEqual(decision.final_label, "STRONG BUY")
         self.assertGreater(decision.combined_score, 66.0)
         self.assertEqual(decision.adjusted_confidence, "high")
+        self.assertGreater(decision.confidence_assessment.evidence_sufficiency, 0.70)
+        self.assertGreater(decision.confidence_assessment.signal_agreement, 0.60)
         self.assertTrue(any("Positive aggregate sentiment" in item for item in decision.modifiers))
 
     def test_risk_off_demotes_marginal_buy_to_watchlist(self):
@@ -112,7 +118,9 @@ class CombinerRulesTests(unittest.TestCase):
         )
 
         self.assertEqual(decision.investment_horizon, "long_term")
-        self.assertEqual(decision.adjusted_confidence, "high")
+        self.assertEqual(decision.adjusted_confidence, "low")
+        self.assertGreater(decision.confidence_assessment.evidence_sufficiency, 0.70)
+        self.assertLess(decision.confidence_assessment.signal_agreement, 0.35)
         self.assertGreaterEqual(decision.combined_score, 65.0)
         self.assertTrue(any("Long-term horizon" in item for item in decision.modifiers))
         self.assertTrue(any("less decisive for a long-term plan" in item for item in decision.risk_warnings))

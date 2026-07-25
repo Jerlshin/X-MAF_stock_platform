@@ -81,6 +81,17 @@ def sentiment_node(state: StockOrchestratorState) -> StockOrchestratorState:
     corpus_by_ticker = state.get("text_corpus_stream", {})
     diagnostics = list(state.get("diagnostics", []))
     errors = _copy_errors(state)
+    if state.get("replay_mode") and "precomputed_sentiment_outputs" in state:
+        outputs = dict(state.get("precomputed_sentiment_outputs", {}))
+        diagnostics.append(
+            f"sentiment_node: replayed {len(outputs)} precomputed outputs"
+        )
+        next_state: StockOrchestratorState = dict(state)
+        next_state["sentiment_outputs"] = outputs
+        next_state["diagnostics"] = diagnostics
+        next_state["errors"] = errors
+        return next_state
+
     outputs: dict[str, SentimentAlphaFactor] = {}
     processor = state.get("sentiment_processor") or _get_default_processor()
     lookback_days = int(state.get("sentiment_lookback_days", 7))

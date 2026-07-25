@@ -59,7 +59,9 @@ class OllamaExplanationClient:
 
     model: str = DEFAULT_OLLAMA_MODEL
     base_url: str = "http://localhost:11434/v1"
-    temperature: float = 0.15
+    temperature: float = 0.0
+    seed: int = 17
+    top_p: float = 1.0
     max_tokens: int = 260
     timeout_seconds: float = DEFAULT_OLLAMA_TIMEOUT_SECONDS
 
@@ -74,6 +76,8 @@ class OllamaExplanationClient:
                 {"role": "user", "content": user_prompt},
             ],
             "temperature": self.temperature,
+            "seed": self.seed,
+            "top_p": self.top_p,
             "max_tokens": self.max_tokens,
         }
         request = urllib.request.Request(

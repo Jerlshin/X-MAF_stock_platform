@@ -30,6 +30,15 @@ def regime_node(state: StockOrchestratorState) -> StockOrchestratorState:
 
     diagnostics = list(state.get("diagnostics", []))
     errors = _copy_errors(state)
+    if state.get("replay_mode") and state.get("precomputed_regime_output") is not None:
+        output = state["precomputed_regime_output"]
+        diagnostics.append("regime_node: replayed precomputed output")
+        next_state: StockOrchestratorState = dict(state)
+        next_state["regime_output"] = output
+        next_state["diagnostics"] = diagnostics
+        next_state["errors"] = errors
+        return next_state
+
     engine = state.get("regime_engine") or RegimeClassifierEngine()
 
     try:

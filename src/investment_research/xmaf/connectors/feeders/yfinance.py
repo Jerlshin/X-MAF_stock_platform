@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import List
 
 from investment_research.xmaf.connectors.schemas import (
@@ -38,7 +38,8 @@ class YFinanceNewsFeeder(BaseFeeder):
 
     def _fetch(self, request: IngestionRequest) -> List[IngestedSignal]:
         ticker = request.ticker.upper()
-        cutoff = datetime.now(timezone.utc) - timedelta(days=request.lookback_days)
+        cutoff = request.window_start
+        window_end = request.window_end
 
         news_items = yf.Ticker(ticker).get_news(count=self.count)
         signals: List[IngestedSignal] = []
@@ -50,7 +51,7 @@ class YFinanceNewsFeeder(BaseFeeder):
             # yfinance now nests fields under "content"; fall back to flat dict.
             content = item.get("content", item) or item
             dt = parse_timestamp(content.get("pubDate") or content.get("providerPublishTime"))
-            if dt < cutoff:
+            if dt < cutoff or dt > window_end:
                 continue
 
             title = (content.get("title") or "").strip()

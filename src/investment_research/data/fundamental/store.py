@@ -159,6 +159,8 @@ class SnapshotStore:
             ).fetchone()
         if row is None:
             return None
+        source_freshness = json.loads(row["source_freshness_json"])
+        fiscal_period_end = row["fiscal_period_end"] or ""
         return FundamentalSnapshot.from_dict(
             {
                 "ticker": row["ticker"],
@@ -167,29 +169,52 @@ class SnapshotStore:
                 "sector": row["sector"] or "",
                 "industry": row["industry"] or "",
                 "as_of_date": row["as_of_date"],
-                "fiscal_period_end": row["fiscal_period_end"] or "",
+                "fiscal_period_end": fiscal_period_end,
                 "raw_statements": json.loads(row["raw_statements_json"]),
                 "derived_metrics": json.loads(row["derived_metrics_json"]),
                 "missing_fields": json.loads(row["missing_fields_json"]),
                 "eligibility_status": row["eligibility_status"],
                 "eligibility_reasons": json.loads(row["eligibility_reasons_json"]),
-                "source_freshness": json.loads(row["source_freshness_json"]),
+                "source_freshness": source_freshness,
                 "source_version": row["source_version"],
                 "data_quality_score": row["data_quality_score"],
+                # Rehydrated from source_freshness so snapshots written before
+                # the interim overlay existed still load, defaulting to the
+                # audited annual basis they were scored on.
+                "statement_basis": source_freshness.get("statement_basis")
+                or "audited_annual",
+                "effective_statement_age_days": source_freshness.get(
+                    "effective_statement_age_days",
+                    source_freshness.get("annual_statement_age_days"),
+                ),
+                "effective_period_end": source_freshness.get("effective_period_end")
+                or fiscal_period_end,
+                "field_provenance": source_freshness.get("field_provenance") or {},
             }
         )
 
-    def load_latest_snapshots(self, tickers: Optional[Iterable[str]] = None) -> List[FundamentalSnapshot]:
+    def load_latest_snapshots(
+        self,
+        tickers: Optional[Iterable[str]] = None,
+        *,
+        known_by: str | None = None,
+    ) -> List[FundamentalSnapshot]:
         ticker_filter = list(tickers or [])
         sql = """
             SELECT d.ticker, MAX(d.as_of_date) AS latest_date
             FROM derived_fundamental_snapshots d
         """
         params: List[str] = []
+        predicates: list[str] = []
         if ticker_filter:
             placeholders = ", ".join("?" for _ in ticker_filter)
-            sql += f" WHERE d.ticker IN ({placeholders})"
+            predicates.append(f"d.ticker IN ({placeholders})")
             params.extend(ticker_filter)
+        if known_by is not None:
+            predicates.append("d.as_of_date <= ?")
+            params.append(str(known_by)[:10])
+        if predicates:
+            sql += " WHERE " + " AND ".join(predicates)
         sql += " GROUP BY d.ticker"
 
         with self._connect() as connection:
@@ -201,3 +226,25 @@ class SnapshotStore:
                 snapshots.append(snapshot)
         return snapshots
 
+    def load_latest_snapshot(
+        self,
+        ticker: str,
+        *,
+        known_by: str | None = None,
+    ) -> Optional[FundamentalSnapshot]:
+        """Load the newest snapshot that was available by a decision date."""
+
+        sql = """
+            SELECT MAX(as_of_date) AS latest_date
+            FROM derived_fundamental_snapshots
+            WHERE ticker = ?
+        """
+        params: list[str] = [ticker]
+        if known_by is not None:
+            sql += " AND as_of_date <= ?"
+            params.append(str(known_by)[:10])
+        with self._connect() as connection:
+            row = connection.execute(sql, params).fetchone()
+        if row is None or row["latest_date"] is None:
+            return None
+        return self.load_snapshot(ticker, str(row["latest_date"]))

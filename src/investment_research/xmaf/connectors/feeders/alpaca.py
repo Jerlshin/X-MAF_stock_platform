@@ -1,6 +1,6 @@
 import logging
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import List
 
 from investment_research.xmaf.connectors.schemas import (
@@ -66,11 +66,13 @@ class AlpacaNewsFeeder(BaseFeeder):
             return []
 
         ticker = request.ticker.upper()
-        cutoff = datetime.now(timezone.utc) - timedelta(days=request.lookback_days)
+        cutoff = request.window_start
+        window_end = request.window_end
 
         news_request = NewsRequest(
             symbols=ticker,
             start=cutoff,
+            end=window_end,
             limit=self.count,
             include_content=True,      # capture full article bodies, not just summaries
             exclude_contentless=False, # we decide substantiveness ourselves via flags
@@ -93,7 +95,7 @@ class AlpacaNewsFeeder(BaseFeeder):
                 continue
 
             dt = parse_timestamp(_attr(item, "created_at") or _attr(item, "updated_at"))
-            if dt < cutoff:
+            if dt < cutoff or dt > window_end:
                 continue
 
             summary = (_attr(item, "summary") or "").strip()

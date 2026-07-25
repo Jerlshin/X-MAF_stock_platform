@@ -22,7 +22,7 @@ def _model_dump(model: RegimeFeatures) -> dict[str, float | None]:
     return model.dict()
 
 
-def _confidence(*regimes: str) -> float:
+def _subregime_coverage(*regimes: str) -> float:
     if not regimes:
         return 0.0
     return sum(1 for regime in regimes if regime != "UNKNOWN") / len(regimes)
@@ -77,13 +77,20 @@ class RegimeClassifierEngine:
             ]
         )
 
+        coverage = _subregime_coverage(
+            equity.regime,
+            volatility.regime,
+            rates.regime,
+            macro.regime,
+        )
         return RegimeNodeOutput(
             equity_trend_regime=equity.regime,
             volatility_regime=volatility.regime,
             rate_regime=rates.regime,
             macro_growth_regime=macro.regime,
             overall_regime=overall.regime,
-            confidence=_confidence(equity.regime, volatility.regime, rates.regime, macro.regime),
+            subregime_coverage=coverage,
+            confidence=coverage,
             drivers=drivers,
             features_used=_model_dump(active_features),
             diagnostics=diagnostics,

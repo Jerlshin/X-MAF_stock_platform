@@ -106,6 +106,8 @@ def render_report(state: StockOrchestratorState) -> str:
     ownership_overlays = state.get("ownership_overlays", {})
     ownership_status = state.get("ownership_status", {})
     evidence_context = state.get("recommendation_evidence_context", {})
+    news_digest = state.get("news_digest", {}) or {}
+    has_model_signal = any(output.model_ensemble_rank is not None for output in outputs)
 
     lines = [
         "# Stock Orchestrator Run Report",
@@ -113,14 +115,15 @@ def render_report(state: StockOrchestratorState) -> str:
         f"- Run ID: {state.get('run_id', '')}",
         f"- As of date: {state.get('as_of_date', '')}",
         f"- Horizon: {state.get('horizon', '')}",
+        f"- Manifest digest: {state.get('manifest_digest', 'not captured')}",
         f"- Requested tickers: {len(state.get('tickers', []))}",
         f"- Fundamental outputs: {len(outputs)}",
         f"- Combined recommendations: {len(combined_recommendations)}",
         "",
         "## Combined Recommendations",
         "",
-        "| Ticker | Final Label | Base Label | Combined Score | Confidence | Key Modifiers | Risk Warnings |",
-        "| --- | --- | --- | ---: | --- | --- | --- |",
+        "| Ticker | Published Label | Raw Label | Base Label | Combined Score | Analysis Confidence | Key Modifiers | Risk Warnings |",
+        "| --- | --- | --- | --- | ---: | --- | --- | --- |",
     ]
 
     if combined_recommendations:
@@ -129,10 +132,11 @@ def render_report(state: StockOrchestratorState) -> str:
             warnings = "; ".join(_object_field(recommendation, "risk_warnings", [])[:3]) or "None"
             lines.append(
                 f"| {_object_field(recommendation, 'ticker', '')} | "
-                f"{_object_field(recommendation, 'final_label', '')} | "
+                f"{_object_field(recommendation, 'published_label', _object_field(recommendation, 'final_label', ''))} | "
+                f"{_object_field(recommendation, 'raw_label', _object_field(recommendation, 'final_label', ''))} | "
                 f"{_object_field(recommendation, 'base_label', '')} | "
                 f"{float(_object_field(recommendation, 'combined_score', 0.0)):.2f} | "
-                f"{_object_field(recommendation, 'adjusted_confidence', '')} | "
+                f"{_object_field(_object_field(recommendation, 'confidence_assessment'), 'label', _object_field(recommendation, 'adjusted_confidence', ''))} | "
                 f"{modifiers} | {warnings} |"
             )
         lines.extend(["", "Recommendation Explanations:"])
@@ -152,19 +156,56 @@ def render_report(state: StockOrchestratorState) -> str:
                     f"  - Explanation fallback detail: {item}"
                 )
     else:
-        lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
+        lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
 
     lines.extend(["", "Recommendation Confidence Basis:"])
     if combined_recommendations:
         for recommendation in combined_recommendations:
-            components = _object_field(recommendation, "confidence_components", {}) or {}
-            component_text = "; ".join(f"{key}={value}" for key, value in components.items())
+            assessment = _object_field(recommendation, "confidence_assessment")
             lines.append(
                 f"- {_object_field(recommendation, 'ticker', '')}: "
-                f"{component_text or 'legacy confidence policy'}"
+                f"{_object_field(assessment, 'label', 'unknown')} "
+                f"(E={float(_object_field(assessment, 'evidence_sufficiency', 0.0)):.3f}, "
+                f"A={float(_object_field(assessment, 'signal_agreement', 0.0)):.3f}, "
+                f"n={_object_field(assessment, 'n_signals', 0)}). "
+                "This is evidence/agreement confidence, not calibrated reliability."
             )
     else:
         lines.append("- No recommendation confidence components were generated.")
+
+    lines.extend(["", "## Combined Score Attribution", ""])
+    for recommendation in combined_recommendations:
+        ticker = _object_field(recommendation, "ticker", "")
+        lines.extend(
+            [
+                f"### {ticker}",
+                "",
+                "| Component | Points | Reason |",
+                "| --- | ---: | --- |",
+            ]
+        )
+        contributions = list(_object_field(recommendation, "score_contributions", []) or [])
+        for item in contributions:
+            lines.append(
+                f"| {_object_field(item, 'key', '')} | "
+                f"{float(_object_field(item, 'points', 0.0)):+.2f} | "
+                f"{_object_field(item, 'reason', '')} |"
+            )
+        reconciled = sum(
+            float(_object_field(item, "points", 0.0)) for item in contributions
+        )
+        distances = _object_field(recommendation, "boundary_distances", {}) or {}
+        lines.extend(
+            [
+                "",
+                f"- Reconciled score: {reconciled:.2f}",
+                f"- Near boundary: {bool(_object_field(recommendation, 'near_boundary', False))}",
+                f"- Next upgrade: {distances.get('next_upgrade_label') or 'none'} "
+                f"({distances.get('next_upgrade_points') if distances.get('next_upgrade_points') is not None else 'N/A'} points)",
+                f"- Label publication: {_object_field(recommendation, 'label_policy_reason', 'Raw label published.')}",
+                "",
+            ]
+        )
 
     lines.extend(
         [
@@ -186,15 +227,46 @@ def render_report(state: StockOrchestratorState) -> str:
             f"(n={output.peer_count or 0}) | {drivers} | {red_flags} |"
         )
 
+    lines.extend(["", "## Score Evidence (why these scores)", ""])
+    if outputs:
+        for output in sorted(outputs, key=lambda item: item.alpha_score, reverse=True):
+            lines.append(f"### {output.ticker}")
+            lines.append("")
+            evidence = list(getattr(output, "evidence", []) or [])
+            if evidence:
+                lines.append("| Metric | Company | Peer Median | Impact | Note |")
+                lines.append("| --- | ---: | ---: | --- | --- |")
+                for point in evidence:
+                    lines.append(
+                        f"| {_object_field(point, 'metric', '')} | "
+                        f"{float(_object_field(point, 'value', 0.0)):.2f} | "
+                        f"{float(_object_field(point, 'peer_median', 0.0)):.2f} | "
+                        f"{_object_field(point, 'impact', '')} | "
+                        f"{_object_field(point, 'note', '')} |"
+                    )
+            else:
+                lines.append("- No peer-comparable factor evidence was captured for this run.")
+            statement_age = getattr(output, "annual_statement_age_days", None)
+            provenance = (
+                f"Source: yfinance annual statements, fiscal period end {output.fiscal_period_end}"
+            )
+            if statement_age is not None:
+                provenance += f" ({statement_age} days old at report date)"
+            lines.append("")
+            lines.append(provenance + ".")
+            lines.append("")
+    else:
+        lines.append("- No fundamental outputs were generated.")
+
     lines.extend(
         [
             "",
             "## Runtime Model Readiness",
             "",
-            f"- Model available: {bool(evidence_context.get('model_available'))}",
+            f"- Model available: {has_model_signal}",
             f"- Model status: {evidence_context.get('model_status', 'unavailable')}",
             "- Recommendation mode: "
-            + ("model-assisted" if evidence_context.get("model_available") else "deterministic-only"),
+            + ("model-assisted" if has_model_signal else "deterministic-only"),
         ]
     )
 
@@ -336,12 +408,58 @@ def render_report(state: StockOrchestratorState) -> str:
                             _payload_field(payload, "body_content", ""),
                         )
                     )
-                    lines.append(f"- {source}: {headline} — {body}")
+                    url = _payload_field(payload, "canonical_url", "")
+                    published = _payload_field(payload, "published_at", "")[:10]
+                    citation = f" [{published}]({url})" if url else (f" [{published}]" if published else "")
+                    lines.append(f"- {source}: {headline} — {body}{citation}")
             else:
                 lines.append("- No source text payloads were provided for this ticker.")
             lines.append("")
     else:
         lines.append("- No sentiment outputs were generated.")
+
+    lines.extend(["", "## Recent Company Developments", ""])
+    lines.append(
+        "_Context only — compiled from tracked news, not used in scoring._"
+    )
+    lines.append("")
+    digest_tickers = [t for t in sorted(news_digest) if _object_field(news_digest[t], "has_items")]
+    if digest_tickers:
+        for ticker in digest_tickers:
+            digest = news_digest[ticker]
+            article_count = _object_field(digest, "article_count", 0)
+            source_count = _object_field(digest, "source_count", 0)
+            date_range = _object_field(digest, "date_range", "") or "recent window"
+            window_days = _object_field(digest, "window_days", 0)
+            lines.append(f"### {ticker}")
+            lines.append("")
+            lines.append(
+                f"{article_count} tracked article(s) from {source_count} source(s) over the last "
+                f"{window_days} days ({date_range})."
+            )
+            lines.append("")
+            current_category = None
+            for item in _object_field(digest, "items", []) or []:
+                category_label = _object_field(item, "category_label", "")
+                if category_label != current_category:
+                    current_category = category_label
+                    lines.append(f"**{category_label}**")
+                    lines.append("")
+                headline = _object_field(item, "headline", "")
+                excerpt = _object_field(item, "excerpt", "")
+                source = _object_field(item, "source", "")
+                published = _object_field(item, "published_date", "")
+                url = _object_field(item, "url", "")
+                tag = "summary" if _object_field(item, "is_summary") else "excerpt"
+                link = f"[{source}]({url})" if url else source
+                lines.append(f"- **{headline}** — {link}, {published}")
+                lines.append(f"  - _{tag}:_ {excerpt}")
+            lines.append("")
+    else:
+        lines.append(
+            "- No recent tracked news was available. Enable EXA ingestion or widen the "
+            "digest lookback to populate this section."
+        )
 
     lines.extend(["", "## Regime Context", ""])
     if regime_output is not None:

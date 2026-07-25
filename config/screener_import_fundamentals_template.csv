@@ -1,0 +1,4 @@
+ticker,period_end,period_type,scope,currency,value_scale,revenue,operating_income,net_income,ebitda,free_cash_flow,operating_cash_flow,total_debt,cash,equity,current_assets,current_liabilities,total_assets,market_cap
+HDFCBANK.NS,2026-03-31,annual,consolidated,INR,crore,,,,,,,,,,,,,
+HDFCBANK.NS,2025-03-31,annual,consolidated,INR,crore,,,,,,,,,,,,,
+HDFCBANK.NS,2024-03-31,annual,consolidated,INR,crore,,,,,,,,,,,,,

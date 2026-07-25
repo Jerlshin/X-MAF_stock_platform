@@ -5,11 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from investment_research.orchestration.combiner.confidence import (
+    assess_confidence,
+    legacy_confidence_label,
+)
+from investment_research.orchestration.combiner.schemas import (
+    ConfidenceAssessment,
+    RecommendationRunDiff,
+    ScoreContribution,
+)
 from investment_research.output.fundamental.ranked_view import assign_label
 
 
-CONFIDENCE_ORDER = ("low", "medium", "high")
 BUY_LOWER_HALF_MAX = 57.5
+LABEL_THRESHOLDS = (35.0, 50.0, 65.0)
 HORIZON_ALIASES = {
     "long": "long_term",
     "longterm": "long_term",
@@ -38,14 +47,24 @@ class CombinationDecision:
     base_label: str
     final_label: str
     alpha_score: float
+    raw_score: float
     combined_score: float
+    raw_label: str
+    published_label: str
     base_confidence: str
     adjusted_confidence: str
+    confidence_assessment: ConfidenceAssessment
     sentiment_score: float | None
     regime_overall: str
     regime_context: dict[str, str]
     sentiment_conviction: float | None = None
     confidence_components: dict[str, str] = field(default_factory=dict)
+    score_contributions: list[ScoreContribution] = field(default_factory=list)
+    boundary_distances: dict[str, Any] = field(default_factory=dict)
+    near_boundary: bool = False
+    label_policy_reason: str = "Raw label published."
+    evidence_digest: str = ""
+    run_diff: RecommendationRunDiff | None = None
     ownership_context: dict[str, Any] = field(default_factory=dict)
     investment_horizon: str = "short_term"
     modifiers: list[str] = field(default_factory=list)
@@ -93,18 +112,6 @@ def _deception_risk(sentiment_output: Any) -> str:
 
 def _bounded_score(value: float) -> float:
     return min(100.0, max(0.0, value))
-
-
-def _normalize_confidence(confidence: str | None) -> str:
-    text = str(confidence or "medium").strip().lower()
-    return text if text in CONFIDENCE_ORDER else "medium"
-
-
-def _adjust_confidence(base_confidence: str | None, delta: int) -> str:
-    normalized = _normalize_confidence(base_confidence)
-    index = CONFIDENCE_ORDER.index(normalized)
-    adjusted = min(len(CONFIDENCE_ORDER) - 1, max(0, index + delta))
-    return CONFIDENCE_ORDER[adjusted]
 
 
 def normalize_investment_horizon(horizon: str | None) -> str:
@@ -199,30 +206,37 @@ def _sentiment_modifiers(
     return score_adjustment, confidence_delta, aggregate, conviction, modifiers, warnings
 
 
-def _runtime_evidence_confidence(
+def _runtime_evidence_warnings(
     fundamental_output: Any,
     sentiment_output: Any | None,
     regime_output: Any | None,
     ownership_output: Any | None,
     evidence_context: dict[str, Any] | None,
-) -> tuple[int, dict[str, str], list[str], list[str]]:
-    """Convert runtime data availability into an auditable confidence delta."""
+) -> tuple[dict[str, str], list[str], list[str]]:
+    """Preserve actionable evidence warnings without mutating confidence."""
 
     if evidence_context is None:
-        return 0, {}, [], []
+        return {}, [], []
 
-    delta = 0
     warnings: list[str] = []
     diagnostics: list[str] = []
     components: dict[str, str] = {
         "fundamental_data": str(_object_field(fundamental_output, "confidence", "unknown")),
     }
 
-    model_available = bool(evidence_context.get("model_available"))
-    model_status = str(evidence_context.get("model_status") or "unavailable")
+    ticker = str(_object_field(fundamental_output, "ticker", ""))
+    runtime_context = dict(evidence_context)
+    if isinstance(runtime_context.get("by_ticker"), dict):
+        runtime_context.update(
+            dict(runtime_context["by_ticker"].get(ticker, {}) or {})
+        )
+    model_available = _object_field(fundamental_output, "model_ensemble_rank") is not None
+    model_available = model_available or bool(
+        runtime_context.get("model_ticker_available")
+    )
+    model_status = str(runtime_context.get("model_status") or "unavailable")
     components["model"] = "active" if model_available else f"deterministic_only:{model_status}"
     if not model_available:
-        delta -= 1
         warnings.append("LambdaMART is unavailable; this recommendation is deterministic-only.")
         diagnostics.append(f"confidence:model_unavailable:{model_status}")
 
@@ -231,24 +245,38 @@ def _runtime_evidence_confidence(
     peer_count = int(_object_field(fundamental_output, "peer_count", 0) or 0)
     components["peer_universe"] = f"{peer_type}:{peer_label},n={peer_count}"
     if peer_type != "sector":
-        delta -= 1
         warnings.append("Fundamental score uses a market-wide fallback instead of sector peers.")
     if peer_count < 5:
-        delta -= 1
         warnings.append(f"Only {peer_count} eligible fundamental peers were available.")
 
     statement_age = _object_field(fundamental_output, "annual_statement_age_days")
-    if statement_age is not None:
+    statement_basis = str(
+        _object_field(fundamental_output, "statement_basis", "audited_annual")
+        or "audited_annual"
+    )
+    effective_age = _object_field(fundamental_output, "effective_statement_age_days")
+    if statement_basis == "unaudited_interim_ttm" and effective_age is not None:
+        # Scored on a fresher interim view, so the stale annual is context, not
+        # the headline risk. Say both, and say which one drove the score.
+        components["statement_freshness"] = (
+            f"{int(effective_age)}d(interim)"
+            + (f";annual={int(statement_age)}d" if statement_age is not None else "")
+        )
+        if statement_age is not None and int(statement_age) > 365:
+            warnings.append(
+                f"Annual financial statements are {int(statement_age)} days old; "
+                f"scoring uses unaudited quarterly results from "
+                f"{int(effective_age)} days ago instead."
+            )
+    elif statement_age is not None:
         components["statement_freshness"] = f"{int(statement_age)}d"
         if int(statement_age) > 365:
-            delta -= 1
             warnings.append(f"Annual financial statements are {int(statement_age)} days old.")
     else:
         components["statement_freshness"] = "unknown"
 
     if sentiment_output is None:
         components["sentiment"] = "unavailable"
-        delta -= 1
     else:
         conviction = _object_field(sentiment_output, "conviction", 0.0)
         try:
@@ -256,12 +284,9 @@ def _runtime_evidence_confidence(
         except (TypeError, ValueError):
             conviction_value = 0.0
         components["sentiment"] = f"conviction={conviction_value:.2f}"
-        if conviction_value < 0.25:
-            delta -= 1
 
     if ownership_output is None:
         components["ownership"] = "unavailable"
-        delta -= 1
     else:
         components["ownership"] = "loaded"
 
@@ -271,10 +296,30 @@ def _runtime_evidence_confidence(
     except (TypeError, ValueError):
         regime_confidence_value = 0.0
     components["regime"] = f"confidence={regime_confidence_value:.2f}"
-    if regime_confidence_value < 0.75:
-        delta -= 1
 
-    return delta, components, warnings, diagnostics
+    return components, warnings, diagnostics
+
+
+def _boundary_distances(score: float) -> dict[str, Any]:
+    label = assign_label(score)
+    order = ("AVOID", "HOLD", "BUY", "STRONG BUY")
+    index = order.index(label)
+    upgrade_label = order[index + 1] if index + 1 < len(order) else None
+    downgrade_label = order[index - 1] if index > 0 else None
+    upgrade_points = None
+    downgrade_points = None
+    if upgrade_label is not None:
+        threshold = {"HOLD": 35.0, "BUY": 50.0, "STRONG BUY": 65.0}[upgrade_label]
+        upgrade_points = max(0.0, threshold - score)
+    if downgrade_label is not None:
+        threshold = {"HOLD": 35.0, "BUY": 50.0, "STRONG BUY": 65.0}[label]
+        downgrade_points = max(0.0, score - threshold)
+    return {
+        "next_upgrade_label": upgrade_label,
+        "next_upgrade_points": upgrade_points,
+        "next_downgrade_label": downgrade_label,
+        "next_downgrade_points": downgrade_points,
+    }
 
 
 def _regime_context(regime_output: Any | None, investment_horizon: str) -> dict[str, str]:
@@ -553,8 +598,8 @@ def combine_signals(
     ownership_adj, ownership_conf_delta, ownership_context, ownership_modifiers, ownership_warnings = (
         _ownership_modifiers(ownership_output)
     )
-    evidence_conf_delta, confidence_components, evidence_warnings, evidence_diagnostics = (
-        _runtime_evidence_confidence(
+    confidence_components, evidence_warnings, evidence_diagnostics = (
+        _runtime_evidence_warnings(
             fundamental_output,
             sentiment_output,
             regime_output,
@@ -563,15 +608,78 @@ def combine_signals(
         )
     )
 
-    combined_score = _bounded_score(alpha_score + sentiment_adj + regime_adj + ownership_adj)
+    pre_cap_score = alpha_score + sentiment_adj + regime_adj + ownership_adj
+    combined_score = _bounded_score(pre_cap_score)
+    score_contributions = [
+        ScoreContribution(
+            key="fundamental_base",
+            category="base",
+            points=alpha_score,
+            reason=f"Fundamental alpha score for {ticker}.",
+        ),
+        ScoreContribution(
+            key="sentiment_adjustment",
+            category="sentiment",
+            points=sentiment_adj,
+            reason="; ".join([*sentiment_modifiers, *sentiment_warnings])
+            or "No sentiment score adjustment.",
+        ),
+        ScoreContribution(
+            key="regime_adjustment",
+            category="regime",
+            points=regime_adj,
+            reason="; ".join([*regime_modifiers, *regime_warnings])
+            or "No regime score adjustment.",
+        ),
+        ScoreContribution(
+            key="ownership_adjustment",
+            category="ownership",
+            points=ownership_adj,
+            reason="; ".join([*ownership_modifiers, *ownership_warnings])
+            or "No ownership score adjustment.",
+        ),
+    ]
+    cap_adjustment = combined_score - pre_cap_score
+    if abs(cap_adjustment) > 1e-12:
+        score_contributions.append(
+            ScoreContribution(
+                key="score_cap",
+                category="cap",
+                points=cap_adjustment,
+                reason="Bounded the combined score to the 0-100 range.",
+            )
+        )
     score_label = assign_label(combined_score)
-    final_label = _apply_label_policy(base_label, score_label, alpha_score, regime_context)
-    adjusted_confidence = _adjust_confidence(
-        base_confidence,
-        sentiment_conf_delta + regime_conf_delta + ownership_conf_delta + evidence_conf_delta,
+    raw_label = _apply_label_policy(base_label, score_label, alpha_score, regime_context)
+    ticker_context = dict(evidence_context or {})
+    if isinstance(ticker_context.get("by_ticker"), dict):
+        ticker_context = {
+            **ticker_context,
+            **dict(ticker_context["by_ticker"].get(ticker, {}) or {}),
+        }
+    confidence_assessment = assess_confidence(
+        fundamental_output,
+        sentiment_output,
+        regime_output,
+        ownership_output,
+        ticker_context,
     )
+    adjusted_confidence = legacy_confidence_label(confidence_assessment.label)
+    confidence_components.update(
+        {
+            component.key: component.status
+            for component in confidence_assessment.components
+        }
+    )
+    boundary_distances = _boundary_distances(combined_score)
+    finite_distances = [
+        float(value)
+        for key, value in boundary_distances.items()
+        if key.endswith("_points") and value is not None
+    ]
+    near_boundary = bool(finite_distances and min(finite_distances) <= 1.5)
 
-    if final_label == "WATCHLIST":
+    if raw_label == "WATCHLIST":
         diagnostics.append("combiner: marginal BUY demoted to WATCHLIST in risk-off regime")
         warnings.append("Marginal buy is held on watchlist because market regime is risk-off.")
     if not sentiment_modifiers and sentiment_score is None:
@@ -585,16 +693,23 @@ def combine_signals(
     return CombinationDecision(
         ticker=ticker,
         base_label=base_label,
-        final_label=final_label,
+        final_label=raw_label,
         alpha_score=alpha_score,
+        raw_score=combined_score,
         combined_score=combined_score,
+        raw_label=raw_label,
+        published_label=raw_label,
         base_confidence=base_confidence,
         adjusted_confidence=adjusted_confidence,
+        confidence_assessment=confidence_assessment,
         sentiment_score=sentiment_score,
         sentiment_conviction=sentiment_conviction,
         regime_overall=regime_context["overall"],
         regime_context=regime_context,
         confidence_components=confidence_components,
+        score_contributions=score_contributions,
+        boundary_distances=boundary_distances,
+        near_boundary=near_boundary,
         ownership_context=ownership_context,
         investment_horizon=normalized_horizon,
         modifiers=[*modifiers, *sentiment_modifiers, *regime_modifiers, *ownership_modifiers],

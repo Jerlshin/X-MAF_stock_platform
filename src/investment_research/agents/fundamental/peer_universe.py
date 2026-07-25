@@ -119,6 +119,7 @@ def load_cached_peer_snapshots(
     max_age_days: int | None = DEFAULT_PEER_SNAPSHOT_MAX_AGE_DAYS,
     peer_tickers: Sequence[str] | None = None,
     today: date | None = None,
+    as_of_date: str | None = None,
 ) -> list[FundamentalSnapshot]:
     """Read warm peer snapshots from the SQLite store, skipping stale rows.
 
@@ -132,10 +133,10 @@ def load_cached_peer_snapshots(
         return []
 
     store = SnapshotStore(str(db_path))
-    reference_day = today or date.today()
+    reference_day = today or _parse_as_of(as_of_date) or date.today()
     return [
         snapshot
-        for snapshot in store.load_latest_snapshots(candidates)
+        for snapshot in store.load_latest_snapshots(candidates, known_by=as_of_date)
         if _is_fresh(snapshot, max_age_days, reference_day)
     ]
 
@@ -147,6 +148,7 @@ def load_cached_market_snapshots(
     exclude_tickers: Iterable[str] = (),
     max_age_days: int | None = DEFAULT_PEER_SNAPSHOT_MAX_AGE_DAYS,
     today: date | None = None,
+    as_of_date: str | None = None,
 ) -> list[FundamentalSnapshot]:
     """Load every fresh cached snapshot for deterministic peer scoring.
 
@@ -158,11 +160,11 @@ def load_cached_market_snapshots(
 
     normalized_market = normalize_contract_market(market)
     excluded = {str(ticker).strip().upper() for ticker in exclude_tickers}
-    reference_day = today or date.today()
+    reference_day = today or _parse_as_of(as_of_date) or date.today()
     store = SnapshotStore(str(db_path))
     return [
         snapshot
-        for snapshot in store.load_latest_snapshots()
+        for snapshot in store.load_latest_snapshots(known_by=as_of_date)
         if normalize_contract_market(snapshot.market) == normalized_market
         and str(snapshot.ticker).strip().upper() not in excluded
         and _is_fresh(snapshot, max_age_days, reference_day)

@@ -36,6 +36,17 @@ def fundamental_node(state: StockOrchestratorState) -> StockOrchestratorState:
     score one ticker at a time.
     """
 
+    if state.get("replay_mode") and "precomputed_fundamental_outputs" in state:
+        next_state: StockOrchestratorState = dict(state)
+        outputs = list(state.get("precomputed_fundamental_outputs", []))
+        diagnostics = list(state.get("diagnostics", []))
+        diagnostics.append(
+            f"fundamental_node: replayed {len(outputs)} precomputed outputs"
+        )
+        next_state["fundamental_outputs"] = outputs
+        next_state["diagnostics"] = diagnostics
+        return next_state
+
     snapshots = list(state.get("fundamental_snapshots", []))
     peer_snapshots = list(state.get("fundamental_peer_snapshots", []))
     diagnostics: List[str] = list(state.get("diagnostics", []))

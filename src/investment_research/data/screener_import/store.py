@@ -20,6 +20,11 @@ from investment_research.config.fundamental import (
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,
 )
+from investment_research.data.fundamental.interim_overlay import (
+    BASIS_OPERATOR_IMPORT,
+    SOURCE_OPERATOR_IMPORT,
+    TIER_OPERATOR_IMPORT,
+)
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 from investment_research.data.ownership.signals import OwnershipRiskOverlay
 from investment_research.paths import CACHE_ROOT
@@ -673,11 +678,25 @@ def merge_snapshot_with_import(
             derived[series_field] = dict(sorted(series.items(), reverse=True))
 
     # Latest fields are filled from the newest available imported annual row.
+    # Each fill is recorded in field_provenance as tier 3, so a value sourced
+    # from an operator file is never mistaken for one the provider supplied.
+    provenance = dict(merged.field_provenance or {})
+    import_known_by = latest_import.imported_at.date().isoformat()
     for source_field, latest_field in LATEST_MAP.items():
         imported_value = latest_import.values.get(source_field)
         if derived.get(latest_field) is None and imported_value is not None:
             derived[latest_field] = imported_value
             fallback_fields.add(latest_field)
+            provenance[latest_field] = {
+                "field": latest_field,
+                "source": SOURCE_OPERATOR_IMPORT,
+                "period_end": latest_import.period_end,
+                "known_by_date": import_known_by,
+                "tier": TIER_OPERATOR_IMPORT,
+                "basis": BASIS_OPERATOR_IMPORT,
+                "periods_used": 1,
+            }
+    merged.field_provenance = provenance
 
     imported_market_cap = latest_import.values.get("market_cap")
     if isinstance(original_market_cap, (int, float)) and isinstance(imported_market_cap, (int, float)):
@@ -716,6 +735,10 @@ def merge_snapshot_with_import(
         "fallback_fields": sorted(fallback_fields),
         "diagnostics": list(diagnostics),
     }
+    # Keep the persisted copy in step: SnapshotStore rehydrates provenance from
+    # source_freshness, so a merge that skipped this would survive in memory but
+    # lose its tier-3 attribution on reload.
+    merged.source_freshness["field_provenance"] = dict(merged.field_provenance or {})
     return merged, diagnostics
 
 
