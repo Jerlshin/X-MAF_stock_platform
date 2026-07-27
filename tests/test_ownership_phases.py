@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
-from investment_research.data.ownership.india.nse import parse_large_deals, parse_shareholding_rows
+from investment_research.data.ownership.india.nse import (
+    parse_insider_rows,
+    parse_large_deals,
+    parse_shareholding_rows,
+)
 from investment_research.data.ownership.schemas import (
     DealEvent,
     InsiderTransaction,
@@ -20,6 +25,7 @@ from investment_research.data.ownership.us.sec_edgar import (
 )
 from investment_research.orchestration.combiner.rules import combine_signals
 from investment_research.orchestration.reports.peer_review_report import render_report
+from investment_research.orchestration.live_runner import refresh_india_ownership_data
 
 from tests.test_combiner_rules import make_fundamental
 
@@ -103,6 +109,101 @@ class OwnershipStorePITTests(unittest.TestCase):
         self.assertEqual(status["tables"]["ownership_snapshots"]["record_count"], 1)
         self.assertTrue(status["requested_tickers"]["AAA.NS"]["has_any_evidence"])
         self.assertFalse(status["requested_tickers"]["MISSING.NS"]["has_any_evidence"])
+
+
+class OwnershipLiveRefreshTests(unittest.TestCase):
+    def test_historical_decision_date_never_calls_current_nse_endpoints(self):
+        class ExplodingFetcher:
+            def __getattr__(self, name):
+                raise AssertionError(f"historical refresh touched {name}")
+
+        statuses = refresh_india_ownership_data(
+            ["RELIANCE.NS"],
+            as_of_date="2025-04-30",
+            db_path="/unused/historical.sqlite",
+            fetcher=ExplodingFetcher(),
+        )
+        self.assertIn("refresh_skipped:historical", statuses["RELIANCE.NS"])
+
+    def test_current_refresh_fetches_marketwide_events_once_and_persists_records(self):
+        class FakeFetcher:
+            def __init__(self):
+                self.store = None
+                self.deal_calls = 0
+                self.insider_calls = 0
+                self.shareholding_calls = []
+
+            def fetch_deals(self):
+                self.deal_calls += 1
+                records = [
+                    DealEvent(
+                        "deal",
+                        "RELIANCE.NS",
+                        date.today().isoformat(),
+                        "Fund",
+                        "BUY",
+                        100,
+                        10,
+                        "BULK",
+                    )
+                ]
+                self.store.save_many(records)
+                return records
+
+            def fetch_insider_trades(self, *, start, end):
+                self.insider_calls += 1
+                records = [
+                    InsiderTransaction(
+                        "insider",
+                        "RELIANCE.NS",
+                        end,
+                        end,
+                        "Promoter",
+                        "Promoters",
+                        "P",
+                        50,
+                        "A",
+                    )
+                ]
+                self.store.save_many(records)
+                return records
+
+            def fetch_shareholding(self, *, ticker):
+                self.shareholding_calls.append(ticker)
+                records = [
+                    OwnershipSnapshot(
+                        ticker,
+                        "INDIA",
+                        date.today().isoformat(),
+                        date.today().isoformat(),
+                        promoter_pct=50,
+                    )
+                ]
+                self.store.save_many(records)
+                return records
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "ownership.sqlite"
+            fetcher = FakeFetcher()
+            statuses = refresh_india_ownership_data(
+                ["RELIANCE.NS", "TCS.NS"],
+                as_of_date=date.today().isoformat(),
+                db_path=db_path,
+                fetcher=fetcher,
+            )
+            store = OwnershipStore(db_path)
+            overlay = build_ownership_overlay(
+                store,
+                "RELIANCE.NS",
+                date.today().isoformat(),
+            )
+
+        self.assertEqual(fetcher.deal_calls, 1)
+        self.assertEqual(fetcher.insider_calls, 1)
+        self.assertEqual(fetcher.shareholding_calls, ["RELIANCE.NS", "TCS.NS"])
+        self.assertIn("nse_deals=1", statuses["RELIANCE.NS"])
+        self.assertIn("nse_insider=1", statuses["RELIANCE.NS"])
+        self.assertTrue(overlay.has_evidence)
 
 
 class OfficialDocumentParserTests(unittest.TestCase):
@@ -219,6 +320,64 @@ class NseParserTests(unittest.TestCase):
         self.assertEqual(records[0].as_of_date, "2025-03-31")
         self.assertEqual(records[0].filing_date, "2025-04-21")
         self.assertEqual(records[0].promoter_pledged_pct, 4.5)
+
+    def test_insider_parser_scores_only_explicit_market_purchase_and_sale(self):
+        records = parse_insider_rows(
+            {
+                "data": [
+                    {
+                        "symbol": "RELIANCE",
+                        "acqName": "Promoter A",
+                        "personCategory": "Promoters",
+                        "secAcq": "100",
+                        "secVal": "5,000",
+                        "tdpTransactionType": "Buy",
+                        "acqMode": "Market Purchase",
+                        "afterAcqSharesNo": "1,100",
+                        "acqtoDt": "20-Apr-2025",
+                        "date": "22-Apr-2025 10:30:00",
+                        "xbrl": "/filing-a.xml",
+                    },
+                    {
+                        "symbol": "RELIANCE",
+                        "acqName": "Promoter B",
+                        "personCategory": "Promoter Group",
+                        "secAcq": "40",
+                        "secVal": "2,400",
+                        "tdpTransactionType": "Sell",
+                        "acqMode": "Market Sale",
+                        "acqtoDt": "21-Apr-2025",
+                        "date": "23-Apr-2025",
+                    },
+                    {
+                        "symbol": "RELIANCE",
+                        "acqName": "Family Trust",
+                        "personCategory": "Promoter Group",
+                        "secAcq": "25",
+                        "tdpTransactionType": "Buy",
+                        "acqMode": "Gift",
+                        "acqtoDt": "21-Apr-2025",
+                        "date": "23-Apr-2025",
+                    },
+                    {
+                        "symbol": "TCS",
+                        "acqName": "Other Company",
+                        "secAcq": "10",
+                        "acqMode": "Market Purchase",
+                        "acqtoDt": "21-Apr-2025",
+                        "date": "23-Apr-2025",
+                    },
+                ]
+            },
+            ticker="RELIANCE.NS",
+        )
+
+        self.assertEqual(len(records), 3)
+        self.assertEqual([record.transaction_code for record in records], ["P", "S", "O"])
+        self.assertEqual([record.signed_shares for record in records], [100, -40, 25])
+        self.assertEqual(records[0].price, 50)
+        self.assertEqual(records[0].filing_date, "2025-04-22")
+        self.assertTrue(records[0].source_document_url.endswith("/filing-a.xml"))
 
 
 class OwnershipOverlayTests(unittest.TestCase):

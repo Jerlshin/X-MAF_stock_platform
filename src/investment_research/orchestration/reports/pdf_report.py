@@ -161,7 +161,7 @@ def _matplotlib():
         ) from exc
 
 
-_PALETTE = ["#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2"]
+_PALETTE = ["#0072B2", "#009E73", "#E69F00", "#D55E00", "#CC79A7", "#56B4E9"]
 
 
 def _fig_to_png(fig) -> io.BytesIO:
@@ -435,6 +435,27 @@ def _fetch_price_frames(
 
 
 def render_pdf_report(
+    state: Dict[str, Any],
+    path: str | Path,
+    *,
+    price_fetcher: Optional[Callable[[str, str, str], Any]] = None,
+    audience: str = "retail",
+) -> Path:
+    """Render the layered retail report and optional analyst appendix."""
+
+    from investment_research.orchestration.reports.layered_pdf_report import (
+        render_layered_pdf_report,
+    )
+
+    return render_layered_pdf_report(
+        state,
+        path,
+        price_fetcher=price_fetcher,
+        audience=audience,
+    )
+
+
+def _render_legacy_pdf_report(
     state: Dict[str, Any],
     path: str | Path,
     *,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -30,12 +30,19 @@ from investment_research.agents.fundamental.peer_universe import (
     merge_snapshot_universe,
 )
 from investment_research.data.fundamental.fetcher import FundamentalIngestionService
+from investment_research.data.fundamental.fmp import (
+    FMPStableClient,
+    FMPYFinanceClientAdapter,
+    fmp_fallback_needed,
+    merge_fundamental_snapshots,
+)
 from investment_research.data.fundamental.market_data import MarketDataService, RegimeMarketData
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.data.ownership.signals import build_ownership_overlay
 from investment_research.data.ownership.store import OwnershipStore
+from investment_research.data.ownership.india.nse import NseOwnershipFetcher
 from investment_research.data.screener_import.store import (
     DEFAULT_SCREENER_IMPORT_DB_PATH,
     ScreenerImportStore,
@@ -48,6 +55,7 @@ from investment_research.data.model_integrity import (
     assess_runtime_model_frame,
     load_model_safety_policy,
 )
+from investment_research.orchestration.reports.view_models import normalize_report_audience
 from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, RUNTIME_REPORT_ROOT
 
 
@@ -344,7 +352,25 @@ def load_fundamental_snapshots(
     screener_store = None
     if str(market).strip().upper() == "INDIA" and Path(screener_import_db_path).exists():
         screener_store = ScreenerImportStore(screener_import_db_path)
-    ingestion = FundamentalIngestionService(store=store, screener_store=screener_store)
+    # Provider precedence is deterministic: yfinance -> FMP Stable -> an
+    # authorized operator-imported Screener file.  The fetcher-level import is
+    # disabled here so the live provider gets the first opportunity to fill a
+    # primary-provider gap.
+    ingestion = FundamentalIngestionService(
+        store=store,
+        screener_store=screener_store,
+        enable_screener_fallback=False,
+    )
+    fmp_client = FMPStableClient.from_environment() if refresh_data else None
+    fmp_ingestion = (
+        FundamentalIngestionService(
+            store=store,
+            client=FMPYFinanceClientAdapter(fmp_client, market),
+            enable_screener_fallback=False,
+        )
+        if fmp_client is not None
+        else None
+    )
     snapshots: list[FundamentalSnapshot] = []
     status: dict[str, str] = {}
     errors: dict[str, list[str]] = {}
@@ -359,11 +385,47 @@ def load_fundamental_snapshots(
                     ticker,
                     market=market,
                     as_of_date=as_of_date,
+                    persist=False,
                 )
                 status[ticker] = f"fetched:{snapshot.as_of_date}"
             except Exception as exc:
                 fetch_error = _compact_error(exc)
                 status[ticker] = f"fetch_error:{fetch_error}"
+
+        if (
+            refresh_data
+            and fmp_ingestion is not None
+            and (snapshot is None or fmp_fallback_needed(snapshot))
+        ):
+            try:
+                fmp_snapshot = fmp_ingestion.fetch_snapshot(
+                    ticker,
+                    market=market,
+                    as_of_date=as_of_date,
+                    persist=False,
+                )
+                if snapshot is None:
+                    snapshot = fmp_snapshot
+                    status[ticker] = f"fmp_primary:{snapshot.as_of_date}"
+                else:
+                    snapshot, fmp_fields = merge_fundamental_snapshots(
+                        snapshot,
+                        fmp_snapshot,
+                    )
+                    if fmp_fields:
+                        status[ticker] = (
+                            f"{status.get(ticker, 'fetched')}|"
+                            f"fmp_fallback:{len(fmp_fields)}"
+                        )
+                    else:
+                        status[ticker] = (
+                            f"{status.get(ticker, 'fetched')}|fmp_no_additional_fields"
+                        )
+            except Exception as exc:
+                fmp_error = _compact_error(exc)
+                status[ticker] = (
+                    f"{status.get(ticker, 'fetch_error')}|fmp_error:{fmp_error}"
+                )
 
         if snapshot is None and (allow_cache_fallback or not refresh_data):
             cached = _latest_snapshot(store, ticker, known_by=as_of_date)
@@ -392,6 +454,8 @@ def load_fundamental_snapshots(
                     status[ticker] = f"{status.get(ticker, 'loaded')}|screener_import_fallback:{fallback_count}"
                 elif diagnostic_count:
                     status[ticker] = f"{status.get(ticker, 'loaded')}|screener_import_diagnostics:{diagnostic_count}"
+            if refresh_data:
+                store.save_snapshot(snapshot)
 
         if snapshot is None:
             message = "No usable fundamental snapshot."
@@ -759,6 +823,7 @@ def _save_pdf_report(
     report_dir: str | Path,
     run_id: str,
     diagnostics: list[str],
+    report_audience: str = "retail",
     replay_mode: bool = False,
 ) -> Path | None:
     """Render the evidence-first PDF report; fall back gracefully if deps are missing."""
@@ -782,7 +847,12 @@ def _save_pdf_report(
             return price_service.fetch_price_history(symbol, start, end)
 
     try:
-        return render_pdf_report(final_state, path, price_fetcher=_price_fetcher)
+        return render_pdf_report(
+            final_state,
+            path,
+            price_fetcher=_price_fetcher,
+            audience=report_audience,
+        )
     except ReportDependencyError as exc:
         diagnostics.append(f"report:pdf=skipped ({_compact_error(exc)})")
     except Exception as exc:
@@ -828,6 +898,86 @@ def load_ownership_overlays(
     return overlays, status
 
 
+def refresh_india_ownership_data(
+    tickers: list[str],
+    *,
+    as_of_date: str,
+    db_path: str | Path = DEFAULT_OWNERSHIP_DB_PATH,
+    fetcher: NseOwnershipFetcher | None = None,
+    insider_lookback_days: int = 90,
+) -> dict[str, str]:
+    """Refresh official NSE ownership evidence before the scoring graph.
+
+    Current exchange data must never be injected into a historical replay, so
+    network retrieval is allowed only for today's decision date. Bulk/block
+    deals and insider disclosures are fetched once market-wide; shareholding is
+    fetched per company because that NSE endpoint is symbol-scoped.
+    """
+
+    if str(as_of_date)[:10] != date.today().isoformat():
+        return {
+            ticker: f"refresh_skipped:historical_as_of_{str(as_of_date)[:10]}"
+            for ticker in tickers
+        }
+    if insider_lookback_days < 1:
+        raise ValueError("insider_lookback_days must be positive")
+
+    store = OwnershipStore(db_path)
+    active_fetcher = fetcher or NseOwnershipFetcher(store=store)
+    if active_fetcher.store is None:
+        active_fetcher.store = store
+    status_parts: dict[str, list[str]] = {ticker: [] for ticker in tickers}
+    wanted = {ticker.upper(): ticker for ticker in tickers}
+
+    try:
+        deals = active_fetcher.fetch_deals()
+        deal_counts = {ticker: 0 for ticker in tickers}
+        for event in deals:
+            requested = wanted.get(event.ticker.upper())
+            if requested:
+                deal_counts[requested] += 1
+        for ticker in tickers:
+            status_parts[ticker].append(f"nse_deals={deal_counts[ticker]}")
+    except Exception as exc:
+        error = _compact_error(exc)
+        for ticker in tickers:
+            status_parts[ticker].append(f"nse_deals_error={error}")
+
+    insider_start = (
+        datetime.fromisoformat(str(as_of_date)[:10]).date()
+        - timedelta(days=insider_lookback_days)
+    ).isoformat()
+    try:
+        insiders = active_fetcher.fetch_insider_trades(
+            start=insider_start,
+            end=str(as_of_date)[:10],
+        )
+        insider_counts = {ticker: 0 for ticker in tickers}
+        for transaction in insiders:
+            requested = wanted.get(transaction.ticker.upper())
+            if requested:
+                insider_counts[requested] += 1
+        for ticker in tickers:
+            status_parts[ticker].append(f"nse_insider={insider_counts[ticker]}")
+    except Exception as exc:
+        error = _compact_error(exc)
+        for ticker in tickers:
+            status_parts[ticker].append(f"nse_insider_error={error}")
+
+    for ticker in tickers:
+        try:
+            snapshots = active_fetcher.fetch_shareholding(ticker=ticker)
+            status_parts[ticker].append(f"nse_shareholding={len(snapshots)}")
+        except Exception as exc:
+            status_parts[ticker].append(
+                f"nse_shareholding_error={_compact_error(exc)}"
+            )
+    return {
+        ticker: "refresh:" + ",".join(parts)
+        for ticker, parts in status_parts.items()
+    }
+
+
 def run_live_pipeline(
     tickers: Iterable[str] | str,
     *,
@@ -854,8 +1004,11 @@ def run_live_pipeline(
     enable_label_stability: bool = True,
     label_history_db_path: str | Path | None = None,
     material_events: dict[str, str] | None = None,
+    report_audience: str = "retail",
 ) -> LivePipelineResult:
     """Run ingestion, analysis, combination, and report generation."""
+
+    resolved_report_audience = normalize_report_audience(report_audience)
 
     if replay_manifest is not None:
         loaded_manifest = load_manifest(replay_manifest)
@@ -886,6 +1039,7 @@ def run_live_pipeline(
         final_state["manifest_path"] = str(
             Path(replay_manifest).expanduser().resolve()
         )
+        final_state["report_audience"] = resolved_report_audience
 
         try:
             from investment_research.orchestration.reports.peer_review_report import render_report
@@ -905,6 +1059,7 @@ def run_live_pipeline(
                 report_dir=report_dir,
                 run_id=replay_run_id,
                 diagnostics=final_state.setdefault("diagnostics", []),
+                report_audience=resolved_report_audience,
                 replay_mode=True,
             )
             report_path = (
@@ -960,6 +1115,14 @@ def run_live_pipeline(
         allow_cache_fallback=allow_cache_fallback,
     )
 
+    ownership_refresh_status: dict[str, str] = {}
+    if normalized_market == "INDIA" and refresh_data:
+        ownership_refresh_status = refresh_india_ownership_data(
+            normalized_tickers,
+            as_of_date=resolved_as_of,
+            db_path=ownership_db_path,
+        )
+
     model_features = resolve_model_feature_frame(
         snapshots=snapshots,
         tickers=normalized_tickers,
@@ -984,6 +1147,9 @@ def run_live_pipeline(
         db_path=ownership_db_path,
         screener_import_db_path=screener_import_db_path,
     )
+    for ticker, refresh_status in ownership_refresh_status.items():
+        loaded_status = ownership_status.get(ticker, "unavailable")
+        ownership_status[ticker] = f"{refresh_status}|{loaded_status}"
 
     diagnostics = [f"data:fundamental:{ticker}={status}" for ticker, status in sorted(fundamental_status.items())]
     diagnostics.extend(f"data:regime:{source}={status}" for source, status in sorted(regime_data.source_status.items()))
@@ -1051,6 +1217,7 @@ def run_live_pipeline(
         ),
     }
     final_state["source_status"] = source_status
+    final_state["report_audience"] = resolved_report_audience
 
     # Recent-developments digest: read the accumulated EXA news store (no API cost)
     # so the report can present richer company context than sentiment scoring uses.
@@ -1096,6 +1263,7 @@ def run_live_pipeline(
             report_dir=report_dir,
             run_id=run_id,
             diagnostics=diagnostics,
+            report_audience=resolved_report_audience,
         )
         if report_pdf_path is not None:
             report_path = report_pdf_path

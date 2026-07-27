@@ -9,6 +9,8 @@ const state = {
   lastRun: null,
   recommendations: [],
   fundamentalsByTicker: {},
+  retailStocks: [],
+  retailByTicker: {},
   selectedRecommendation: null
 };
 const els = {
@@ -17,6 +19,7 @@ const els = {
   selectedTickers: document.getElementById("selectedTickers"),
   marketSelect: document.getElementById("marketSelect"),
   horizonSelect: document.getElementById("horizonSelect"),
+  reportAudience: document.getElementById("reportAudience"),
   refreshData: document.getElementById("refreshData"),
   includeMacro: document.getElementById("includeMacro"),
   ollamaText: document.getElementById("ollamaText"),
@@ -30,6 +33,7 @@ const els = {
   recommendations: document.getElementById("recommendations"),
   decisionDetail: document.getElementById("decisionDetail"),
   recommendationCount: document.getElementById("recommendationCount"),
+  retailReport: document.getElementById("retailReport"),
   reportPreview: document.getElementById("reportPreview")
 };
 
@@ -41,6 +45,15 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
+}
+
+function safeHref(value) {
+  try {
+    const parsed = new URL(String(value || ""), window.location.origin);
+    return ["http:", "https:"].includes(parsed.protocol) ? escapeHtml(parsed.href) : "#";
+  } catch {
+    return "#";
+  }
 }
 
 function classNameForLabel(label) {
@@ -140,51 +153,61 @@ function renderAll() {
   renderTickers();
 }
 
-function renderRegime(regime) {
+function renderRegime(retailView, audience = "retail") {
   const items = [
-    ["Overall", regime?.overall_regime || "N/A"],
-    ["Equity", regime?.equity_trend_regime || "N/A"],
-    ["Volatility", regime?.volatility_regime || "N/A"],
-    ["Rates", regime?.rate_regime || "N/A"],
-    ["Macro", regime?.macro_growth_regime || "N/A"]
+    ["Market", retailView?.market_label || "N/A"],
+    ["Plan", retailView?.horizon_label || "N/A"],
+    ["Stocks", retailView?.stocks?.length ?? 0],
+    ["Linked sources", retailView?.source_count ?? 0],
+    ["Report", audience === "analyst" ? "Detailed" : "Simple"]
   ];
   els.regimeBands.innerHTML = items.map(([label, value]) => `
     <div class="metric"><div class="label">${label}</div><div class="value">${value}</div></div>
   `).join("");
 }
 
-function renderRecommendations(recommendations) {
-  els.recommendationCount.textContent = String(recommendations.length);
-  if (!recommendations.length) {
+function calloutHtml(item) {
+  if (!item) return "";
+  return `
+    <div class="retail-callout ${escapeHtml(item.kind || "context")}">
+      <strong>${escapeHtml(item.icon || "i")} ${escapeHtml(item.title)}</strong>
+      <div>${escapeHtml(item.body)}</div>
+    </div>
+  `;
+}
+
+function renderRecommendations(stocks) {
+  els.recommendationCount.textContent = String(stocks.length);
+  if (!stocks.length) {
     els.recommendations.innerHTML = `<div class="empty">No recommendations yet.</div>`;
     renderDecisionDetail(null);
     return;
   }
-  if (!state.selectedRecommendation || !recommendations.some(item => item.ticker === state.selectedRecommendation)) {
-    state.selectedRecommendation = recommendations[0].ticker;
+  if (!state.selectedRecommendation || !stocks.some(item => item.ticker === state.selectedRecommendation)) {
+    state.selectedRecommendation = stocks[0].ticker;
   }
-  const rows = recommendations.map(item => `
+  const rows = stocks.map(item => `
     <tr data-ticker="${escapeHtml(item.ticker)}" class="${item.ticker === state.selectedRecommendation ? "active" : ""}">
       <td><strong>${escapeHtml(item.ticker)}</strong></td>
-      <td><span class="label ${classNameForLabel(item.final_label)}">${escapeHtml(item.final_label)}</span></td>
-      <td>${formatNumber(item.combined_score)}</td>
-      <td>${escapeHtml(item.adjusted_confidence)}</td>
-      <td>${escapeHtml((item.risk_warnings || []).slice(0, 2).join("; ") || "None")}</td>
+      <td><span class="label ${classNameForLabel(item.system_view)}">${escapeHtml(item.system_view)}</span></td>
+      <td>${formatNumber(item.score, 1)}</td>
+      <td>${escapeHtml(item.confidence_label)}</td>
+      <td>${escapeHtml(item.callouts?.[0]?.title || item.boundary_text || "Review the evidence")}</td>
     </tr>
   `).join("");
   els.recommendations.innerHTML = `
     <table class="rec-table">
-      <thead><tr><th>Ticker</th><th>Final</th><th>Score</th><th>Confidence</th><th>Warnings</th></tr></thead>
+      <thead><tr><th>Stock</th><th>System view</th><th>Score</th><th>How sure?</th><th>Main point</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
   `;
   els.recommendations.querySelectorAll("tbody tr").forEach(row => {
     row.addEventListener("click", () => {
       state.selectedRecommendation = row.dataset.ticker;
-      renderRecommendations(recommendations);
+      renderRecommendations(stocks);
     });
   });
-  renderDecisionDetail(recommendations.find(item => item.ticker === state.selectedRecommendation));
+  renderDecisionDetail(stocks.find(item => item.ticker === state.selectedRecommendation));
 }
 
 function renderDecisionDetail(item) {
@@ -192,40 +215,80 @@ function renderDecisionDetail(item) {
     els.decisionDetail.innerHTML = `<div class="empty">No selected recommendation.</div>`;
     return;
   }
-  const fundamental = state.fundamentalsByTicker[item.ticker] || {};
-  const drivers = (fundamental.top_drivers || []).map(driverText);
-  const redFlags = fundamental.red_flags || [];
-  const sources = sourceLines(state.lastRun, item.ticker);
+  const metrics = (item.metrics || []).map(metric => `
+    <div class="retail-metric ${escapeHtml(metric.impact || "neutral")}">
+      <div>
+        <strong>${escapeHtml(metric.plain_name)}</strong>
+        <span>${escapeHtml(metric.technical_name)}</span>
+      </div>
+      <b>${escapeHtml(metric.value)}</b>
+      <p>${escapeHtml(metric.meaning)}</p>
+      <small>${escapeHtml(metric.peer_text)}</small>
+    </div>
+  `).join("");
+  const sourceLinks = (item.source_links || []).map(source => `
+    <li><a href="${safeHref(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)}</a>
+    <span>${escapeHtml(source.source)}${source.published ? `, ${escapeHtml(source.published)}` : ""}</span></li>
+  `).join("");
   els.decisionDetail.innerHTML = `
     <div class="detail-head">
       <div>
         <div class="detail-title">${escapeHtml(item.ticker)}</div>
-        <div class="score-line">
-          Base ${escapeHtml(item.base_label)} at ${formatNumber(item.alpha_score)}/100 -> 
-          final ${escapeHtml(item.final_label)} at ${formatNumber(item.combined_score)}/100
-        </div>
+        <div class="score-line">${escapeHtml(item.sector)} · ${escapeHtml(item.industry)} · ${escapeHtml(item.score_text)}</div>
       </div>
-      <span class="label ${classNameForLabel(item.final_label)}">${escapeHtml(item.final_label)}</span>
+      <span class="label ${classNameForLabel(item.system_view)}">${escapeHtml(item.system_view)}</span>
+    </div>
+    ${(item.callouts || []).map(calloutHtml).join("")}
+    <div class="detail-section">
+      <h3>Plain summary</h3>
+      <div class="explanation">${escapeHtml(item.summary)}</div>
     </div>
     <div class="detail-section">
-      <h3>Explanation</h3>
-      <div class="explanation">${explanationHtml(item.explanation)}</div>
+      <h3>Financial health</h3>
+      <div class="retail-metrics">${metrics || `<div class="muted">No comparable measures were available.</div>`}</div>
     </div>
     <div class="detail-section">
-      <h3>Supporting Points</h3>
-      ${listHtml([...(item.modifiers || []), ...drivers.map(driver => `Fundamental driver: ${driver}`)], "No supporting points were recorded.")}
+      <h3>Recent news</h3>
+      <div class="explanation"><strong>${escapeHtml(item.sentiment_label)}</strong><br>${escapeHtml(item.sentiment_explanation)}</div>
+      ${listHtml(item.news_points || [], "No plain-language news drivers were captured.")}
     </div>
     <div class="detail-section">
-      <h3>Caution Points</h3>
-      ${listHtml([...(item.risk_warnings || []), ...redFlags], "No caution points were recorded.")}
+      <h3>Confidence and what could change</h3>
+      <div class="explanation">${escapeHtml(item.confidence_explanation)}</div>
+      <div class="boundary-note">${escapeHtml(item.boundary_text)}</div>
     </div>
     <div class="detail-section">
-      <h3>Market Context</h3>
-      ${contextHtml(item.regime_context)}
+      <h3>Sources you can open</h3>
+      ${sourceLinks ? `<ul class="source-link-list">${sourceLinks}</ul>` : `<div class="muted">No direct source links were captured.</div>`}
     </div>
-    <div class="detail-section">
-      <h3>Data Sources</h3>
-      <div class="source-lines">${sources.length ? sources.map(line => `<div>${escapeHtml(line)}</div>`).join("") : "N/A"}</div>
+  `;
+}
+
+function renderRetailReport(view) {
+  if (!view?.stocks?.length) {
+    els.retailReport.innerHTML = `<div class="empty">Run a report to see the plain-language overview.</div>`;
+    return;
+  }
+  els.retailReport.innerHTML = `
+    <div class="retail-run-summary">
+      <div>
+        <span>${escapeHtml(view.market_label)}</span>
+        <strong>${escapeHtml(view.market_summary)}</strong>
+      </div>
+      <div class="muted">${escapeHtml(view.horizon_label)} · ${view.stocks.length} stocks · ${view.source_count} linked sources</div>
+    </div>
+    <div class="retail-stock-grid">
+      ${view.stocks.map(stock => `
+        <article>
+          <div class="retail-stock-head">
+            <strong>${escapeHtml(stock.ticker)}</strong>
+            <span class="label ${classNameForLabel(stock.system_view)}">${escapeHtml(stock.system_view)}</span>
+          </div>
+          <div class="retail-stock-score">${escapeHtml(stock.score_text)} · ${escapeHtml(stock.confidence_label)}</div>
+          <p>${escapeHtml(stock.summary)}</p>
+          ${stock.callouts?.[0] ? calloutHtml(stock.callouts[0]) : ""}
+        </article>
+      `).join("")}
     </div>
   `;
 }
@@ -272,6 +335,7 @@ async function runReport() {
         tickers,
         market: state.market,
         horizon: els.horizonSelect.value,
+        report_audience: els.reportAudience.value,
         refresh_data: els.refreshData.checked,
         include_macro: els.includeMacro.checked,
         enable_llm_explanations: els.ollamaText.checked
@@ -282,15 +346,16 @@ async function runReport() {
     state.lastRun = payload;
     state.recommendations = payload.recommendations || [];
     state.fundamentalsByTicker = Object.fromEntries((payload.fundamentals || []).map(item => [item.ticker, item]));
-    state.selectedRecommendation = state.recommendations[0]?.ticker || null;
-    els.runMeta.textContent = `${payload.run_id} | ${payload.market || state.market}`;
+    state.retailStocks = payload.retail_view?.stocks || [];
+    state.retailByTicker = Object.fromEntries(state.retailStocks.map(item => [item.ticker, item]));
+    state.selectedRecommendation = state.retailStocks[0]?.ticker || null;
+    els.runMeta.textContent = `${payload.run_id} | ${payload.market || state.market} | ${payload.report_audience || "retail"}`;
     els.statusText.textContent = "Completed";
-    const sourceBits = [`market:${payload.market || state.market}`];
-    sourceBits.push(...Object.entries(payload.source_status?.regime || {}).map(([k, v]) => `${k}:${v}`));
-    els.sourceText.textContent = sourceBits.join(" | ");
+    els.sourceText.textContent = `${payload.retail_view?.source_count || 0} linked source items · ${payload.report_audience === "analyst" ? "Detailed evidence included" : "Simple report"}`;
     els.reportPreview.textContent = payload.report_markdown || "";
-    renderRegime(payload.regime);
-    renderRecommendations(state.recommendations);
+    renderRetailReport(payload.retail_view);
+    renderRegime(payload.retail_view, payload.report_audience);
+    renderRecommendations(state.retailStocks);
     if (payload.download_url) {
       els.downloadBtn.href = payload.download_url;
       els.downloadBtn.style.display = "inline-flex";
@@ -299,6 +364,9 @@ async function runReport() {
     els.statusText.textContent = error.message;
     state.recommendations = [];
     state.fundamentalsByTicker = {};
+    state.retailStocks = [];
+    state.retailByTicker = {};
+    renderRetailReport(null);
     renderRecommendations([]);
   } finally {
     setBusy(false);
@@ -319,5 +387,6 @@ els.clearBtn.addEventListener("click", () => {
   renderAll();
 });
 renderRegime(null);
+renderRetailReport(null);
 renderRecommendations([]);
 loadTickers().catch(error => { els.statusText.textContent = error.message; });

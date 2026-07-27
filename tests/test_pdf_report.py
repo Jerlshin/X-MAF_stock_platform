@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import copy
 import shutil
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -202,6 +203,58 @@ def _state() -> dict:
     }
 
 
+def _multi_state(count: int = 3) -> dict:
+    state = _state()
+    base_rec = state["combined_recommendations"][0]
+    tickers = [f"TEST{index + 1}.NS" for index in range(count)]
+    state["tickers"] = tickers
+    state["fundamental_snapshots"] = [_snapshot(ticker) for ticker in tickers]
+    state["fundamental_outputs"] = [_output(ticker) for ticker in tickers]
+    state["sentiment_outputs"] = {}
+    state["text_corpus_stream"] = {}
+    state["combined_recommendations"] = []
+    state["news_digest"] = {}
+    for index, ticker in enumerate(tickers):
+        sentiment = {
+            "composite_score": 0.62 - index * 0.15,
+            "conviction": 0.4,
+            "modalities": {
+                "news": {
+                    "score": 0.62 - index * 0.15,
+                    "confidence": 0.8,
+                    "sample_size": 4,
+                }
+            },
+            "interpretability_drivers": [f"Recent coverage for {ticker} was mixed but informative."],
+        }
+        state["sentiment_outputs"][ticker] = sentiment
+        state["text_corpus_stream"][ticker] = [_payload(ticker)]
+        recommendation = copy.deepcopy(base_rec)
+        recommendation["ticker"] = ticker
+        recommendation["combined_score"] = 74.2 - index * 8.0
+        recommendation["published_label"] = "STRONG BUY" if index == 0 else "BUY"
+        recommendation["raw_label"] = recommendation["published_label"]
+        recommendation["final_label"] = recommendation["published_label"]
+        state["combined_recommendations"].append(recommendation)
+        state["news_digest"][ticker] = _digest(ticker)
+    return state
+
+
+def _pdf_page_count(path: Path) -> int | None:
+    if not shutil.which("pdfinfo"):
+        return None
+    output = subprocess.run(
+        ["pdfinfo", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    for line in output.splitlines():
+        if line.startswith("Pages:"):
+            return int(line.split(":", 1)[1].strip())
+    return None
+
+
 def _digest(ticker: str):
     from investment_research.orchestration.reports.news_digest import (
         DigestItem,
@@ -251,7 +304,12 @@ def test_horizon_windows() -> None:
 
 
 def test_render_pdf_report(tmp_path: Path) -> None:
-    path = render_pdf_report(_state(), tmp_path / "report.pdf", price_fetcher=_price_fetcher)
+    path = render_pdf_report(
+        _state(),
+        tmp_path / "report.pdf",
+        price_fetcher=_price_fetcher,
+        audience="retail",
+    )
     data = path.read_bytes()
     assert data[:5] == b"%PDF-"
     assert len(data) > 20_000  # charts embedded, not an empty shell
@@ -262,11 +320,47 @@ def test_render_pdf_report(tmp_path: Path) -> None:
             capture_output=True,
             text=True,
         ).stdout
-        assert "Analysis confidence" in text
-        assert "Waterfall reconciliation" in text
-        assert "Rule-based view" in text
-        assert "Sentiment evidence and sources" in text
-        assert "₹" in text
+        assert "Stock Research - Simple Report" in text
+        assert "How sure are we, and what could change?" in text
+        assert "Research only - not investment advice" in text
+        assert "fundamental_base" not in text
+        assert "RISK_OFF" not in text
+    page_count = _pdf_page_count(path)
+    if page_count is not None:
+        assert page_count == 3
+
+
+def test_analyst_report_adds_complete_appendix(tmp_path: Path) -> None:
+    path = render_pdf_report(
+        _state(),
+        tmp_path / "analyst.pdf",
+        price_fetcher=_price_fetcher,
+        audience="analyst",
+    )
+    assert path.read_bytes()[:5] == b"%PDF-"
+    if shutil.which("pdftotext"):
+        text = subprocess.run(
+            ["pdftotext", str(path), "-"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        assert "Detailed Evidence Appendix" in text
+        assert "Raw market regime" in text
+        assert "fundamental_base" in text
+        assert "Terminology and Methodology" in text
+
+
+def test_three_ticker_retail_report_stays_within_page_budget(tmp_path: Path) -> None:
+    path = render_pdf_report(
+        _multi_state(3),
+        tmp_path / "three-ticker.pdf",
+        price_fetcher=_price_fetcher,
+        audience="retail",
+    )
+    page_count = _pdf_page_count(path)
+    if page_count is not None:
+        assert page_count <= 8
 
 
 def test_render_pdf_report_survives_missing_sections(tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import multiprocessing
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -18,6 +18,7 @@ from investment_research.orchestration.live_runner import (
     parse_tickers,
     run_live_pipeline,
 )
+from investment_research.orchestration.reports.retail_view import build_retail_report_view
 from investment_research.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT, UI_ROOT
 
 
@@ -37,6 +38,7 @@ class ReportRequest(BaseModel):
     as_of_date: str | None = None
     replay_manifest: str | None = None
     enable_label_stability: bool = True
+    report_audience: Literal["retail", "analyst"] = "retail"
 
 
 def _model_dump(value: Any) -> dict[str, Any]:
@@ -61,15 +63,19 @@ def _serialize_pipeline_result(
     fallback_horizon: str,
 ) -> dict[str, Any]:
     state = result.final_state
+    retail_view = build_retail_report_view(state)
+    report_audience = str(state.get("report_audience", "retail"))
     return {
         "run_id": result.run_id,
         "market": state.get("market", fallback_market),
         "horizon": state.get("horizon", fallback_horizon),
+        "report_audience": report_audience,
         "download_url": f"/api/report/{result.run_id}/download",
         "report_path": str(result.report_path) if result.report_path else None,
         "report_pdf_path": str(result.report_pdf_path) if result.report_pdf_path else None,
         "manifest_path": str(result.manifest_path) if result.manifest_path else None,
         "report_markdown": result.report_markdown,
+        "retail_view": retail_view.to_dict(),
         "source_status": result.source_status,
         "diagnostics": state.get("diagnostics", []),
         "errors": state.get("errors", {}),
@@ -210,6 +216,7 @@ def create_report(request: ReportRequest) -> dict[str, Any]:
         "enable_llm_explanations": request.enable_llm_explanations,
         "replay_manifest": str(replay_path) if replay_path is not None else None,
         "enable_label_stability": request.enable_label_stability,
+        "report_audience": request.report_audience,
     }
     try:
         return _run_pipeline_isolated(pipeline_kwargs)

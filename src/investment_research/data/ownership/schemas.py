@@ -155,7 +155,7 @@ class DealEvent:
 
 @dataclass(frozen=True)
 class InsiderTransaction:
-    """A normalized SEC Form 4 non-derivative transaction."""
+    """A normalized SEC Form 4 or NSE Regulation 7(2) transaction."""
 
     source_id: str
     ticker: str
@@ -228,4 +228,3 @@ class InstitutionalHolding:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
-

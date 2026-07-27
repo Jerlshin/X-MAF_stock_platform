@@ -255,6 +255,7 @@ class MarketDataService:
         cache_dir: str | Path | None = None,
         *,
         yfinance_client: Any | None = None,
+        fmp_client: Any | None = None,
         read_csv: Callable[..., pd.DataFrame] = pd.read_csv,
         now_func: Callable[[], datetime] | None = None,
         price_ttl_days: int = 1,
@@ -263,6 +264,8 @@ class MarketDataService:
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else _default_cache_dir()
         self.yfinance_client = yfinance_client
+        self.fmp_client = fmp_client
+        self._fmp_environment_checked = fmp_client is not None
         self.read_csv = read_csv
         self.now_func = now_func or (lambda: datetime.now(timezone.utc))
         self.price_ttl_days = price_ttl_days
@@ -315,6 +318,14 @@ class MarketDataService:
         raw = client.download(symbol, start=start, end=end, progress=False, auto_adjust=False)
         return _normalize_price_frame(raw, symbol)
 
+    def _resolve_fmp_client(self) -> Any | None:
+        if not self._fmp_environment_checked:
+            from investment_research.data.fundamental.fmp import FMPStableClient
+
+            self.fmp_client = FMPStableClient.from_environment()
+            self._fmp_environment_checked = True
+        return self.fmp_client
+
     def fetch_price_history(
         self,
         symbol: str,
@@ -332,16 +343,44 @@ class MarketDataService:
             self.last_source_status[status_key] = "cache"
             return cached
 
+        yfinance_failed = False
         try:
             frame = self._download_price_history(symbol, start_text, end_text)
         except Exception as exc:
             log.warning("yfinance download failed for %s: %s", symbol, exc)
-            self.last_source_status[status_key] = "error"
+            yfinance_failed = True
+            frame = pd.DataFrame()
+        if not frame.empty:
+            self.last_source_status[status_key] = "fetched"
+            self._write_frame_cache(cache_path, frame)
+            return frame
+
+        fmp_cache_path = self._cache_path("fmp", symbol, start_text, end_text)
+        fmp_cached = self._read_frame_cache(fmp_cache_path, self.price_ttl_days)
+        if fmp_cached is not None:
+            self.last_source_status[status_key] = "fmp_cache"
+            return fmp_cached
+
+        fmp_client = self._resolve_fmp_client()
+        if fmp_client is None:
+            self.last_source_status[status_key] = "error" if yfinance_failed else "empty"
+            return pd.DataFrame()
+        try:
+            fallback = fmp_client.price_history_frame(symbol, start_text, end_text)
+        except Exception as exc:
+            log.warning("FMP price fallback failed for %s: %s", symbol, exc)
+            self.last_source_status[status_key] = (
+                "error:yfinance_and_fmp" if yfinance_failed else "empty:fmp_error"
+            )
             return pd.DataFrame()
 
-        self.last_source_status[status_key] = "fetched" if not frame.empty else "empty"
-        self._write_frame_cache(cache_path, frame)
-        return frame
+        self.last_source_status[status_key] = (
+            "fmp_fallback" if not fallback.empty else (
+                "error:yfinance_and_fmp_empty" if yfinance_failed else "empty"
+            )
+        )
+        self._write_frame_cache(fmp_cache_path, fallback)
+        return fallback
 
     def fetch_fred_series(
         self,

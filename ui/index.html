@@ -31,6 +31,13 @@
             <option value="intraday">Intraday</option>
           </select>
         </label>
+        <label>
+          <span class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Report detail</span>
+          <select id="reportAudience" class="input">
+            <option value="retail" selected>Simple report</option>
+            <option value="analyst">Detailed analyst report</option>
+          </select>
+        </label>
         <label class="toggle"><input id="refreshData" type="checkbox" checked />Refresh live data</label>
         <label class="toggle"><input id="includeMacro" type="checkbox" checked />Include macro</label>
         <label class="toggle"><input id="ollamaText" type="checkbox" />Ollama explanations</label>
@@ -71,9 +78,15 @@
       </div>
       <section class="panel report-panel">
         <div class="panel-header">
-          <h2>Full Report</h2>
+          <h2>Simple Report Overview</h2>
         </div>
-        <div class="panel-body"><pre id="reportPreview"></pre></div>
+        <div class="panel-body">
+          <div id="retailReport" class="retail-report"></div>
+          <details class="analyst-trace">
+            <summary>Analyst trace</summary>
+            <pre id="reportPreview"></pre>
+          </details>
+        </div>
       </section>
     </main>
   </div>

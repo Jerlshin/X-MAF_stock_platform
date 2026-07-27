@@ -31,6 +31,10 @@ class ApiUiTests(unittest.TestCase):
         self.assertEqual(script.status_code, 200)
         self.assertIn(".shell", stylesheet.text)
         self.assertIn("async function runReport", script.text)
+        self.assertIn('id="reportAudience"', index.text)
+        self.assertIn('id="retailReport"', index.text)
+        self.assertIn("report_audience", script.text)
+        self.assertIn(".retail-callout", stylesheet.text)
 
     def test_ticker_api_is_available_to_the_ui(self) -> None:
         response = self.client.get("/api/tickers?market=US")
@@ -55,6 +59,17 @@ class ApiUiTests(unittest.TestCase):
 
         healthy_response = self.client.get("/api/tickers?market=INDIA")
         self.assertEqual(healthy_response.status_code, 200)
+
+    def test_report_audience_is_validated_before_running_pipeline(self) -> None:
+        response = self.client.post(
+            "/api/report",
+            json={
+                "tickers": ["AAPL"],
+                "market": "US",
+                "report_audience": "expert",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":

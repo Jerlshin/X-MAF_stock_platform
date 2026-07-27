@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from investment_research.data.ownership.discovery import ExaFilingLocator
@@ -28,6 +28,18 @@ def build_parser() -> argparse.ArgumentParser:
     shareholding = subparsers.add_parser("nse-shareholding", help="Fetch NSE quarterly shareholding summaries")
     shareholding.add_argument("--ticker", required=True)
     shareholding.add_argument("--index", choices=("equities", "sme"), default="equities")
+
+    insider = subparsers.add_parser(
+        "nse-insider",
+        help="Fetch NSE Regulation 7(2) insider transactions",
+    )
+    insider.add_argument("--ticker", required=True)
+    insider.add_argument(
+        "--since",
+        default=(date.today() - timedelta(days=90)).isoformat(),
+    )
+    insider.add_argument("--until", default=date.today().isoformat())
+    insider.add_argument("--index", choices=("equities", "sme"), default="equities")
 
     form4 = subparsers.add_parser("sec-form4", help="Fetch SEC Form 4 records")
     form4.add_argument("--ticker", required=True)
@@ -76,6 +88,13 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "nse-shareholding":
             records = NseOwnershipFetcher(store=store).fetch_shareholding(
                 ticker=args.ticker,
+                index=args.index,
+            )
+        elif args.command == "nse-insider":
+            records = NseOwnershipFetcher(store=store).fetch_insider_trades(
+                ticker=args.ticker,
+                start=args.since,
+                end=args.until,
                 index=args.index,
             )
         elif args.command == "sec-form4":

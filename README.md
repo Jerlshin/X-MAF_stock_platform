@@ -54,6 +54,21 @@ PYTHONPATH=src python -m investment_research \
   --horizon long_term
 ```
 
+Reports default to the plain-language retail layout. Request the same retail
+pages plus the full evidence, reference, confidence, and diagnostics appendix
+with:
+
+```bash
+PYTHONPATH=src python -m investment_research \
+  --tickers AAPL MSFT GOOGL \
+  --horizon long_term \
+  --report-audience analyst
+```
+
+The audience choice changes presentation only. It does not change scores,
+labels, replay manifests, evidence digests, or label-history decisions. The web
+UI exposes the same choice as **Simple report** or **Detailed analyst report**.
+
 The existing horizons remain supported:
 
 ```bash
@@ -182,6 +197,31 @@ base fundamental score. Missing/quarantined model output, market-wide peer
 fallbacks, small peer groups, stale annual statements, missing or low-conviction
 sentiment, missing ownership evidence, and weak regime confidence can only
 reduce confidence. Each component is listed in the report.
+
+### FMP Stable live fallback
+
+Live fundamentals and price history use this provider ladder:
+
+1. yfinance remains primary;
+2. Financial Modeling Prep Stable fills only missing fields, or becomes the
+   live source when yfinance fails completely;
+3. an authorized Screener import remains the final operator-controlled
+   fundamentals fallback.
+
+Configure either supported environment variable (the value is never written to
+logs or source-status strings):
+
+```bash
+export FMP_API_KEY="..."
+# FINANCIAL_MODELING_PREP_API_KEY is also accepted.
+```
+
+For India, the resolver tries the original NSE/BSE symbol first and records the
+actual FMP symbol in snapshot provenance. Annual and quarterly income,
+balance-sheet, and cash-flow records go through the same normalization, interim
+TTM overlay, quality scoring, and factor formulas as yfinance. FMP price history
+uses its own cache namespace, so a fallback is visible as `fmp_fallback` or
+`fmp_cache`.
 
 ## Factor and ownership Phases 1–3
 
@@ -362,6 +402,9 @@ PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
   nse-deals --ticker RELIANCE
 
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+  nse-insider --ticker RELIANCE --since 2026-04-27 --until 2026-07-26
+
 # Read-only coverage check for the exact decision date.
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
   status --as-of 2026-07-21 --tickers RELIANCE.NS,TCS.NS
@@ -372,10 +415,14 @@ failures do not escape into live scoring; the previous cache remains usable and
 the source status reports ownership as unavailable when no filed evidence is
 present.
 
-The runtime never fetches ownership documents inside recommendation scoring.
-Populate the store through the commands above, then use `status` to verify
-coverage. The report lists every requested ticker, evidence counts or the exact
-unavailable reason, and states when ownership made no score adjustment.
+For a current-date India run with live refresh enabled, the orchestration
+retrieval stage refreshes NSE shareholding, market-wide bulk/block deals, and
+Regulation 7(2) insider disclosures before the scoring graph begins. Historical
+or replay dates never receive current NSE data. Retrieval failures are
+non-blocking and leave the previous point-in-time cache usable. The commands
+above remain useful for a manual refresh and `status` verification. The report
+lists every requested ticker, evidence counts or the exact unavailable reason,
+and states when ownership made no score adjustment.
 
 ### EXA search boundaries
 
@@ -517,6 +564,16 @@ model, exception type, and concise fallback reason.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest -q
+```
+
+The focused provider test script is offline by default:
+
+```bash
+../venv/bin/python scripts/test_fmp_pipeline.py
+
+# Opt-in authenticated smoke checks:
+../venv/bin/python scripts/test_fmp_pipeline.py --live
+../venv/bin/python scripts/test_fmp_pipeline.py --live --include-nse
 ```
 
 X-MAF tests are under `tests/xmaf/`. Heavy ML dependencies are optional; the

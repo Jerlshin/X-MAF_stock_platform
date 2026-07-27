@@ -151,6 +151,7 @@ class FundamentalIngestionService:
     store: SnapshotStore
     client: Any | None = None
     screener_store: Any | None = None
+    enable_screener_fallback: bool = True
     # Days added to a quarter end to estimate when its figures became public.
     # 0 is correct for live runs, because the provider only returns statements
     # it has already received. Historical replay and backtests must set the
@@ -179,9 +180,12 @@ class FundamentalIngestionService:
         ticker: str,
         market: str,
         as_of_date: Optional[str] = None,
+        *,
+        persist: bool = True,
     ) -> FundamentalSnapshot:
         resolved_as_of = as_of_date or _iso_today()
         yf_ticker = self._resolve_ticker(ticker)
+        source_version = str(getattr(yf_ticker, "_source_version", "yfinance"))
         info = getattr(yf_ticker, "info", {}) or {}
 
         annual_income = _normalize_statement(getattr(yf_ticker, "financials", None))
@@ -383,6 +387,11 @@ class FundamentalIngestionService:
         serialized_provenance = {
             name: record.to_dict() for name, record in sorted(field_provenance.items())
         }
+        if source_version != "yfinance":
+            for record in serialized_provenance.values():
+                source = str(record.get("source") or "")
+                if source.startswith("yfinance:"):
+                    record["source"] = f"{source_version}:{source.split(':', 1)[1]}"
 
         derived_metrics = {
             "annual_revenue": annual_revenue,
@@ -458,8 +467,9 @@ class FundamentalIngestionService:
                 "statement_basis": overlay.basis,
                 "interim_overlay": overlay.to_dict(),
                 "field_provenance": serialized_provenance,
+                "provider_symbol": str(info.get("_fmpResolvedSymbol") or ticker),
             },
-            source_version="yfinance",
+            source_version=source_version,
             data_quality_score=data_quality_score,
             statement_basis=overlay.basis,
             effective_statement_age_days=effective_age_days,
@@ -467,7 +477,7 @@ class FundamentalIngestionService:
             field_provenance=serialized_provenance,
         )
         normalized_market = str(market or "").strip().upper()
-        if normalized_market in {"IN", "INDIA", "NSE", "BSE"}:
+        if self.enable_screener_fallback and normalized_market in {"IN", "INDIA", "NSE", "BSE"}:
             fallback_store = self.screener_store
             if fallback_store is None:
                 from investment_research.data.screener_import.store import (
@@ -485,7 +495,8 @@ class FundamentalIngestionService:
                     fallback_store,
                     known_by=resolved_as_of,
                 )
-        self.store.save_snapshot(snapshot)
+        if persist:
+            self.store.save_snapshot(snapshot)
         return snapshot
 
     def ingest_benchmark(self, market: str, as_of_date: Optional[str] = None) -> Optional[float]:

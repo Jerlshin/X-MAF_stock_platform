@@ -47,6 +47,16 @@ class FakeYFinanceClient:
         return self.frames.get(symbol, pd.DataFrame()).copy()
 
 
+class FakeFMPPriceClient:
+    def __init__(self, frame):
+        self.frame = frame
+        self.calls = []
+
+    def price_history_frame(self, symbol, start, end):
+        self.calls.append((symbol, start, end))
+        return self.frame.copy()
+
+
 class MarketDataServiceTests(unittest.TestCase):
     def test_price_cache_hit_avoids_second_download(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -70,6 +80,29 @@ class MarketDataServiceTests(unittest.TestCase):
 
             self.assertTrue(frame.empty)
             self.assertEqual(service.last_source_status["price:SPY"], "error")
+
+    def test_price_download_failure_uses_fmp_fallback_and_separate_cache(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fallback = FakeFMPPriceClient(price_frame())
+            service = MarketDataService(
+                cache_dir=tmpdir,
+                yfinance_client=FakeYFinanceClient(raises=True),
+                fmp_client=fallback,
+            )
+
+            frame = service.fetch_price_history(
+                "RELIANCE.NS",
+                "2024-01-01",
+                "2024-02-01",
+            )
+
+            self.assertFalse(frame.empty)
+            self.assertEqual(
+                service.last_source_status["price:RELIANCE.NS"],
+                "fmp_fallback",
+            )
+            self.assertEqual(len(fallback.calls), 1)
+            self.assertTrue(list(Path(tmpdir).glob("fmp_RELIANCE.NS_*.parquet")))
 
     def test_yfinance_multiindex_frame_is_normalized(self):
         with tempfile.TemporaryDirectory() as tmpdir:

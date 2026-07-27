@@ -3,18 +3,24 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Iterable
 
 import requests
 
-from investment_research.data.ownership.schemas import DealEvent, OwnershipSnapshot
+from investment_research.data.ownership.schemas import (
+    DealEvent,
+    InsiderTransaction,
+    OwnershipSnapshot,
+)
 from investment_research.data.ownership.store import OwnershipStore
 
 
 NSE_HOME = "https://www.nseindia.com"
 NSE_LARGE_DEALS_URL = f"{NSE_HOME}/api/snapshot-capital-market-largedeal"
 NSE_SHAREHOLDING_URL = f"{NSE_HOME}/api/corporate-share-holdings-master"
+NSE_INSIDER_URL = f"{NSE_HOME}/api/corporates-pit"
+NSE_INSIDER_PAGE = f"{NSE_HOME}/companies-listing/corporate-filings-insider-trading"
 
 
 def _first(record: dict[str, Any], *keys: str) -> Any:
@@ -29,9 +35,13 @@ def _first(record: dict[str, Any], *keys: str) -> Any:
 
 def _date(value: Any) -> str:
     text = str(value or "").strip()
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        pass
     for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%y"):
         try:
-            return datetime.strptime(text[:11], fmt).date().isoformat()
+            return datetime.strptime(text[:10] if fmt == "%Y-%m-%d" else text[:11], fmt).date().isoformat()
         except ValueError:
             continue
     raise ValueError(f"Unsupported NSE date: {value!r}")
@@ -165,6 +175,139 @@ def parse_shareholding_rows(payload: Any, *, ticker: str) -> list[OwnershipSnaps
     return snapshots
 
 
+def parse_insider_rows(
+    payload: Any,
+    *,
+    ticker: str | None = None,
+) -> list[InsiderTransaction]:
+    """Normalize NSE Regulation 7(2) insider-trading disclosure rows.
+
+    Only explicit market purchases and market sales receive ``P``/``S`` codes,
+    which are the directional codes used by the ownership overlay. Gifts,
+    pledges, inter-se transfers, and other non-market modes remain auditable in
+    the store with code ``O`` but do not change the directional signal.
+    """
+
+    if isinstance(payload, dict):
+        rows = next(
+            (
+                payload.get(key)
+                for key in ("data", "records", "insiderTrading", "rows")
+                if isinstance(payload.get(key), list)
+            ),
+            [],
+        )
+    elif isinstance(payload, list):
+        rows = payload
+    else:
+        rows = []
+
+    wanted = _ticker(ticker) if ticker else ""
+    transactions: list[InsiderTransaction] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        symbol = _ticker(_first(row, "symbol", "SYMBOL"))
+        if not symbol or (wanted and symbol != wanted):
+            continue
+        shares = _number(
+            _first(
+                row,
+                "secAcq",
+                "securitiesAcquiredDisposed",
+                "numberOfSecurities",
+                "quantity",
+            )
+        )
+        transaction_date = _first(
+            row,
+            "acqtoDt",
+            "acqfromDt",
+            "transactionDate",
+            "dateOfAllotment",
+        )
+        filing_date = _first(
+            row,
+            "date",
+            "broadcastDate",
+            "filingDate",
+            "intimDt",
+        )
+        insider_name = str(
+            _first(row, "acqName", "insiderName", "nameOfAcquirerDisposer") or ""
+        ).strip()
+        if (
+            shares is None
+            or shares <= 0
+            or not transaction_date
+            or not filing_date
+            or not insider_name
+        ):
+            continue
+
+        mode = str(_first(row, "acqMode", "modeOfAcquisition", "mode") or "").strip()
+        transaction_type = str(
+            _first(row, "tdpTransactionType", "transactionType", "acquisitionDisposal")
+            or ""
+        ).strip()
+        direction_text = f"{mode} {transaction_type}".lower()
+        if "market purchase" in direction_text:
+            code, side = "P", "A"
+        elif "market sale" in direction_text:
+            code, side = "S", "D"
+        else:
+            disposition = any(
+                marker in transaction_type.lower()
+                for marker in ("sell", "sale", "disposal", "disposed")
+            )
+            code, side = "O", ("D" if disposition else "A")
+
+        source_url = str(_first(row, "xbrl", "attachment", "fileUrl") or "").strip()
+        if source_url.startswith("/"):
+            source_url = f"{NSE_HOME}{source_url}"
+        value = _number(_first(row, "secVal", "securityValue", "transactionValue"))
+        price = value / shares if value is not None and value >= 0 else None
+        shares_after = _number(
+            _first(row, "afterAcqSharesNo", "postTransactionShares", "sharesAfter")
+        )
+        try:
+            normalized_transaction_date = _date(transaction_date)
+            normalized_filing_date = _date(filing_date)
+            transactions.append(
+                InsiderTransaction(
+                    source_id=str(
+                        _first(row, "id", "source_id")
+                        or _stable_id(
+                            symbol,
+                            normalized_filing_date,
+                            normalized_transaction_date,
+                            insider_name,
+                            shares,
+                            mode,
+                        )
+                    ),
+                    ticker=symbol,
+                    transaction_date=normalized_transaction_date,
+                    filing_date=normalized_filing_date,
+                    insider_name=insider_name,
+                    role=str(
+                        _first(row, "personCategory", "categoryOfPerson", "role")
+                        or ""
+                    ),
+                    transaction_code=code,
+                    shares=shares,
+                    acquisition_disposition=side,
+                    price=price,
+                    shares_after=shares_after,
+                    source="nse_insider_trading",
+                    source_document_url=source_url or NSE_INSIDER_PAGE,
+                )
+            )
+        except ValueError:
+            continue
+    return transactions
+
+
 class NseOwnershipClient:
     """Public NSE endpoint reader with a browser-like cookie bootstrap."""
 
@@ -191,9 +334,18 @@ class NseOwnershipClient:
         response.raise_for_status()
         self._bootstrapped = True
 
-    def _json(self, url: str, *, params: dict[str, str] | None = None) -> Any:
+    def _json(
+        self,
+        url: str,
+        *,
+        params: dict[str, str] | None = None,
+        referer: str | None = None,
+    ) -> Any:
         self._bootstrap()
-        response = self.session.get(url, params=params, headers=self.headers, timeout=self.timeout)
+        headers = dict(self.headers)
+        if referer:
+            headers["Referer"] = referer
+        response = self.session.get(url, params=params, headers=headers, timeout=self.timeout)
         response.raise_for_status()
         return response.json()
 
@@ -206,6 +358,29 @@ class NseOwnershipClient:
         return self._json(
             NSE_SHAREHOLDING_URL,
             params={"index": index, "symbol": symbol.upper().removesuffix(".NS")},
+        )
+
+    def insider_trades(
+        self,
+        start: str | date,
+        end: str | date,
+        *,
+        index: str = "equities",
+    ) -> Any:
+        if index not in {"equities", "sme"}:
+            raise ValueError("index must be equities or sme")
+        start_date = datetime.fromisoformat(str(start)[:10]).date()
+        end_date = datetime.fromisoformat(str(end)[:10]).date()
+        if end_date < start_date:
+            raise ValueError("NSE insider end date cannot precede start date")
+        return self._json(
+            NSE_INSIDER_URL,
+            params={
+                "index": index,
+                "from_date": start_date.strftime("%d-%m-%Y"),
+                "to_date": end_date.strftime("%d-%m-%Y"),
+            },
+            referer=NSE_INSIDER_PAGE,
         )
 
 
@@ -229,3 +404,18 @@ class NseOwnershipFetcher:
             self.store.save_many(records)
         return records
 
+    def fetch_insider_trades(
+        self,
+        *,
+        ticker: str | None = None,
+        start: str | date,
+        end: str | date,
+        index: str = "equities",
+    ) -> list[InsiderTransaction]:
+        records = parse_insider_rows(
+            self.client.insider_trades(start, end, index=index),
+            ticker=ticker,
+        )
+        if self.store is not None:
+            self.store.save_many(records)
+        return records

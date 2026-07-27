@@ -166,6 +166,12 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="Optional SQLite path for label-policy observations.",
     )
+    parser.add_argument(
+        "--report-audience",
+        choices=["retail", "analyst"],
+        default="retail",
+        help="Simple retail report (default) or retail report plus detailed evidence appendix.",
+    )
     parser.add_argument("--json", action="store_true", help="Print a compact JSON payload instead of text.")
     return parser.parse_args()
 
@@ -195,12 +201,14 @@ def main() -> None:
         replay_manifest=args.replay_manifest or None,
         enable_label_stability=not args.no_label_stability,
         label_history_db_path=args.label_history_db or None,
+        report_audience=args.report_audience,
     )
 
     if args.json:
         state = result.final_state
         payload = {
             "run_id": result.run_id,
+            "report_audience": state.get("report_audience", args.report_audience),
             "report_path": str(result.report_path) if result.report_path else None,
             "manifest_path": str(result.manifest_path) if result.manifest_path else None,
             "source_status": result.source_status,

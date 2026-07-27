@@ -59,5 +59,6 @@ class StockOrchestratorState(TypedDict, total=False):
     diagnostics: List[str]
     errors: Dict[str, List[str]]
     report_markdown: Optional[str]
+    report_audience: str
     report_path: Optional[str]
     report_pdf_path: Optional[str]
