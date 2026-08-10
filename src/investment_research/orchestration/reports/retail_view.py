@@ -23,6 +23,7 @@ from investment_research.orchestration.reports.view_models import (
     RetailStockView,
     ScoreStepView,
     SourceLinkView,
+    UnavailableStockView,
 )
 
 
@@ -50,6 +51,20 @@ def _plain_label(value: Any) -> str:
 def _confidence_label(value: Any) -> str:
     normalized = str(value or "low").strip().lower()
     return CONFIDENCE_LABELS.get(normalized, normalized.title() or "Limited confidence")
+
+
+def _confidence_adjective(value: Any) -> str:
+    """The label without its trailing noun, for use inside a sentence.
+
+    ``_confidence_label`` yields "High confidence", which reads as "confidence
+    is high confidence" when embedded. This returns just "high".
+    """
+
+    label = _confidence_label(value).lower()
+    for suffix in (" confidence", " certainty"):
+        if label.endswith(suffix):
+            return label[: -len(suffix)].strip() or label
+    return label
 
 
 def _horizon_label(value: Any) -> str:
@@ -81,7 +96,15 @@ def _clean_sentence(value: Any) -> str:
     return text[0].upper() + text[1:]
 
 
-def _limiting_factor(assessment: Any) -> str:
+def _limiting_factor(assessment: Any) -> str | None:
+    """Name the biggest gap in the evidence, or ``None`` if none is identifiable.
+
+    Returning ``None`` matters: the previous fallback string produced sentences
+    like "The main limitation is that the available evidence has limits", which
+    restates the confidence label instead of explaining it. Callers omit the
+    clause entirely rather than print a tautology.
+    """
+
     limiting = list(_field(assessment, "limiting_factors", []) or [])
     if not limiting:
         components = list(_field(assessment, "components", []) or [])
@@ -103,7 +126,7 @@ def _limiting_factor(assessment: Any) -> str:
             return "the financial, news and market signals do not agree"
         if evidence is not None and evidence < 0.60:
             return "some important evidence is missing or weak"
-        return "the available evidence has limits"
+        return None
     raw = str(limiting[0])
     label, _, status = raw.partition(":")
     label_map = {
@@ -118,6 +141,50 @@ def _limiting_factor(assessment: Any) -> str:
     if status.strip().lower() in {"unknown", "unavailable"}:
         return base
     return base
+
+
+def _unavailable_reason(
+    state: dict[str, Any],
+    ticker: str,
+    output: Any,
+    snapshot: Any,
+) -> tuple[str, str]:
+    """Explain, in plain language, why a requested ticker has no score.
+
+    Returns ``(reason, detail)`` - the reason is safe for a retail reader, the
+    detail carries the raw status or error text for the analyst appendix.
+    """
+
+    errors = state.get("errors", {}) or {}
+    raw_errors = [str(item) for item in (errors.get(ticker) or []) if str(item).strip()]
+    status_map = (state.get("source_status", {}) or {}).get("fundamentals", {}) or {}
+    raw_status = str(status_map.get(ticker, "") or "")
+    detail = "; ".join([part for part in (raw_status, *raw_errors) if part])
+
+    joined = " ".join(raw_errors).lower()
+    status_lower = raw_status.lower()
+
+    if "eligibility" in joined or "incomplete" in joined or "incomplete" in status_lower:
+        reason = (
+            "Its published financials were too incomplete to score fairly, "
+            "so no score was produced."
+        )
+    elif "fetch_error" in status_lower or "fetch failed" in joined:
+        reason = (
+            "The financial data for this company could not be retrieved on this run, "
+            "so no score was produced."
+        )
+    elif "no usable fundamental snapshot" in joined or not raw_status:
+        reason = (
+            "No usable financial statements were available for this company, "
+            "so no score was produced."
+        )
+    else:
+        reason = "This company could not be scored on this run."
+
+    if snapshot is None and output is None:
+        reason += " Nothing below should be read as a view on the company."
+    return reason, detail
 
 
 def _market_summary(regime: Any) -> tuple[str, str]:
@@ -410,12 +477,18 @@ def _callouts(
             )
         )
     if confidence_raw in {"low", "very low"}:
+        limiting = _limiting_factor(assessment)
         callouts.append(
             CalloutView(
                 kind="caution",
                 icon="!",
                 title=_confidence_label(confidence_raw),
-                body=f"The main limitation is that {_limiting_factor(assessment)}.",
+                body=(
+                    f"The main limitation is that {limiting}."
+                    if limiting
+                    else "Treat this score as a starting point for your own research "
+                    "rather than a conclusion."
+                ),
             )
         )
     if agreement is not None and agreement < 0.40:
@@ -482,12 +555,23 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
     )
     market_label, market_summary = _market_summary(state.get("regime_output"))
     stocks: list[RetailStockView] = []
+    unavailable: list[UnavailableStockView] = []
     total_sources = 0
     for ticker in tickers:
         output = outputs_by_ticker.get(ticker)
         snapshot = snapshots_by_ticker.get(ticker)
         rec = recs_by_ticker.get(ticker)
         sentiment = sentiment_by_ticker.get(ticker)
+
+        # A ticker with no recommendation was never scored. Presenting it in the
+        # scored table would give it a 0.0, which a reader interprets as a
+        # verdict rather than an absence of data. Report it separately instead.
+        if rec is None or output is None:
+            reason, detail = _unavailable_reason(state, ticker, output, snapshot)
+            unavailable.append(
+                UnavailableStockView(ticker=ticker, reason=reason, detail=detail)
+            )
+            continue
         sector = str(_field(snapshot, "sector", "") or "Sector not available")
         industry = str(_field(snapshot, "industry", "") or "Industry not available")
         score = _number(_field(rec, "combined_score")) or 0.0
@@ -501,16 +585,42 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
         ).lower()
         confidence_label = _confidence_label(confidence_raw)
         limiting = _limiting_factor(assessment)
-        confidence_explanation = (
-            f"{confidence_label}. The main limitation is that {limiting}. "
-            "This describes data completeness and signal agreement, not the chance of being correct."
-        )
+        # Confidence and its limiting factor must not be joined causally. A
+        # limiting factor never *causes* high confidence, so "high confidence
+        # because the ranking model was unavailable" is a non-sequitur. Strong
+        # confidence takes a concessive framing, weak confidence a causal one,
+        # and when no specific factor is known the clause is dropped entirely
+        # rather than restated as "the evidence has limits".
+        strong = confidence_raw in {"high", "very high"}
+        confidence_word = _confidence_adjective(confidence_raw)
+        if limiting and strong:
+            confidence_explanation = (
+                f"{confidence_label}. The main gap in the evidence is that {limiting}. "
+                "This describes data completeness and signal agreement, not the chance of being correct."
+            )
+            summary_confidence = (
+                f"Confidence in that reading is {confidence_word}, though {limiting}."
+            )
+        elif limiting:
+            confidence_explanation = (
+                f"{confidence_label}, mainly because {limiting}. "
+                "This describes data completeness and signal agreement, not the chance of being correct."
+            )
+            summary_confidence = (
+                f"Confidence in that reading is {confidence_word}, mainly because {limiting}."
+            )
+        else:
+            confidence_explanation = (
+                f"{confidence_label}. "
+                "This describes data completeness and signal agreement, not the chance of being correct."
+            )
+            summary_confidence = f"Confidence in that reading is {confidence_word}."
         statement_note, statement_age = _statement_note(output, snapshot)
         metrics = _metric_views(output, sector)
         callouts = _callouts(output, rec, metrics, statement_age, statement_note)
         summary = (
-            f"{ticker} scores {score:.1f} out of 100. The system view is {system_view.lower()}, "
-            f"with {confidence_label.lower()} because {limiting}."
+            f"{ticker} scores {score:.1f} out of 100 and the system view is "
+            f"{system_view.lower()}. {summary_confidence}"
         )
         sentiment_score = _number(_field(sentiment, "composite_score"))
         links = _source_links(state, ticker)
@@ -564,11 +674,14 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
         market_summary=market_summary,
         source_count=total_sources,
         stocks=stocks,
+        unavailable_stocks=unavailable,
     )
 
 
 def retail_narrative_text(view: RetailRunView) -> str:
     parts = [view.market_summary]
+    for missing in view.unavailable_stocks:
+        parts.append(f"{missing.ticker} could not be scored. {missing.reason}")
     for stock in view.stocks:
         parts.extend(
             [

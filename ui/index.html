@@ -8,21 +8,46 @@
 </head>
 <body>
   <div class="shell">
-    <aside>
+    <aside id="reportSidebar">
       <div>
         <h1>StockStartAI</h1>
         <div class="muted">Live orchestrator</div>
       </div>
+      <label class="sidebar-field">
+        <span>Market</span>
+        <select id="marketSelect" class="input">
+          <option value="US" selected>US stocks</option>
+          <option value="INDIA">Indian stocks</option>
+        </select>
+      </label>
       <input id="tickerSearch" class="input" type="search" placeholder="Search US stocks" />
-      <div class="selected" id="selectedTickers"></div>
-      <div class="options">
-        <label>
-          <span class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Market</span>
-          <select id="marketSelect" class="input">
-            <option value="US" selected>US stocks</option>
-            <option value="INDIA">Indian stocks</option>
+      <div class="stock-filter-grid" aria-label="Stock filters">
+        <label class="sidebar-field">
+          <span>Index</span>
+          <select id="indexFilter" class="input">
+            <option value="">All indices</option>
           </select>
         </label>
+        <label class="sidebar-field">
+          <span>Sector</span>
+          <select id="sectorFilter" class="input">
+            <option value="">All sectors</option>
+          </select>
+        </label>
+      </div>
+      <div class="ticker-list-summary">
+        <span id="tickerFilterSummary">Loading stocks...</span>
+        <button id="resetStockFilters" type="button">Reset filters</button>
+      </div>
+      <div class="ticker-list" id="tickerList"></div>
+      <div class="selection-block">
+        <div class="selection-heading">
+          <span>Selected stocks</span>
+          <span id="selectedTickerCount">0 / 25</span>
+        </div>
+        <div class="selected" id="selectedTickers"></div>
+      </div>
+      <div class="options">
         <label>
           <span class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Investment plan</span>
           <select id="horizonSelect" class="input">
@@ -42,54 +67,170 @@
         <label class="toggle"><input id="includeMacro" type="checkbox" checked />Include macro</label>
         <label class="toggle"><input id="ollamaText" type="checkbox" />Ollama explanations</label>
       </div>
-      <div class="ticker-list" id="tickerList"></div>
     </aside>
     <main>
-      <div class="topbar">
-        <div>
-          <h2>Final Pipeline Report</h2>
-          <div class="muted" id="runMeta">No run yet</div>
-        </div>
-        <div class="toolbar">
-          <button class="button secondary" id="clearBtn" type="button">Clear</button>
-          <button class="button" id="runBtn" type="button">Run report</button>
-          <a class="button secondary" id="downloadBtn" href="#" style="display:none">Download</a>
-        </div>
-      </div>
-      <div class="status">
-        <div id="statusText">Ready</div>
-        <div class="muted" id="sourceText"></div>
-      </div>
-      <div class="bands" id="regimeBands"></div>
-      <div class="workspace">
-        <section class="panel">
-          <div class="panel-header">
-            <h2>Recommendations</h2>
-            <span class="muted" id="recommendationCount">0</span>
+      <nav class="view-tabs" aria-label="Application views">
+        <button class="view-tab active" data-view="report" type="button">Research report</button>
+        <button class="view-tab" data-view="screener" type="button">India data screener</button>
+      </nav>
+
+      <section class="app-view report-view active" id="reportView">
+        <div class="topbar">
+          <div>
+            <h2>Final Pipeline Report</h2>
+            <div class="muted" id="runMeta">No run yet</div>
           </div>
-          <div class="panel-body" id="recommendations"></div>
-        </section>
-        <section class="panel">
-          <div class="panel-header">
-            <h2>Decision Detail</h2>
+          <div class="toolbar">
+            <button class="button secondary" id="clearBtn" type="button">Clear</button>
+            <button class="button" id="runBtn" type="button">Run report</button>
+            <a class="button secondary" id="downloadBtn" href="#" style="display:none">Download</a>
           </div>
-          <div class="panel-body" id="decisionDetail"></div>
-        </section>
-      </div>
-      <section class="panel report-panel">
-        <div class="panel-header">
-          <h2>Simple Report Overview</h2>
         </div>
-        <div class="panel-body">
-          <div id="retailReport" class="retail-report"></div>
-          <details class="analyst-trace">
-            <summary>Analyst trace</summary>
-            <pre id="reportPreview"></pre>
-          </details>
+        <div class="status">
+          <div id="statusText">Ready</div>
+          <div class="muted" id="sourceText"></div>
+        </div>
+        <div class="bands" id="regimeBands"></div>
+        <div class="workspace">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Recommendations</h2>
+              <span class="muted" id="recommendationCount">0</span>
+            </div>
+            <div class="panel-body" id="recommendations"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Decision Detail</h2>
+            </div>
+            <div class="panel-body" id="decisionDetail"></div>
+          </section>
+        </div>
+        <section class="panel report-panel">
+          <div class="panel-header">
+            <h2>Simple Report Overview</h2>
+          </div>
+          <div class="panel-body">
+            <div id="retailReport" class="retail-report"></div>
+            <details class="analyst-trace">
+              <summary>Analyst trace</summary>
+              <pre id="reportPreview"></pre>
+            </details>
+          </div>
+        </section>
+      </section>
+
+      <section class="app-view screener-view" id="screenerView">
+        <div class="topbar">
+          <div>
+            <h2>India Historical Data Screener</h2>
+            <div class="muted">Read-only test view of the local NSE ingestion database</div>
+          </div>
+          <button class="button secondary" id="refreshScreener" type="button">Refresh database view</button>
+        </div>
+
+        <div class="screener-stats" id="screenerStats" aria-live="polite">
+          <div class="metric"><div class="label">Symbols</div><div class="value">—</div></div>
+          <div class="metric"><div class="label">Daily bars</div><div class="value">—</div></div>
+          <div class="metric"><div class="label">Coverage</div><div class="value">Loading…</div></div>
+          <div class="metric"><div class="label">Source</div><div class="value">Local SQLite</div></div>
+        </div>
+
+        <section class="panel screener-controls" aria-label="Screener controls">
+          <label>
+            <span>Search</span>
+            <input class="input" id="screenerSearch" type="search" placeholder="Symbol or company name" />
+          </label>
+          <label>
+            <span>Sector</span>
+            <select class="input" id="screenerSector"><option value="">All sectors</option></select>
+          </label>
+          <label>
+            <span>Sort by</span>
+            <select class="input" id="screenerSort">
+              <option value="symbol">Symbol</option>
+              <option value="close">Latest close</option>
+              <option value="change_percent">Daily change</option>
+              <option value="volume">Volume</option>
+              <option value="delivery_percent">Delivery %</option>
+              <option value="date">Latest date</option>
+            </select>
+          </label>
+          <label>
+            <span>Order</span>
+            <select class="input" id="screenerOrder">
+              <option value="asc">Ascending</option>
+              <option value="desc">Descending</option>
+            </select>
+          </label>
+          <label>
+            <span>Rows</span>
+            <select class="input" id="screenerLimit">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+        </section>
+
+        <div class="screener-layout">
+          <section class="panel screener-list-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Stocks</h2>
+                <span class="muted" id="screenerResultSummary">Loading database…</span>
+              </div>
+              <span class="api-badge">GET /api/india/screener</span>
+            </div>
+            <div class="panel-body screener-table-wrap">
+              <table class="screener-table">
+                <thead>
+                  <tr><th>Stock</th><th>Close</th><th>Change</th><th>Volume</th><th>Delivery</th><th>Date</th></tr>
+                </thead>
+                <tbody id="screenerRows"></tbody>
+              </table>
+            </div>
+            <div class="screener-pagination">
+              <button class="button secondary" id="screenerPrevious" type="button">Previous</button>
+              <span id="screenerPage">Page 1</span>
+              <button class="button secondary" id="screenerNext" type="button">Next</button>
+            </div>
+          </section>
+
+          <section class="panel stock-chart-panel">
+            <div class="panel-header chart-header">
+              <div>
+                <h2 id="chartTitle">Select a stock</h2>
+                <span class="muted" id="chartSubtitle">Daily OHLC and volume</span>
+              </div>
+              <div class="period-buttons" id="chartPeriods" aria-label="Chart period">
+                <button type="button" data-period="1m">1M</button>
+                <button type="button" data-period="3m">3M</button>
+                <button type="button" data-period="6m" class="active">6M</button>
+                <button type="button" data-period="1y">1Y</button>
+                <button type="button" data-period="3y">3Y</button>
+                <button type="button" data-period="max">Max</button>
+              </div>
+            </div>
+            <div class="chart-quote" id="chartQuote"></div>
+            <div class="market-chart" id="marketChart" aria-live="polite">
+              <div class="empty">Choose a stock row to load its OHLC history.</div>
+            </div>
+            <div class="chart-legend">
+              <span><i class="up"></i>Close ≥ open</span>
+              <span><i class="down"></i>Close &lt; open</span>
+              <span class="api-badge">GET /api/india/stocks/{symbol}/history</span>
+            </div>
+          </section>
+        </div>
+        <div class="status screener-status">
+          <div id="screenerStatus">Ready</div>
+          <div class="muted">Historical daily data only; this screen does not represent a live quote feed.</div>
         </div>
       </section>
     </main>
   </div>
   <script src="/ui/app.js" defer></script>
+  <script src="/ui/screener.js" defer></script>
 </body>
 </html>

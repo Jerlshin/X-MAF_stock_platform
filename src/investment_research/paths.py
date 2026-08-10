@@ -39,10 +39,18 @@ LOG_ROOT = RUNTIME_ROOT / "logs"
 RUNTIME_REPORT_ROOT = RUNTIME_ROOT / "reports"
 RUNTIME_MANIFEST_ROOT = RUNTIME_ROOT / "manifests"
 RUNTIME_LABEL_HISTORY_PATH = RUNTIME_ROOT / "decision_history.sqlite"
+INDIA_INGESTION_DB_PATH = CACHE_ROOT / "india_ingestion.sqlite"
+INDIA_RAW_PAYLOAD_ROOT = CACHE_ROOT / "india_raw"
 
 
 def ensure_runtime_directories() -> None:
     """Create only writable runtime directories; datasets remain user-managed."""
 
-    for path in (CACHE_ROOT, LOG_ROOT, RUNTIME_REPORT_ROOT, RUNTIME_MANIFEST_ROOT):
+    for path in (
+        CACHE_ROOT,
+        LOG_ROOT,
+        RUNTIME_REPORT_ROOT,
+        RUNTIME_MANIFEST_ROOT,
+        INDIA_RAW_PAYLOAD_ROOT,
+    ):
         path.mkdir(parents=True, exist_ok=True)

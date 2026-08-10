@@ -24,6 +24,10 @@ from investment_research.data.fundamental.datasetBuilder import (
     _dedupe_tickers,
     load_india_universe_metadata,
 )
+from investment_research.data.fundamental.download_india_nse_data import (
+    bhavcopy_filename,
+    bhavcopy_urls,
+)
 
 
 HISTORY_METHOD_HINTS = (
@@ -35,22 +39,16 @@ HISTORY_METHOD_HINTS = (
     "price",
 )
 
-BHAVCOPY_REQUIRED_COLUMNS = {
-    "SYMBOL",
-    "SERIES",
-    "OPEN",
-    "HIGH",
-    "LOW",
-    "CLOSE",
-    "TOTTRDQTY",
-    "TIMESTAMP",
+BHAVCOPY_REQUIRED_COLUMN_ALIASES = {
+    "symbol": ("SYMBOL", "TCKRSYMB"),
+    "series": ("SERIES", "SCTYSRS"),
+    "open": ("OPEN", "OPNPRIC"),
+    "high": ("HIGH", "HGHPRIC"),
+    "low": ("LOW", "LWPRIC"),
+    "close": ("CLOSE", "CLSPRIC"),
+    "volume": ("TOTTRDQTY", "TTLTRADGVOL"),
+    "date": ("TIMESTAMP", "TRADDT"),
 }
-
-BHAVCOPY_URL_TEMPLATES = (
-    "https://archives.nseindia.com/content/historical/EQUITIES/{year}/{mon}/cm{day}{mon}{year}bhav.csv.zip",
-    "https://www.nseindia.com/content/historical/EQUITIES/{year}/{mon}/cm{day}{mon}{year}bhav.csv.zip",
-    "https://www1.nseindia.com/content/historical/EQUITIES/{year}/{mon}/cm{day}{mon}{year}bhav.csv.zip",
-)
 
 NSE_HEADERS = {
     "Accept": "*/*",
@@ -208,19 +206,6 @@ def _inspect_bhavcopy_support() -> dict[str, Any]:
     return support
 
 
-def _bhavcopy_url(target: date, template: str) -> str:
-    mon = target.strftime("%b").upper()
-    return template.format(
-        year=target.year,
-        mon=mon,
-        day=target.strftime("%d"),
-    )
-
-
-def _bhavcopy_filename(target: date) -> str:
-    return f"cm{target.strftime('%d')}{target.strftime('%b').upper()}{target.year}bhav.csv"
-
-
 def _candidate_business_days(anchor: date, lookback_days: int) -> list[date]:
     """Return anchor and prior weekdays so holidays/weekends do not fail the probe too eagerly."""
     candidates = []
@@ -259,10 +244,9 @@ def _download_bhavcopy_frame(
     verify_tls: bool,
 ) -> tuple[pd.DataFrame | None, str, str]:
     """Download and parse one NSE bhavcopy zip for a date without saving market data."""
-    expected_name = _bhavcopy_filename(target)
+    expected_name = bhavcopy_filename(target).removesuffix(".zip")
     errors = []
-    for template in BHAVCOPY_URL_TEMPLATES:
-        url = _bhavcopy_url(target, template)
+    for url in bhavcopy_urls(target):
         try:
             response = requests.get(url, headers=NSE_HEADERS, timeout=timeout, verify=verify_tls)
             if response.status_code != 200:
@@ -322,10 +306,19 @@ def _probe_bhavcopy_history(
                 row["error"] = error
                 continue
 
-            columns = {str(col).strip().upper() for col in frame.columns}
-            required_present = BHAVCOPY_REQUIRED_COLUMNS.issubset(columns)
-            symbol_col = next((col for col in frame.columns if str(col).strip().upper() == "SYMBOL"), None)
-            series_col = next((col for col in frame.columns if str(col).strip().upper() == "SERIES"), None)
+            column_lookup = {str(col).strip().upper(): col for col in frame.columns}
+            required_present = all(
+                any(alias in column_lookup for alias in aliases)
+                for aliases in BHAVCOPY_REQUIRED_COLUMN_ALIASES.values()
+            )
+            symbol_col = next(
+                (column_lookup[alias] for alias in BHAVCOPY_REQUIRED_COLUMN_ALIASES["symbol"] if alias in column_lookup),
+                None,
+            )
+            series_col = next(
+                (column_lookup[alias] for alias in BHAVCOPY_REQUIRED_COLUMN_ALIASES["series"] if alias in column_lookup),
+                None,
+            )
             symbols_on_date: set[str] = set()
             if symbol_col is not None:
                 usable = frame

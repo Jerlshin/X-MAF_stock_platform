@@ -1,0 +1,412 @@
+{
+  "configuration": {
+    "database": "/Users/sayansen/Documents/StockStartAI/investment_research_system/runtime/cache/india_ingestion.sqlite",
+    "database_import": true,
+    "end": "2026-08-07",
+    "membership": true,
+    "raw_dir": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/raw/nse",
+    "skip_index_close": false,
+    "skip_sec_bhavdata": false,
+    "start": "2016-08-09",
+    "store_dir": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores"
+  },
+  "configuration_signature": "ef9e56fa72da951b3ab55426d6b4fe273763c751d0383f63b3a073a67f9c6da5",
+  "created_at": "2026-08-09T17:21:03.459051+00:00",
+  "pipeline_version": 1,
+  "stages": {
+    "benchmark": {
+      "completed_at": "2026-08-10T16:45:30.984766+00:00",
+      "details": {
+        "nifty50": {
+          "first_date": "2016-08-09",
+          "last_date": "2026-08-07",
+          "rows": 2466
+        },
+        "nifty500": {
+          "first_date": "2016-08-09",
+          "last_date": "2026-08-07",
+          "rows": 2466
+        },
+        "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/benchmark_levels.parquet",
+        "rows": 4932,
+        "verification": {
+          "benchmarks": 2,
+          "fingerprint": {
+            "mtime_ns": 1786380330964742884,
+            "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/benchmark_levels.parquet",
+            "size": 59978
+          },
+          "first_date": "2016-08-09",
+          "last_date": "2026-08-07",
+          "rows": 4932
+        }
+      },
+      "started_at": "2026-08-10T16:45:27.090623+00:00",
+      "status": "completed"
+    },
+    "cleanup": {
+      "completed_at": "2026-08-10T17:08:39.662515+00:00",
+      "details": {
+        "kept": true,
+        "reason": "--keep-intermediate-files",
+        "verification": {
+          "kept": true
+        }
+      },
+      "started_at": "2026-08-10T17:08:39.661934+00:00",
+      "status": "completed"
+    },
+    "database": {
+      "completed_at": "2026-08-09T17:21:03.476206+00:00",
+      "details": {
+        "journal_mode": "wal",
+        "revision": "20260809_0001",
+        "tables": 12,
+        "verification": {
+          "journal_mode": "wal",
+          "revision": "20260809_0001",
+          "tables": 12
+        }
+      },
+      "started_at": "2026-08-09T17:21:03.462050+00:00",
+      "status": "completed"
+    },
+    "database_import": {
+      "completed_at": "2026-08-10T17:08:36.183927+00:00",
+      "details": {
+        "batches_committed": 8518,
+        "complete": true,
+        "fingerprint": {
+          "mtime_ns": 1786380323861252144,
+          "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/bhavcopy_prices.parquet",
+          "size": 164341749
+        },
+        "next_row": 4256825,
+        "symbols": 3469,
+        "total_rows": 4256825,
+        "verification": {
+          "database_price_rows": 4256825,
+          "database_symbols": 3469,
+          "expected_price_rows": 4256825,
+          "first_bar": "2016-08-09 00:00:00+00:00",
+          "last_bar": "2026-08-07 00:00:00+00:00"
+        }
+      },
+      "started_at": "2026-08-10T16:45:30.991472+00:00",
+      "status": "completed",
+      "updated_at": "2026-08-10T17:08:35.786683+00:00"
+    },
+    "download": {
+      "completed_at": "2026-08-10T16:45:05.132886+00:00",
+      "details": {
+        "created_at": "2026-08-10T22:15:04.180462",
+        "derived": {
+          "benchmark": {
+            "first_date": "2016-08-09",
+            "last_date": "2026-08-07",
+            "parse_errors": {},
+            "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/raw/nse/benchmark_levels.csv",
+            "rows": 2466,
+            "source_files": 2467
+          },
+          "membership_bootstrap": {
+            "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/raw/nse/pit_membership_BOOTSTRAP_CURRENT_ONLY.csv",
+            "rows": 500,
+            "warning": "Current-constituent bootstrap only. Do not use as PIT history for production training."
+          }
+        },
+        "download_summary": {
+          "bhavcopy": {
+            "downloaded": 0,
+            "errors_sample": [
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240717_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240717_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240717_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240815_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240815_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20240815_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241002_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241002_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241002_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241115_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241115_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241115_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241120_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241120_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241120_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241225_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241225_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241225_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250226_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250226_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250226_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250314_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250314_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250314_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250331_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250331_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250331_F_0000.csv.zip: HTTP 404",
+              "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250410_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250410_F_0000.csv.zip: HTTP 404 | https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250410_F_0000.csv.zip: HTTP 404"
+            ],
+            "exists": 2467,
+            "missing": 142,
+            "requested": 2609
+          },
+          "current_membership": {
+            "downloaded": 0,
+            "errors_sample": [],
+            "exists": 1,
+            "missing": 0,
+            "requested": 1
+          },
+          "index_close": {
+            "downloaded": 0,
+            "errors_sample": [
+              "https://archives.nseindia.com/content/indices/ind_close_all_01032022.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01032022.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01032022.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01032022.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052017.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052017.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052017.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052017.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052018.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052018.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052018.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052018.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052019.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052019.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052019.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052019.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052020.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052020.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052020.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052020.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052023.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052023.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052023.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052023.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052024.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052024.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052024.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052024.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052025.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052025.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052025.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052025.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_01052026.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052026.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_01052026.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_01052026.csv: HTTP 404",
+              "https://archives.nseindia.com/content/indices/ind_close_all_02032018.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_02032018.csv: HTTP 404 | https://archives.nseindia.com/content/indices/ind_close_all_02032018.csv: HTTP 404 | https://www.nseindia.com/content/indices/ind_close_all_02032018.csv: HTTP 404"
+            ],
+            "exists": 2467,
+            "missing": 142,
+            "requested": 2609
+          },
+          "sec_bhavdata": {
+            "downloaded": 0,
+            "errors_sample": [
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01012018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01012018.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01012018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01012018.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01012019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01012019.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01012019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01012019.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01022017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022017.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01022017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022017.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01022018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022018.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01022018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022018.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01022019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022019.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01022019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01022019.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01032017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032017.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01032017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032017.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01032018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032018.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01032018.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032018.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01032019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032019.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01032019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01032019.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01042019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01042019.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01042019.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01042019.csv: HTTP 503",
+              "https://archives.nseindia.com/products/content/sec_bhavdata_full_01052017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01052017.csv: HTTP 503 | https://archives.nseindia.com/products/content/sec_bhavdata_full_01052017.csv: HTTP 404 | https://www.nseindia.com/products/content/sec_bhavdata_full_01052017.csv: HTTP 503"
+            ],
+            "exists": 1779,
+            "missing": 830,
+            "requested": 2609
+          }
+        },
+        "end": "2026-08-07",
+        "notes": [
+          "Weekend/holiday dates will appear as missing because NSE does not publish daily files for them.",
+          "Current Nifty 500 constituents are not PIT membership history."
+        ],
+        "output_dir": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/raw/nse",
+        "start": "2016-08-09",
+        "store_manifest": null,
+        "verification": {
+          "inventory": {
+            "bytes": 753123511,
+            "files": 6714,
+            "latest_mtime_ns": 1786378110398903728
+          },
+          "kinds": {
+            "bhavcopy": {
+              "missing": 142,
+              "missing_percent": 5.44,
+              "present": 2467,
+              "requested": 2609
+            },
+            "current_membership": {
+              "missing": 0,
+              "missing_percent": 0.0,
+              "present": 1,
+              "requested": 1
+            },
+            "index_close": {
+              "missing": 142,
+              "missing_percent": 5.44,
+              "present": 2467,
+              "requested": 2609
+            },
+            "sec_bhavdata": {
+              "missing": 830,
+              "missing_percent": 31.81,
+              "present": 1779,
+              "requested": 2609
+            }
+          }
+        }
+      },
+      "failed_at": "2026-08-10T16:16:02.507487+00:00",
+      "started_at": "2026-08-10T16:26:41.571416+00:00",
+      "status": "completed",
+      "verification_error": "sec_bhavdata download is incomplete: 831/2609 missing (31.85% > 20.00%)"
+    },
+    "final_verification": {
+      "completed_at": "2026-08-10T17:08:39.661111+00:00",
+      "details": {
+        "verification": {
+          "benchmark": {
+            "benchmarks": 2,
+            "fingerprint": {
+              "mtime_ns": 1786380330964742884,
+              "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/benchmark_levels.parquet",
+              "size": 59978
+            },
+            "first_date": "2016-08-09",
+            "last_date": "2026-08-07",
+            "rows": 4932
+          },
+          "database": {
+            "journal_mode": "wal",
+            "revision": "20260810_0002",
+            "tables": 12
+          },
+          "database_import": {
+            "database_price_rows": 4256825,
+            "database_symbols": 3469,
+            "expected_price_rows": 4256825,
+            "first_bar": "2016-08-09 00:00:00+00:00",
+            "last_bar": "2026-08-07 00:00:00+00:00"
+          },
+          "download": {
+            "inventory": {
+              "bytes": 753123511,
+              "files": 6714,
+              "latest_mtime_ns": 1786378110398903728
+            },
+            "kinds": {
+              "bhavcopy": {
+                "missing": 142,
+                "missing_percent": 5.44,
+                "present": 2467,
+                "requested": 2609
+              },
+              "current_membership": {
+                "missing": 0,
+                "missing_percent": 0.0,
+                "present": 1,
+                "requested": 1
+              },
+              "index_close": {
+                "missing": 142,
+                "missing_percent": 5.44,
+                "present": 2467,
+                "requested": 2609
+              },
+              "sec_bhavdata": {
+                "missing": 830,
+                "missing_percent": 31.81,
+                "present": 1779,
+                "requested": 2609
+              }
+            }
+          },
+          "membership": {
+            "fingerprint": {
+              "mtime_ns": 1786380330989454150,
+              "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/pit_membership.parquet",
+              "size": 30823
+            },
+            "rows": 500,
+            "symbols": 500
+          },
+          "parse": {
+            "complete": true,
+            "done": 4246,
+            "errors": {},
+            "pending": 0,
+            "shards": 8,
+            "total": 4246
+          },
+          "prices": {
+            "fingerprint": {
+              "mtime_ns": 1786380323861252144,
+              "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/bhavcopy_prices.parquet",
+              "size": 164341749
+            },
+            "first_date": "2016-08-09",
+            "last_date": "2026-08-07",
+            "rows": 4256825,
+            "symbols": 3469
+          }
+        }
+      },
+      "started_at": "2026-08-10T17:08:36.184664+00:00",
+      "status": "completed"
+    },
+    "finalize": {
+      "completed_at": "2026-08-10T16:45:27.089911+00:00",
+      "details": {
+        "build": {
+          "corporate_action_events": 1647,
+          "existing_rows_merged": 4256825,
+          "first_date": "2016-08-09",
+          "isin_coverage_pct": 100.0,
+          "last_date": "2026-08-07",
+          "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/bhavcopy_prices.parquet",
+          "rows": 4256825,
+          "symbols": 3469,
+          "symbols_with_events": 815,
+          "unique_symbols_per_year": {
+            "2016": 1612,
+            "2017": 1691,
+            "2018": 1682,
+            "2019": 1703,
+            "2020": 1743,
+            "2021": 1897,
+            "2022": 2041,
+            "2023": 2178,
+            "2024": 2304,
+            "2025": 2552,
+            "2026": 2726
+          }
+        },
+        "shard_inventory": {
+          "bytes": 196989553,
+          "files": 8,
+          "latest_mtime_ns": 1786380305293858428
+        },
+        "verification": {
+          "fingerprint": {
+            "mtime_ns": 1786380323861252144,
+            "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/bhavcopy_prices.parquet",
+            "size": 164341749
+          },
+          "first_date": "2016-08-09",
+          "last_date": "2026-08-07",
+          "rows": 4256825,
+          "symbols": 3469
+        }
+      },
+      "started_at": "2026-08-10T16:45:05.328426+00:00",
+      "status": "completed"
+    },
+    "membership": {
+      "completed_at": "2026-08-10T16:45:30.990991+00:00",
+      "details": {
+        "rows": 500,
+        "verification": {
+          "fingerprint": {
+            "mtime_ns": 1786380330989454150,
+            "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/data/datasets/india/bhavcopy_stores/pit_membership.parquet",
+            "size": 30823
+          },
+          "rows": 500,
+          "symbols": 500
+        },
+        "warning": "current constituents only; not PIT history"
+      },
+      "started_at": "2026-08-10T16:45:30.985430+00:00",
+      "status": "completed"
+    },
+    "parse": {
+      "completed_at": "2026-08-10T16:45:05.327970+00:00",
+      "details": {
+        "complete": true,
+        "done": 4246,
+        "errors": {},
+        "pending": 0,
+        "shards": 8,
+        "total": 4246,
+        "verification": {
+          "complete": true,
+          "done": 4246,
+          "errors": {},
+          "pending": 0,
+          "shards": 8,
+          "total": 4246
+        }
+      },
+      "failed_at": "2026-08-10T07:51:45.631375+00:00",
+      "started_at": "2026-08-10T16:45:05.150647+00:00",
+      "status": "completed",
+      "updated_at": "2026-08-10T16:45:05.311866+00:00",
+      "verification_error": "parse stage is incomplete: {'done': 4245, 'total': 4246, 'pending': 1, 'shards': 7, 'errors': {}, 'complete': False}"
+    }
+  },
+  "updated_at": "2026-08-10T17:08:39.662519+00:00"
+}

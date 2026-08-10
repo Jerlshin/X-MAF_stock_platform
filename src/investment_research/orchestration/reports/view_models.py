@@ -81,6 +81,21 @@ class RetailStockView:
 
 
 @dataclass(frozen=True)
+class UnavailableStockView:
+    """A requested ticker the run could not score.
+
+    These are deliberately kept out of :attr:`RetailRunView.stocks`. A ticker
+    with no fundamental output has no score, and rendering it in the scored
+    table as ``0.0`` reads to a user as "this company is terrible" rather than
+    "we have no data on this company" - two very different statements.
+    """
+
+    ticker: str
+    reason: str          # plain language, safe to show a retail reader
+    detail: str = ""     # technical status/error text, appendix only
+
+
+@dataclass(frozen=True)
 class RetailRunView:
     run_id: str
     as_of_date: str
@@ -91,6 +106,11 @@ class RetailRunView:
     market_summary: str
     source_count: int
     stocks: list[RetailStockView] = field(default_factory=list)
+    unavailable_stocks: list[UnavailableStockView] = field(default_factory=list)
+
+    @property
+    def requested_count(self) -> int:
+        return len(self.stocks) + len(self.unavailable_stocks)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

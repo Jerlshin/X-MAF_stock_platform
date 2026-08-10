@@ -32,6 +32,11 @@ BHAVCOPY_URL_TEMPLATES = (
     "https://www.nseindia.com/content/historical/EQUITIES/{year}/{mon}/cm{day}{mon}{year}bhav.csv.zip",
     "https://www1.nseindia.com/content/historical/EQUITIES/{year}/{mon}/cm{day}{mon}{year}bhav.csv.zip",
 )
+UDIFF_BHAVCOPY_START = date(2024, 7, 8)
+UDIFF_BHAVCOPY_URL_TEMPLATE = (
+    "https://nsearchives.nseindia.com/content/cm/"
+    "BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip"
+)
 SEC_BHAVDATA_URL_TEMPLATES = (
     "https://archives.nseindia.com/products/content/sec_bhavdata_full_{day}{month}{year}.csv",
     "https://www.nseindia.com/products/content/sec_bhavdata_full_{day}{month}{year}.csv",
@@ -100,6 +105,8 @@ def _date_tokens(target: date) -> dict[str, str | int]:
 
 
 def bhavcopy_filename(target: date) -> str:
+    if target >= UDIFF_BHAVCOPY_START:
+        return f"BhavCopy_NSE_CM_0_0_0_{target.strftime('%Y%m%d')}_F_0000.csv.zip"
     return f"cm{target.strftime('%d')}{target.strftime('%b').upper()}{target.year}bhav.csv.zip"
 
 
@@ -112,6 +119,8 @@ def index_close_filename(target: date) -> str:
 
 
 def bhavcopy_urls(target: date) -> tuple[str, ...]:
+    if target >= UDIFF_BHAVCOPY_START:
+        return (UDIFF_BHAVCOPY_URL_TEMPLATE.format(yyyymmdd=target.strftime("%Y%m%d")),)
     tokens = _date_tokens(target)
     return tuple(template.format(**tokens) for template in BHAVCOPY_URL_TEMPLATES)
 
@@ -187,7 +196,20 @@ def _download_one(
     cookies: dict,
 ) -> DownloadResult:
     if target.output_path.exists() and not force:
-        return DownloadResult(target.kind, str(target.output_path), "exists", "", target.output_path.stat().st_size, "")
+        try:
+            existing_payload = target.output_path.read_bytes()
+            valid, _ = _valid_payload(existing_payload, target.validate_as)
+        except OSError:
+            valid = False
+        if valid:
+            return DownloadResult(
+                target.kind,
+                str(target.output_path),
+                "exists",
+                "",
+                target.output_path.stat().st_size,
+                "",
+            )
 
     errors = []
     for attempt in range(max(1, retries)):
@@ -256,7 +278,9 @@ def _download_targets(
     results: list[DownloadResult] = []
     status_counts = {"downloaded": 0, "exists": 0, "missing": 0}
     started_at = time.monotonic()
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
+    executor = ThreadPoolExecutor(max_workers=max(1, workers))
+    futures = {}
+    try:
         futures = {
             executor.submit(
                 _download_one,
@@ -299,6 +323,18 @@ def _download_targets(
                 )
             if sleep_seconds > 0:
                 time.sleep(sleep_seconds)
+    except KeyboardInterrupt:
+        for future in futures:
+            future.cancel()
+        executor.shutdown(wait=False, cancel_futures=True)
+        if not quiet:
+            print(
+                "Download interrupted. Completed files are preserved; rerun the same command to resume.",
+                flush=True,
+            )
+        raise
+    else:
+        executor.shutdown(wait=True)
     return sorted(results, key=lambda item: (item.kind, item.path))
 
 
@@ -550,7 +586,9 @@ def run(args: argparse.Namespace) -> dict:
         ],
     }
     manifest_path = output_dir / "download_manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
+    temporary = manifest_path.with_suffix(manifest_path.suffix + ".tmp")
+    temporary.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
+    temporary.replace(manifest_path)
     return manifest
 
 
@@ -568,7 +606,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--quiet", action="store_true", help="Suppress progress output and print only the final manifest")
     parser.add_argument("--force", action="store_true", help="Redownload files that already exist")
     parser.add_argument("--no-verify-tls", action="store_true", help="Disable TLS verification if local certifi is broken")
-    parser.add_argument("--skip-bhavcopy", action="store_true", help="Do not download old equity bhavcopy ZIP files")
+    parser.add_argument("--skip-bhavcopy", action="store_true", help="Do not download equity bhavcopy ZIP files")
     parser.add_argument("--skip-sec-bhavdata", action="store_true", help="Do not download full security bhavdata CSV files")
     parser.add_argument("--skip-index-close", action="store_true", help="Do not download daily all-index close CSV files")
     parser.add_argument("--skip-current-membership", action="store_true", help="Do not download current Nifty 500 constituents")

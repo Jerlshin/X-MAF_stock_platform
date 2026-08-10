@@ -66,6 +66,10 @@ class RuntimeModelSafety:
     panel_age_days: int | None
     allowed: bool
     findings: tuple[IntegrityFinding, ...]
+    # Row labels the caller must drop before scoring. A row listed here failed a
+    # per-row requirement (currently: no point-in-time ownership evidence) that
+    # disqualifies that row alone rather than the whole frame.
+    unscorable_rows: tuple[Any, ...] = ()
 
     @property
     def finding_codes(self) -> tuple[str, ...]:
@@ -80,6 +84,7 @@ class RuntimeModelSafety:
             "panel_age_days": self.panel_age_days,
             "allowed": self.allowed,
             "findings": [finding.to_dict() for finding in self.findings],
+            "unscorable_rows": len(self.unscorable_rows),
         }
 
 
@@ -199,6 +204,9 @@ def assess_runtime_model_frame(
     active_policy = policy or load_model_safety_policy(market)
     decision = pd.Timestamp(decision_date).normalize()
     findings: list[IntegrityFinding] = []
+    # Row labels the caller must drop before scoring. Populated when a row fails
+    # a per-row requirement that does not justify rejecting the whole frame.
+    unscorable_rows: list[Any] = []
 
     if not active_policy.artifact_permitted:
         findings.append(
@@ -300,24 +308,41 @@ def assess_runtime_model_frame(
                         )
                     )
 
-            # Phase 5 carries an explicit availability indicator. If that
-            # feature family is present in a live frame, every requested row
-            # must have filed evidence and matching lineage; aggregate feature
-            # coverage alone must not make an ownership-empty row scorable.
+            # Phase 5 carries an explicit availability indicator. The safety
+            # requirement is that an ownership-empty row must not be scorable --
+            # that is a property of the row, not of the batch. Blocking the whole
+            # frame let a single ticker with no filed ownership evidence disable
+            # the model for every other ticker in the run, which is stricter than
+            # the rule needs to be and produced no safety benefit. Unqualified
+            # rows are reported for removal instead, and the frame is only
+            # blocked when nothing scorable is left.
             if "ownership_evidence_available" in frame.columns:
                 evidence = pd.to_numeric(
                     frame["ownership_evidence_available"], errors="coerce"
                 ).fillna(0.0)
                 missing_evidence = int(evidence.le(0.0).sum())
                 if missing_evidence:
-                    findings.append(
-                        _finding(
-                            "missing_runtime_ownership_evidence",
-                            BLOCKING_SEVERITY,
-                            "Phase-5 model rows require point-in-time ownership evidence.",
-                            affected_rows=missing_evidence,
+                    if missing_evidence == len(frame):
+                        findings.append(
+                            _finding(
+                                "missing_runtime_ownership_evidence",
+                                BLOCKING_SEVERITY,
+                                "No model row has the point-in-time ownership evidence Phase 5 requires.",
+                                affected_rows=missing_evidence,
+                                total_rows=int(len(frame)),
+                            )
                         )
-                    )
+                    else:
+                        findings.append(
+                            _finding(
+                                "dropped_rows_missing_ownership_evidence",
+                                WARNING_SEVERITY,
+                                "Rows without point-in-time ownership evidence are excluded from scoring.",
+                                affected_rows=missing_evidence,
+                                total_rows=int(len(frame)),
+                            )
+                        )
+                        unscorable_rows.extend(frame.index[evidence.le(0.0)].tolist())
                 if "ownership_available_at" not in frame.columns:
                     findings.append(
                         _finding(
@@ -364,6 +389,7 @@ def assess_runtime_model_frame(
         panel_age_days=age_days,
         allowed=not any(finding.severity == BLOCKING_SEVERITY for finding in findings),
         findings=tuple(findings),
+        unscorable_rows=tuple(unscorable_rows),
     )
 
 

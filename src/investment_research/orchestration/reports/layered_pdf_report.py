@@ -398,7 +398,11 @@ def render_layered_pdf_report(
                         view.as_of_date or "Not recorded",
                         view.horizon_label,
                         view.market or "Not recorded",
-                        str(len(view.stocks)),
+                        (
+                            f"{len(view.stocks)} of {view.requested_count}"
+                            if view.unavailable_stocks
+                            else str(len(view.stocks))
+                        ),
                         "Simple" if resolved_audience == "retail" else "Detailed analyst",
                     ]],
                     [30 * mm, 35 * mm, 30 * mm, 22 * mm, 59 * mm],
@@ -438,6 +442,33 @@ def render_layered_pdf_report(
                 [34 * mm, 28 * mm, 20 * mm, 37 * mm, 57 * mm],
             )
         )
+        if chunk_index == 0 and view.unavailable_stocks:
+            # Kept out of the scored table above on purpose: a ticker with no
+            # score must not be shown with a number a reader could mistake for
+            # a verdict.
+            story.append(Paragraph("Stocks we could not score", h2))
+            story.append(
+                simple_table(
+                    ["Stock", "Why there is no score"],
+                    [
+                        [
+                            rich(f"<b>{_escape(item.ticker)}</b>", small),
+                            item.reason,
+                        ]
+                        for item in view.unavailable_stocks
+                    ],
+                    [34 * mm, 142 * mm],
+                )
+            )
+            story.append(
+                paragraph(
+                    "These companies are listed here rather than in the table above "
+                    "because no score was produced for them. A missing score is not "
+                    "a low score, and says nothing about the company.",
+                    small,
+                )
+            )
+
         if chunk_index == 0:
             run_callouts: list[tuple[str, CalloutView]] = []
             for stock in view.stocks:
@@ -696,6 +727,19 @@ def render_layered_pdf_report(
                 story.append(paragraph(f"- {driver}", small))
         else:
             story.append(paragraph("No regime output was generated.", small))
+
+        if view.unavailable_stocks:
+            story.append(Paragraph("Requested but not scored", h2))
+            story.append(
+                simple_table(
+                    ["Stock", "Plain reason", "Raw status / error"],
+                    [
+                        [item.ticker, item.reason, item.detail or "No status recorded"]
+                        for item in view.unavailable_stocks
+                    ],
+                    [30 * mm, 73 * mm, 73 * mm],
+                )
+            )
 
         for stock in view.stocks:
             output = outputs_by_ticker.get(stock.ticker)

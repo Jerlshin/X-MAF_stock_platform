@@ -2,6 +2,7 @@ const DEFAULT_SELECTIONS = {
   US: ["GOOGL", "MSFT", "AAPL"],
   INDIA: ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS"]
 };
+const MAX_SELECTION = 25;
 const state = {
   market: "US",
   tickers: [],
@@ -16,8 +17,13 @@ const state = {
 const els = {
   tickerSearch: document.getElementById("tickerSearch"),
   tickerList: document.getElementById("tickerList"),
+  tickerFilterSummary: document.getElementById("tickerFilterSummary"),
+  resetStockFilters: document.getElementById("resetStockFilters"),
   selectedTickers: document.getElementById("selectedTickers"),
+  selectedTickerCount: document.getElementById("selectedTickerCount"),
   marketSelect: document.getElementById("marketSelect"),
+  indexFilter: document.getElementById("indexFilter"),
+  sectorFilter: document.getElementById("sectorFilter"),
   horizonSelect: document.getElementById("horizonSelect"),
   reportAudience: document.getElementById("reportAudience"),
   refreshData: document.getElementById("refreshData"),
@@ -106,6 +112,7 @@ function driverText(driver) {
 
 function renderSelected() {
   els.selectedTickers.innerHTML = "";
+  els.selectedTickerCount.textContent = `${state.selected.size} / ${MAX_SELECTION}`;
   [...state.selected].forEach(symbol => {
     const chip = document.createElement("span");
     chip.className = "chip";
@@ -118,30 +125,100 @@ function renderSelected() {
   });
 }
 
-function renderTickers() {
+function indexNames(item) {
+  if (Array.isArray(item?.indices)) return item.indices.map(String).filter(Boolean);
+  if (item?.index) return [String(item.index)];
+  return [];
+}
+
+function filteredTickers() {
   const query = els.tickerSearch.value.trim().toUpperCase();
-  const tickers = state.tickers.filter(item => {
+  const selectedIndex = els.indexFilter.value;
+  const selectedSector = els.sectorFilter.value;
+  return state.tickers.filter(item => {
     const symbol = String(item.symbol || "");
     const name = String(item.name || "");
-    return !query || symbol.includes(query) || name.toUpperCase().includes(query);
-  }).slice(0, 180);
+    const sector = String(item.sector || "");
+    const matchesQuery = !query || symbol.includes(query) || name.toUpperCase().includes(query);
+    const matchesIndex = !selectedIndex || indexNames(item).includes(selectedIndex);
+    const matchesSector = !selectedSector || sector === selectedSector;
+    return matchesQuery && matchesIndex && matchesSector;
+  });
+}
+
+function setFilterOptions(select, values, allLabel) {
+  const currentValue = select.value;
+  select.innerHTML = "";
+  const allOption = document.createElement("option");
+  allOption.value = "";
+  allOption.textContent = allLabel;
+  select.appendChild(allOption);
+  values.forEach(value => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+  select.value = values.includes(currentValue) ? currentValue : "";
+}
+
+function populateTickerFilters() {
+  const indices = [...new Set(state.tickers.flatMap(indexNames))].sort((a, b) => a.localeCompare(b));
+  const sectors = [...new Set(
+    state.tickers.map(item => String(item.sector || "").trim()).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
+  setFilterOptions(els.indexFilter, indices, "All indices");
+  setFilterOptions(els.sectorFilter, sectors, "All sectors");
+}
+
+function renderTickers() {
+  const matches = filteredTickers();
+  const tickers = matches.slice(0, 180);
+  const filterIsActive = Boolean(
+    els.tickerSearch.value.trim() || els.indexFilter.value || els.sectorFilter.value
+  );
+  const shownText = matches.length > tickers.length
+    ? `Showing ${tickers.length} of ${matches.length} matching stocks`
+    : `${matches.length} matching stock${matches.length === 1 ? "" : "s"}`;
+  els.tickerFilterSummary.textContent = filterIsActive
+    ? `${shownText} · ${state.tickers.length} total`
+    : `${shownText}`;
+  els.resetStockFilters.disabled = !filterIsActive;
   els.tickerList.innerHTML = "";
+  if (!tickers.length) {
+    els.tickerList.innerHTML = `<div class="ticker-list-empty">No stocks match these filters.</div>`;
+    return;
+  }
   tickers.forEach(item => {
     const row = document.createElement("label");
     row.className = "ticker-row";
     const symbol = String(item.symbol || "");
     const name = String(item.name || "");
+    const sector = String(item.sector || "");
+    const indices = indexNames(item);
+    const metadata = [sector, indices.join(", ")].filter(Boolean).join(" · ");
+    const checked = state.selected.has(symbol);
+    const selectionLimitReached = state.selected.size >= MAX_SELECTION && !checked;
     row.innerHTML = `
-      <input type="checkbox" ${state.selected.has(symbol) ? "checked" : ""} />
+      <input type="checkbox" ${checked ? "checked" : ""} ${selectionLimitReached ? "disabled" : ""} />
       <span>
         <span class="ticker-symbol">${escapeHtml(symbol)}</span>
         <span class="ticker-name">${escapeHtml(name)}</span>
+        ${metadata ? `<span class="ticker-metadata">${escapeHtml(metadata)}</span>` : ""}
       </span>
     `;
     row.querySelector("input").onchange = event => {
-      if (event.target.checked) state.selected.add(symbol);
-      else state.selected.delete(symbol);
-      renderSelected();
+      if (event.target.checked) {
+        if (state.selected.size >= MAX_SELECTION) {
+          event.target.checked = false;
+          els.statusText.textContent = `Select ${MAX_SELECTION} or fewer stocks`;
+          return;
+        }
+        state.selected.add(symbol);
+      } else {
+        state.selected.delete(symbol);
+      }
+      renderAll();
     };
     els.tickerList.appendChild(row);
   });
@@ -306,6 +383,7 @@ async function loadTickers() {
   state.market = payload.market || state.market;
   els.marketSelect.value = state.market;
   state.tickers = payload.tickers || [];
+  populateTickerFilters();
   const available = new Set(state.tickers.map(item => item.symbol));
   state.selected = new Set([...state.selected].filter(symbol => available.has(symbol)));
   if (!state.selected.size) {
@@ -374,10 +452,20 @@ async function runReport() {
 }
 
 els.tickerSearch.addEventListener("input", renderTickers);
+els.indexFilter.addEventListener("change", renderTickers);
+els.sectorFilter.addEventListener("change", renderTickers);
+els.resetStockFilters.addEventListener("click", () => {
+  els.tickerSearch.value = "";
+  els.indexFilter.value = "";
+  els.sectorFilter.value = "";
+  renderTickers();
+});
 els.marketSelect.addEventListener("change", () => {
   state.market = els.marketSelect.value;
   state.selected = new Set(DEFAULT_SELECTIONS[state.market] || []);
   els.tickerSearch.value = "";
+  els.indexFilter.value = "";
+  els.sectorFilter.value = "";
   els.statusText.textContent = "Loading tickers";
   loadTickers().catch(error => { els.statusText.textContent = error.message; });
 });

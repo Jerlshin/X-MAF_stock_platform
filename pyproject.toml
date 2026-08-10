@@ -18,6 +18,11 @@ dependencies = [
     "langgraph>=0.2",
     "reportlab>=4.0",
     "matplotlib>=3.8",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    # Parquet engine for the India bhavcopy staging/canonical stores. pandas
+    # imports this lazily, so omitting it fails only at ingestion time.
+    "pyarrow>=15.0",
 ]
 
 [project.optional-dependencies]
@@ -46,6 +51,8 @@ investment-research-news = "investment_research.data.news.cli:main"
 investment-research-screener-import = "investment_research.data.screener_import.cli:main"
 investment-research-prepare-phase-panel = "investment_research.models.fundamental.prepare_phase_panel:main"
 investment-research-ownership-promotion = "investment_research.models.fundamental.ownership_promotion:main"
+investment-research-india-data = "investment_research.data.ingestion.india_pipeline:main"
+investment-research-india-provider = "investment_research.data.ingestion.india_provider_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

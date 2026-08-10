@@ -31,8 +31,10 @@ PRICE_COLUMNS = [
     "high",
     "low",
     "close",
+    "previous_close",
     "adj_close",
     "volume",
+    "turnover",
     "delivery_qty",
     "delivery_pct",
 ]
@@ -87,11 +89,11 @@ def _first_available_column(lookup: dict[str, str], candidates: Iterable[str]) -
 
 def _normalize_bhavcopy_frame(frame: pd.DataFrame, source_name: str) -> pd.DataFrame:
     lookup = _column_lookup(frame)
-    symbol_col = _first_available_column(lookup, ("SYMBOL",))
-    open_col = _first_available_column(lookup, ("OPEN", "OPEN_PRICE"))
-    high_col = _first_available_column(lookup, ("HIGH", "HIGH_PRICE"))
-    low_col = _first_available_column(lookup, ("LOW", "LOW_PRICE"))
-    close_col = _first_available_column(lookup, ("CLOSE", "CLOSE_PRICE", "LAST_PRICE"))
+    symbol_col = _first_available_column(lookup, ("SYMBOL", "TCKRSYMB"))
+    open_col = _first_available_column(lookup, ("OPEN", "OPEN_PRICE", "OPNPRIC"))
+    high_col = _first_available_column(lookup, ("HIGH", "HIGH_PRICE", "HGHPRIC"))
+    low_col = _first_available_column(lookup, ("LOW", "LOW_PRICE", "LWPRIC"))
+    close_col = _first_available_column(lookup, ("CLOSE", "CLOSE_PRICE", "LAST_PRICE", "CLSPRIC"))
     required = {
         "SYMBOL": symbol_col,
         "OPEN/OPEN_PRICE": open_col,
@@ -103,8 +105,12 @@ def _normalize_bhavcopy_frame(frame: pd.DataFrame, source_name: str) -> pd.DataF
     if missing:
         raise ValueError(f"{source_name} missing bhavcopy columns: {missing}")
 
-    normalized = pd.DataFrame()
-    date_col = _first_available_column(lookup, ("TIMESTAMP", "DATE", "TRADE_DATE", "DATE1"))
+    series_col = _first_available_column(lookup, ("SERIES", "SCTYSRS"))
+    if series_col:
+        frame = frame.loc[frame[series_col].astype(str).str.strip().str.upper().eq("EQ")].copy()
+
+    normalized = pd.DataFrame(index=frame.index)
+    date_col = _first_available_column(lookup, ("TIMESTAMP", "DATE", "TRADE_DATE", "DATE1", "TRADDT"))
     if date_col:
         timestamp = frame[date_col]
         if timestamp.astype(str).str.match(r"^\d{2}-[A-Za-z]{3}-\d{4}$").all():
@@ -115,22 +121,28 @@ def _normalize_bhavcopy_frame(frame: pd.DataFrame, source_name: str) -> pd.DataF
         normalized["date"] = pd.NaT
     normalized["symbol"] = frame[symbol_col].astype(str).str.strip().str.upper()
 
-    series_col = lookup.get("SERIES")
-    if series_col:
-        frame = frame.loc[frame[series_col].astype(str).str.strip().str.upper().eq("EQ")].copy()
-        normalized = normalized.loc[frame.index].copy()
-
     isin_col = lookup.get("ISIN") or lookup.get("ISIN CODE") or lookup.get("ISIN_CODE")
     normalized["isin"] = frame[isin_col].astype(str).str.strip() if isin_col else ""
     normalized["open"] = pd.to_numeric(frame[open_col], errors="coerce")
     normalized["high"] = pd.to_numeric(frame[high_col], errors="coerce")
     normalized["low"] = pd.to_numeric(frame[low_col], errors="coerce")
     normalized["close"] = pd.to_numeric(frame[close_col], errors="coerce")
+    previous_close_col = _first_available_column(lookup, ("PREVCLOSE", "PREV_CLOSE", "PRVSCLSGPRIC"))
+    normalized["previous_close"] = (
+        pd.to_numeric(frame[previous_close_col], errors="coerce") if previous_close_col else float("nan")
+    )
 
     adj_col = lookup.get("ADJ_CLOSE") or lookup.get("ADJUSTED_CLOSE")
     normalized["adj_close"] = pd.to_numeric(frame[adj_col], errors="coerce") if adj_col else float("nan")
-    volume_col = _first_available_column(lookup, ("TOTTRDQTY", "TTL_TRD_QNTY", "VOLUME", "TRADED_QUANTITY"))
+    volume_col = _first_available_column(
+        lookup,
+        ("TOTTRDQTY", "TTL_TRD_QNTY", "VOLUME", "TRADED_QUANTITY", "TTLTRADGVOL"),
+    )
     normalized["volume"] = pd.to_numeric(frame[volume_col], errors="coerce") if volume_col else float("nan")
+    turnover_col = _first_available_column(lookup, ("TOTTRDVAL", "TURNOVER_LACS", "TTLTRFVAL"))
+    normalized["turnover"] = pd.to_numeric(frame[turnover_col], errors="coerce") if turnover_col else float("nan")
+    if turnover_col and str(turnover_col).strip().upper() == "TURNOVER_LACS":
+        normalized["turnover"] = normalized["turnover"] * 100_000
     delivery_qty_col = _first_available_column(lookup, ("DELIV_QTY", "DELIVERY_QTY", "DELIVERABLE_QTY"))
     normalized["delivery_qty"] = pd.to_numeric(frame[delivery_qty_col], errors="coerce") if delivery_qty_col else float("nan")
     delivery_pct_col = _first_available_column(lookup, ("DELIV_PER", "DELIVERY_PCT", "DELIVERABLE_PCT"))

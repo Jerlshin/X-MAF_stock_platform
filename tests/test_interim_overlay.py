@@ -342,6 +342,14 @@ class TestLadderProvenance:
     """Tier 3 must be attributable too, or the ladder leaks silent substitutions."""
 
     def _store_with_rows(self, tmp_path):
+        """Return ``(store, known_by)``.
+
+        ``known_by`` is derived from the import timestamp rather than hardcoded.
+        The store gates on ``imported_at <= cutoff`` as well as
+        ``period_end <= cutoff``, so a fixed cutoff makes the test pass on the
+        day it was written and fail every day after.
+        """
+
         from investment_research.data.screener_import.store import ScreenerImportStore
 
         store = ScreenerImportStore(tmp_path / "screener.sqlite")
@@ -354,21 +362,29 @@ class TestLadderProvenance:
             "ticker,period_end,period_type,scope,currency,value_scale,"
             "revenue,net_income,equity\n" + "\n".join(rows) + "\n"
         )
-        store.import_csv(csv_path, kind="fundamentals")
-        return store
+        result = store.import_csv(csv_path, kind="fundamentals")
+        return store, str(result["imported_at"])[:10]
+
+    def test_import_is_invisible_before_it_happened(self, tmp_path):
+        """Point-in-time gate: a cutoff before the import date sees nothing."""
+        store, known_by = self._store_with_rows(tmp_path)
+        assert store.fundamental_history("HDFCBANK.NS", known_by, period_type="annual")
+        assert not store.fundamental_history(
+            "HDFCBANK.NS", "2020-01-01", period_type="annual"
+        )
 
     def test_screener_filled_field_is_marked_tier_three(self, tmp_path):
         from investment_research.data.fundamental.schemas import FundamentalSnapshot
         from investment_research.data.screener_import.store import merge_snapshot_with_import
 
-        store = self._store_with_rows(tmp_path)
+        store, known_by = self._store_with_rows(tmp_path)
         snapshot = FundamentalSnapshot(
             ticker="HDFCBANK.NS",
             market="INDIA",
             currency="INR",
             sector="Financial Services",
             industry="Banks",
-            as_of_date="2026-07-25",
+            as_of_date=known_by,
             fiscal_period_end="2025-03-31",
             raw_statements={},
             derived_metrics={
@@ -388,7 +404,7 @@ class TestLadderProvenance:
             },
         )
 
-        merged, _ = merge_snapshot_with_import(snapshot, store, known_by="2026-07-25")
+        merged, _ = merge_snapshot_with_import(snapshot, store, known_by=known_by)
 
         filled = merged.field_provenance["latest_equity"]
         assert filled["source"] == "screener_import:annual"

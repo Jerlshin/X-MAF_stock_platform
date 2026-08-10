@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -56,7 +57,12 @@ from investment_research.data.model_integrity import (
     load_model_safety_policy,
 )
 from investment_research.orchestration.reports.view_models import normalize_report_audience
-from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, RUNTIME_REPORT_ROOT
+from investment_research.paths import (
+    CACHE_ROOT,
+    INDIA_DATASETS_ROOT,
+    RUNTIME_REPORT_ROOT,
+    US_DATASETS_ROOT,
+)
 
 
 DEFAULT_DB_PATH = str(CACHE_ROOT / "fundamental_agent_live.sqlite")
@@ -69,6 +75,12 @@ DEFAULT_INDIA_MODEL_FEATURE_PANEL = str(
     / "v3_bhavcopy"
     / "training_inputs"
     / "lambdamart_raw_IN_prepared.parquet"
+)
+DEFAULT_US_MODEL_FEATURE_PANEL = str(
+    US_DATASETS_ROOT
+    / "lambdamart"
+    / "v2_sector_regime"
+    / "lambdamart_raw_US.parquet"
 )
 DEFAULT_MODEL_FEATURE_PANELS = {
     "INDIA": DEFAULT_INDIA_MODEL_FEATURE_PANEL,
@@ -100,6 +112,56 @@ DEFAULT_INDIA_TICKERS = (
     "LT.NS",
     "AXISBANK.NS",
     "ITC.NS",
+)
+
+# These named reference groups make the UI's index filter useful without a
+# network request. They are intentionally intersected with the project's model
+# universe, so the sidebar never offers a stock that the pipeline cannot score.
+US_DOW_30_TICKERS = frozenset(
+    {
+        "AAPL", "AMGN", "AMZN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS",
+        "GS", "HD", "HON", "IBM", "JNJ", "JPM", "KO", "MCD", "MMM", "MRK", "MSFT",
+        "NKE", "NVDA", "PG", "SHW", "TRV", "UNH", "V", "VZ", "WMT",
+    }
+)
+US_NASDAQ_100_TICKERS = frozenset(
+    {
+        "AAPL", "ADBE", "ADI", "ADP", "ADSK", "AEP", "AMD", "AMGN", "AMZN", "AVGO",
+        "AXON", "BKNG", "CDNS", "CHTR", "CMCSA", "COST", "CSCO", "CSGP", "CSX",
+        "CTAS", "CTSH", "EA", "EXC", "FAST", "FTNT", "GILD", "GOOG", "GOOGL", "HON",
+        "IDXX", "INTC", "INTU", "ISRG", "KLAC", "LIN", "LRCX", "LULU", "MAR", "MDLZ",
+        "META", "MNST", "MSFT", "MU", "NFLX", "NVDA", "ODFL", "ON", "ORLY", "PAYX",
+        "PCAR", "PEP", "QCOM", "REGN", "ROP", "ROST", "SBUX", "SNPS", "TSLA", "VRSK",
+        "VRTX", "XEL",
+    }
+)
+INDIA_NIFTY_50_TICKERS = frozenset(
+    {
+        "ADANIENT.NS", "ADANIPORTS.NS", "APOLLOHOSP.NS", "ASIANPAINT.NS",
+        "AXISBANK.NS", "BAJAJ-AUTO.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "BEL.NS",
+        "BHARTIARTL.NS", "BPCL.NS", "BRITANNIA.NS", "CIPLA.NS", "COALINDIA.NS",
+        "DRREDDY.NS", "EICHERMOT.NS", "ETERNAL.NS", "GRASIM.NS", "HCLTECH.NS",
+        "HDFCBANK.NS", "HDFCLIFE.NS", "HEROMOTOCO.NS", "HINDALCO.NS", "HINDUNILVR.NS",
+        "ICICIBANK.NS", "INDUSINDBK.NS", "INFY.NS", "ITC.NS", "JIOFIN.NS",
+        "JSWSTEEL.NS", "KOTAKBANK.NS", "LT.NS", "M&M.NS", "MARUTI.NS",
+        "NESTLEIND.NS", "NTPC.NS", "ONGC.NS", "POWERGRID.NS", "RELIANCE.NS",
+        "SBILIFE.NS", "SBIN.NS", "SHRIRAMFIN.NS", "SUNPHARMA.NS", "TATACONSUM.NS",
+        "TATAMOTORS.NS", "TATASTEEL.NS", "TCS.NS", "TECHM.NS", "TITAN.NS",
+        "TRENT.NS", "ULTRACEMCO.NS", "WIPRO.NS",
+    }
+)
+INDIA_NIFTY_BANK_TICKERS = frozenset(
+    {
+        "AUBANK.NS", "AXISBANK.NS", "BANDHANBNK.NS", "BANKBARODA.NS", "FEDERALBNK.NS",
+        "HDFCBANK.NS", "ICICIBANK.NS", "IDFCFIRSTB.NS", "INDUSINDBK.NS",
+        "KOTAKBANK.NS", "PNB.NS", "SBIN.NS",
+    }
+)
+INDIA_NIFTY_IT_TICKERS = frozenset(
+    {
+        "COFORGE.NS", "HCLTECH.NS", "INFY.NS", "LTIM.NS", "LTTS.NS", "MPHASIS.NS",
+        "PERSISTENT.NS", "TCS.NS", "TECHM.NS", "WIPRO.NS",
+    }
 )
 
 COMPANY_NAME_OVERRIDES = {
@@ -225,30 +287,78 @@ def _load_project_us_tickers() -> list[str]:
     return update.normalized_tickers or list(DEFAULT_US_TICKERS)
 
 
-def available_us_tickers() -> list[dict[str, str]]:
-    """Return the project US ticker universe for UI selection."""
-
-    return [
-        {
-            "symbol": ticker,
-            "name": COMPANY_NAME_OVERRIDES.get(ticker, ticker),
-            "label": f"{ticker} - {COMPANY_NAME_OVERRIDES.get(ticker, ticker)}",
-        }
-        for ticker in _load_project_us_tickers()
-    ]
-
-
 def _clean_text(value: Any) -> str:
     if value is None or pd.isna(value):
         return ""
     return str(value).strip()
 
 
-def _india_rows_from_frame(frame: pd.DataFrame) -> list[dict[str, str]]:
+@lru_cache(maxsize=1)
+def _latest_us_sector_by_ticker() -> dict[str, str]:
+    """Return sectors from the latest prepared US model rebalance."""
+
+    panel_path = Path(DEFAULT_US_MODEL_FEATURE_PANEL)
+    if not panel_path.exists():
+        return {}
+    try:
+        frame = pd.read_parquet(panel_path, columns=["rebalance_date", "ticker", "sector"])
+    except Exception:
+        return {}
+    if frame.empty or "ticker" not in frame.columns:
+        return {}
+    if "rebalance_date" in frame.columns:
+        frame = frame.copy()
+        frame["rebalance_date"] = pd.to_datetime(frame["rebalance_date"], errors="coerce")
+        latest = frame["rebalance_date"].max()
+        if pd.notna(latest):
+            frame = frame[frame["rebalance_date"].eq(latest)]
+    return {
+        _clean_text(record.get("ticker")).upper(): _clean_text(record.get("sector"))
+        for record in frame.drop_duplicates(subset=["ticker"], keep="last").to_dict(orient="records")
+        if _clean_text(record.get("ticker"))
+    }
+
+
+def _reference_indices(symbol: str, market: str) -> list[str]:
+    if market == "INDIA":
+        indices = ["India Liquid Top 500"]
+        if symbol in INDIA_NIFTY_50_TICKERS:
+            indices.append("NIFTY 50")
+        if symbol in INDIA_NIFTY_BANK_TICKERS:
+            indices.append("NIFTY Bank")
+        if symbol in INDIA_NIFTY_IT_TICKERS:
+            indices.append("NIFTY IT")
+        return indices
+
+    indices = ["S&P 500"]
+    if symbol in US_NASDAQ_100_TICKERS:
+        indices.append("Nasdaq 100")
+    if symbol in US_DOW_30_TICKERS:
+        indices.append("Dow Jones 30")
+    return indices
+
+
+def available_us_tickers() -> list[dict[str, Any]]:
+    """Return the project US ticker universe and UI filter metadata."""
+
+    sectors = _latest_us_sector_by_ticker()
+    return [
+        {
+            "symbol": ticker,
+            "name": COMPANY_NAME_OVERRIDES.get(ticker, ticker),
+            "sector": sectors.get(ticker, ""),
+            "indices": _reference_indices(ticker, "US"),
+            "label": f"{ticker} - {COMPANY_NAME_OVERRIDES.get(ticker, ticker)}",
+        }
+        for ticker in _load_project_us_tickers()
+    ]
+
+
+def _india_rows_from_frame(frame: pd.DataFrame) -> list[dict[str, Any]]:
     if "ticker" not in frame.columns:
         return []
 
-    rows: list[dict[str, str]] = []
+    rows: list[dict[str, Any]] = []
     deduped = frame.dropna(subset=["ticker"]).drop_duplicates(subset=["ticker"]).sort_values("ticker")
     for record in deduped.to_dict(orient="records"):
         symbol = _normalize_ticker_for_market(_clean_text(record.get("ticker")), "INDIA")
@@ -259,11 +369,19 @@ def _india_rows_from_frame(frame: pd.DataFrame) -> list[dict[str, str]]:
         label = f"{symbol} - {company_name}" if company_name != symbol else symbol
         if sector:
             label = f"{label} ({sector})"
-        rows.append({"symbol": symbol, "name": company_name, "sector": sector, "label": label})
+        rows.append(
+            {
+                "symbol": symbol,
+                "name": company_name,
+                "sector": sector,
+                "indices": _reference_indices(symbol, "INDIA"),
+                "label": label,
+            }
+        )
     return rows
 
 
-def _latest_india_panel_tickers() -> list[dict[str, str]]:
+def _latest_india_panel_tickers() -> list[dict[str, Any]]:
     panel_path = Path(DEFAULT_INDIA_MODEL_FEATURE_PANEL)
     if not panel_path.exists():
         return []
@@ -281,7 +399,7 @@ def _latest_india_panel_tickers() -> list[dict[str, str]]:
     return _india_rows_from_frame(frame)
 
 
-def _membership_india_tickers() -> list[dict[str, str]]:
+def _membership_india_tickers() -> list[dict[str, Any]]:
     membership_path = INDIA_DATASETS_ROOT / "bhavcopy_stores" / "pit_membership.parquet"
     if not membership_path.exists():
         return []
@@ -301,16 +419,25 @@ def _membership_india_tickers() -> list[dict[str, str]]:
     return _india_rows_from_frame(frame)
 
 
-def available_india_tickers() -> list[dict[str, str]]:
+def available_india_tickers() -> list[dict[str, Any]]:
     """Return India tickers known to the prepared bhavcopy LambdaMART panel."""
 
     rows = _latest_india_panel_tickers() or _membership_india_tickers()
     if rows:
         return rows
-    return [{"symbol": ticker, "name": ticker, "label": ticker} for ticker in DEFAULT_INDIA_TICKERS]
+    return [
+        {
+            "symbol": ticker,
+            "name": ticker,
+            "sector": "",
+            "indices": _reference_indices(ticker, "INDIA"),
+            "label": ticker,
+        }
+        for ticker in DEFAULT_INDIA_TICKERS
+    ]
 
 
-def available_market_tickers(market: str | None = "US") -> list[dict[str, str]]:
+def available_market_tickers(market: str | None = "US") -> list[dict[str, Any]]:
     """Return UI ticker choices for the selected market."""
     normalized_market = normalize_market(market)
     if normalized_market == "INDIA":
@@ -593,7 +720,17 @@ def _apply_model_safety(
     )
     resolution.safety = safety
     if safety.allowed:
-        resolution.frame = frame
+        scorable = frame
+        if safety.unscorable_rows and frame is not None:
+            # Per-row disqualifications (currently: no point-in-time ownership
+            # evidence) remove just those rows. The rest of the batch is still
+            # scorable, so one ticker no longer disables the model for all.
+            scorable = frame.drop(index=list(safety.unscorable_rows), errors="ignore")
+            resolution.diagnostics.append(
+                "data:model_feature_rows_dropped="
+                f"{len(safety.unscorable_rows)}:missing_ownership_evidence"
+            )
+        resolution.frame = scorable
         resolution.diagnostics.append(
             "data:model_feature_safety=allowed:"
             f"artifact={safety.artifact_status},latest={safety.latest_rebalance_date},"

@@ -7,10 +7,21 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
+
+from investment_research.data.market_screener import (
+    HistoryPeriod,
+    ScreenerSort,
+    SortOrder,
+    screen_stocks,
+    screener_metadata,
+    stock_history,
+)
+from investment_research.data.store.engine import get_engine
 
 from investment_research.orchestration.live_runner import (
     available_market_tickers,
@@ -181,6 +192,65 @@ def tickers(market: str = "US") -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     ticker_rows = available_market_tickers(normalized_market)
     return {"market": normalized_market, "tickers": ticker_rows, "count": len(ticker_rows)}
+
+
+@app.get("/api/india/screener/meta")
+def india_screener_meta() -> dict[str, Any]:
+    """Describe the locally ingested NSE daily-price database."""
+
+    try:
+        return screener_metadata(get_engine())
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The India market-data database is unavailable. Run the India ingestion pipeline first.",
+        ) from exc
+
+
+@app.get("/api/india/screener")
+def india_screener(
+    q: str = Query(default="", max_length=80),
+    sector: str = Query(default="", max_length=128),
+    sort: ScreenerSort = "symbol",
+    order: SortOrder = "asc",
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """Return a paginated latest-price view of the ingested NSE symbols."""
+
+    try:
+        return screen_stocks(
+            get_engine(),
+            query=q,
+            sector=sector,
+            sort_by=sort,
+            order=order,
+            limit=limit,
+            offset=offset,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The India market-data database is unavailable. Run the India ingestion pipeline first.",
+        ) from exc
+
+
+@app.get("/api/india/stocks/{symbol}/history")
+def india_stock_history(symbol: str, period: HistoryPeriod = "6m") -> dict[str, Any]:
+    """Return stored daily OHLCV bars for an NSE symbol and chart period."""
+
+    if not symbol or len(symbol) > 64 or not all(char.isalnum() or char in ".-_&" for char in symbol):
+        raise HTTPException(status_code=400, detail="Invalid NSE symbol.")
+    try:
+        payload = stock_history(get_engine(), symbol, period=period)
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The India market-data database is unavailable. Run the India ingestion pipeline first.",
+        ) from exc
+    if payload is None:
+        raise HTTPException(status_code=404, detail=f"No daily price history found for {symbol.upper()}.")
+    return payload
 
 
 @app.post("/api/report")
