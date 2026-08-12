@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
 from pathlib import Path
 
 import pytest
@@ -16,6 +18,19 @@ from investment_research.data.store.repositories import (
     PriceRepository,
     SymbolRepository,
 )
+
+
+def _spawn_resolve_symbol(database_path: str, raw_root: str, output) -> None:
+    settings = StorageSettings(
+        database_url=sqlite_database_url(Path(database_path)),
+        sqlite_path=Path(database_path), raw_payload_root=Path(raw_root),
+    )
+    engine = build_engine(settings)
+    try:
+        row = SymbolRepository(engine).resolve("RELIANCE.NS")
+        output.put(row.symbol if row else None)
+    finally:
+        engine.dispose()
 
 
 def _engine(tmp_path: Path):
@@ -153,3 +168,27 @@ def test_writer_lease_can_be_reclaimed_only_after_expiry(tmp_path: Path) -> None
     )
     assert not leases.release("india-refresh", "worker-a")
     assert leases.release("india-refresh", "worker-b")
+
+
+def test_spawned_worker_and_concurrent_readers_open_independent_connections(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    repository = SymbolRepository(engine)
+    repository.upsert([SymbolRecord(symbol="RELIANCE", nse_symbol="RELIANCE", aliases=("RELIANCE.NS",))])
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        reads = [pool.submit(repository.resolve, "RELIANCE.NS") for _ in range(8)]
+        repository.upsert([SymbolRecord(symbol="TCS", nse_symbol="TCS")])
+    assert all(item.result().symbol == "RELIANCE" for item in reads)
+
+    context = multiprocessing.get_context("spawn")
+    output = context.Queue()
+    process = context.Process(
+        target=_spawn_resolve_symbol,
+        args=(str(engine.url.database), str(tmp_path / "raw"), output),
+    )
+    process.start()
+    process.join(timeout=20)
+    assert process.exitcode == 0
+    assert output.get(timeout=2) == "RELIANCE"
+    process.close()
+    engine.dispose()

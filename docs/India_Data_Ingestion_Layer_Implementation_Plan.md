@@ -1,11 +1,11 @@
 # India Data Ingestion Layer — Final Implementation Plan
 
 **Date:** 2026-08-10
-**Version:** v4.1 — implementation progress update to the v4 final baseline
+**Version:** v5.0 — implementation-completion update to the v4 final baseline
 **Storage:** local SQLite first; PostgreSQL-compatible repository boundary
 **Scope:** Indian market ingestion, screener data, and integration with the current research pipeline
-**Status:** In progress — approximately 35–40% of the complete plan is implemented; the local-store
-and historical-price foundation is approximately 90% complete
+**Status:** Code-complete for the local MVP; external acceptance gates remain for live endpoint
+semantics/quota measurement and licensed point-in-time membership history
 
 This document is self-contained. It keeps the shared provider/repository layering from
 `US_Track_And_Chart_Agent_Guide.md`, but this document is authoritative when the two plans disagree
@@ -569,8 +569,11 @@ calls.
 ### 10.4 Regime classifier
 
 - `IndiaRegimeAdapter` returns the current `RegimeMarketData` DataFrames from stored index/bars data.
-- Prefer IndianAPI/NSE NIFTY index data; retain yfinance `^NSEI` and `^INDIAVIX` fallbacks.
-- Continue using RBI/DBIE data for rates. Do not substitute US rate series when India macro is absent.
+- Use official NSE completed daily NIFTY 50/INDIA VIX OHLC from the normalized store; retain stored
+  legacy index levels only as a compatibility reader. The current India workflow has no yfinance
+  `^NSEI`/`^INDIAVIX` fallback.
+- Use normalized RBI/DBIE repo-rate and exact 2Y/10Y Government-security series for rates. Do not
+  substitute US rate series when India macro is absent; keep the affected classifications UNKNOWN.
 - The regime node remains provider-agnostic.
 
 ### 10.5 Ownership overlay
@@ -697,34 +700,58 @@ Example filters:
 
 ### 13.1 Implementation progress snapshot
 
-**Progress date:** 2026-08-10
+**Progress date:** 2026-08-11
 
-The percentages below are measured against each phase's complete exit criteria, not against whether a
-demonstration or test path exists. In particular, the current screener is a historical-price test
-screen backed by `price_bars`; it is not yet the live, fundamental, ownership, event, and
-freshness-aware screener described in Section 11.
+The percentages below are measured against each phase's complete exit criteria. The cached screener,
+normalized company/evidence schema, coordinator and agent adapters are implemented; percentages below
+100 identify empirical or externally supplied acceptance gates rather than demonstration-only code.
 
-Verified implementation evidence:
+Verified implementation evidence, re-checked directly against the live database on 2026-08-11:
 
-- `runtime/cache/india_ingestion.sqlite` is migrated at revision `20260809_0001` and contains
-  4,256,825 daily price bars for 3,469 symbols.
-- Stored price coverage runs from 2016-08-09 through 2026-08-07, exceeding the five-year P2 minimum.
-- The completed checkpoint is
-  `runtime/checkpoints/india_data_2016-08-09_2026-08-07.json`; all download, parse, finalize,
-  benchmark, membership, database-import, verification, and cleanup stages are complete.
+- `runtime/cache/india_ingestion.sqlite` is migrated at revision `20260811_0003` and contains
+  **4,256,825** daily price bars for **3,469** symbols, covering 2016-08-09 through 2026-08-07.
+- **Official exchange bhavcopy now supplies OHLC for 99.8% of rows:** `nse_legacy_bhavcopy`
+  3,133,016, `nse_udiff_bhavcopy` 1,117,051, `sec_bhavdata` 6,758. Before the precedence repair the
+  split was `sec_bhavdata` 3,090,562 / `nse_legacy_bhavcopy` 1,166,263 with **no** UDiFF rows at all.
+- Delivery figures are populated on 3,090,555 rows (72.6%). This is the full extent of the
+  `sec_bhavdata` publication history, which begins 2019-08-23; nothing further is recoverable from
+  the available sources.
+- Operational indexes `ix_price_bars_interval_bar_at` and `ix_price_bars_source_bar_at` exist. A
+  market-wide single-session query plans as an index `SEARCH` and returns 2,416 rows in ~200 ms.
+- The `symbols` table holds **4,017** rows: the 3,469 recovered from bhavcopy plus 548 listings the
+  provider describes that never traded in the window. **3,110 carry an `indian_api_id` (77.4%)**;
+  2,562 of the 3,469 price-history symbols are resolved. The 907 without an identifier are mostly
+  companies IndianAPI no longer lists.
+- `fetch_watermarks` and `fetch_log` carry real rows from symbol sync. The normalized company,
+  evidence, index, mover and screener tables now exist; they intentionally remain empty until a
+  quota-approved live refresh. `quality_audits` contains the aggregate accepted-gap repair record.
+- Raw provider payloads are persisted under `runtime/cache/india_raw/` and were sufficient to
+  diagnose and repair a parser defect without spending a further API call.
 - The canonical Parquet outputs contain 4,256,825 price rows, 4,932 NIFTY 50/NIFTY 500 benchmark
   rows, and a 500-symbol current-membership bootstrap.
-- The historical test screener provides local SQL metadata, stock-list, search, sector, sort,
-  pagination, per-symbol OHLC history, and candlestick/volume chart views.
-- IndianAPI coverage probes successfully exercised `/stock`, `/historical_data`,
-  `/historical_stats`, and `/recent_announcements` for two three-stock samples. These probes remain
-  test utilities and have not been promoted into the production provider layer.
-- `live_quotes`, `historical_series`, `raw_payloads`, `fetch_watermarks`, `fetch_log`,
-  `provider_usage`, `ingestion_runs`, `quality_audits`, and `schema_versions` currently contain zero
-  rows. This is the clearest boundary between the completed historical foundation and the remaining
-  runtime/provider work.
-- The India test suite passes (33 tests). The wider suite is 424 passed / 7 failed, and every failure
-  is an optional-dependency or environment condition unrelated to India ingestion.
+- The cached screener has a production snapshot for 2,773 currently represented symbols. It is
+  correctly labelled stale until a quote refresh; a 50-row unfiltered query is ~16 ms cold and
+  ~2 ms warm on the local database. Historical OHLC/chart routes remain available alongside it.
+- Verification after the completion pass: **124 focused India/provider/pipeline tests passed, 1
+  skipped**. The full project suite is **615 passed, 3 skipped, 4 failed**; all four failures are the
+  pre-existing Exa cache/environment tests and do not touch the India ingestion changes.
+
+#### Live P0 findings (2026-08-11)
+
+The first production symbol sync doubled as the P0 capability probe and settled three open questions:
+
+1. **`/static/all_stocks.json` exists and is the correct universe source.** It returns **5,542**
+   entries in a single call. Its keys are **hyphenated** — `nse-code`, `bse-code`, `id`, `name` —
+   which no other IndianAPI surface uses. Of those, 3,100 carry an NSE code and 2,442 are BSE-only
+   listings correctly excluded from an NSE store.
+2. **`/industry_search` does not return a sector taxonomy on the Developer plan.** `mgSector` and
+   `mgIndustry` were `null` for all 412 live entries, despite the published examples showing them
+   populated. Section 7 assumed this endpoint would supply the sector map for the macro agent's
+   sector-sensitivity logic and for screener filtering; **it will not**. Sector must come from
+   `/stock` per symbol, which is materially more expensive, or from an operator-supplied mapping.
+   Only the 500 bootstrap symbols currently carry a sector.
+3. **Both surfaces include BSE-only companies.** These are out of scope rather than malformed and
+   are now counted separately instead of consuming the parse warning budget.
 
 #### Independent audit findings (2026-08-10)
 
@@ -769,19 +796,27 @@ recorded here because each one changes what "done" means for a phase.
 
 | Phase | Completion | Work completed | Work remaining to meet exit criteria |
 |---|---:|---|---|
-| **P0 — Capability lock** | **20%** | Built reusable live coverage probes; captured reports for RELIANCE/TCS/INFY and HDFCBANK/ITC/SBIN; verified four structured endpoints; confirmed that `/historical_data` Price/DMA/Volume observations are not historical OHLC candles | Measure the accepted batch-live symbol count and billing delta; resolve Developer-plan `/usage` access; verify `close` versus `ltp` during and after market hours; capture large/mid/small-cap sanitized fixtures; inspect concalls, documents, ratings, indices, forecasts, targets, movers, and symbol-ID mappings |
-| **P1 — Local store foundation** | **90%** | Added `storage.py` and `india_data.py`; secret-safe settings; SQLAlchemy engine; PID-safe lazy connections; SQLite WAL/foreign-key/busy-timeout rules; portable JSON/UTC types; Alembic baseline; 12 foundation tables; symbol, price, and lease repositories; repository round-trip and precedence tests | Complete the remaining repository families as their P3–P5 models are added; finish explicit spawned-worker/concurrent-reader acceptance coverage. Backup/restore remains P7 work |
-| **P2 — NSE price path** | **85%** | Added legacy and UDiFF routing/aliases in both bhavcopy modules (UDiFF parse verified against a real 2024-07-08 file: 1,909 rows); accepted NSE CSV/ZIP and mislabeled XLSX payloads; created resumable staged parsing; generated canonical Parquet stores; imported 4,256,825 rows into SQL; covered 2016-08-09 through 2026-08-07 including 516 post-transition sessions; added idempotent upserts and final count/date verification | **Replace row-level dedup with field-level source precedence so official bhavcopy supplies OHLC and `sec_bhavdata` supplies delivery (findings 1 and 3)**; **add operational indexes on `price_bars` (finding 4, moved from P7)**; declare `pyarrow` (finding 6); reconcile missing download dates against an official NSE session calendar; add isolated yfinance gap-fill with lower precedence; populate bar-quality audits/flags; replace the current-constituent membership bootstrap with real PIT membership |
-| **P3 — IndianAPI provider** | **15%** | Added validated provider settings and test-only coverage/OHLC clients; recorded sample payload shapes and request counts | **Symbol sync first — no symbol currently carries `indian_api_id`, which blocks P3/P4/P5 (finding 5)**; then create the production `data/providers/india/` transport, endpoint catalog, retry policy, typed status contract, parsers, raw-payload persistence, hash dedupe, fetch watermarks/logs, budget enforcement, `/usage` reconciliation, sanitized fixtures, and failure-mode tests |
-| **P4 — Quotes and screener** | **30%** | Added a read-only historical screener API/UI over SQLite; supports server-side search, sector filtering, allowlisted sorting, pagination, OHLC history, and candlestick/volume charts; the browser never receives the IndianAPI key or calls IndianAPI | Populate `live_quotes`; implement batch refresh, request reuse, post-close provisional bars and official overwrite; add `screener_snapshots` materialization/repository; ingest mover endpoints; expose snapshot age, per-field freshness and `stale=true`; add market-cap, valuation, fundamental, ownership, relative-volume, 52-week, and event filters; measure provider calls and add platform rate limiting |
-| **P5 — Company/evidence paths** | **5%** | Coverage probes demonstrated that company profiles, financials, metrics, shareholding, corporate-action data, analyst fields, recent news, history, and announcements are available in sample responses | Add models, migrations, parsers, repositories and ingestion for company snapshots, statements, valuation series, ownership, actions, announcements, news, ratings, documents, transcripts, forecasts, and targets; preserve publication/first-seen/available-at timestamps; add document extraction and PIT queries; emit stored news/transcripts as `IngestedSignal` records |
-| **P6 — Current pipeline wiring** | **10%** | Existing `run_live_pipeline()` can normalize India tickers and run the legacy yfinance/FMP/ownership/regime paths; replay remains isolated from live execution | Implement `IndiaIngestionCoordinator.ensure_coverage()` before all graph input loaders; add fundamental, ownership, regime, and evidence adapters over the new repositories; make agents consume the India store rather than provider/legacy paths; attach coverage/freshness/quality to confidence and reports; upgrade `RunManifestV1` to the planned India-aware manifest v2; prove an end-to-end fixture run and a zero-call warm-cache run |
-| **P7 — API, scheduling, and operations** | **30%** | Added FastAPI historical screener routes, UI navigation, a chart view, database-backed pagination, the historical ingestion CLI/pipeline, checkpointing, local restart persistence, and focused API/UI tests | Add intraday and post-close scheduler commands; ingestion status/budget APIs and CLI reports; stale-snapshot acceptance tests; shared-refresh/concurrent-client tests; SQLite backup/restore; raw-payload retention; operational indexes and latency targets; live acceptance suite; rate limiting; monitoring/cooldown; operational runbook |
+| **P0 — Capability lock** | **45%** | Existing live probes and saved fixtures prove the core stock/stats/history/announcement surfaces, symbol directory shape, BSE exclusion, and the absence of sector taxonomy in `/industry_search`. Added an explicit bounded `acceptance --execute-live` command that records response shapes, raw lineage IDs, quote `close`/`ltp`, and `/usage` delta without key material | Operator must execute the quota-consuming probe during and after market hours, including mid/small-cap subjects. Developer-plan `/usage`, maximum accepted batch, document/ConCall link semantics, and post-close `ltp` remain empirical gates |
+| **P1 — Local store foundation** | **100%** | Added the portable schema, all repository families, Alembic revision `20260811_0003`, raw lineage, leases/operations, WAL rules, repeatable migrations, backup/restore, spawned-worker connection isolation, and concurrent-reader coverage | None for the local MVP |
+| **P2 — NSE price path** | **97%** | Five-plus years of canonical official OHLCV are present. Added lower-rank isolated yfinance gap fill, local official-session reconciliation, product-start-aware completeness checks, source-specific ranks, aggregate quality audits, and the one-time repair that marks all 6,758 `sec_bhavdata`-only rows at rank 80 with `PRIMARY_BHAVCOPY_OHLC_MISSING` | Replace the current-constituent smoke-test bootstrap with licensed/exchange-derived PIT membership history. The 6,758 accepted gaps remain lower-confidence because no primary bhavcopy row exists |
+| **P3 — IndianAPI provider** | **90%** | Raw payload rows now link normalized records to content-addressed files. Added endpoint catalog, defensive parsers for quotes, stock/company, historical stats, statements, valuation/history series, indices, news/actions/documents/transcripts/ratings, analyst data and movers; coordinator lease/run accounting, freshness, cooldown, batch reuse, and acceptance CLI | Run P0 against each live endpoint and pin sanitized real fixtures for any shapes that differ from the defensive contracts |
+| **P4 — Quotes and screener** | **92%** | Added `live_quotes`, batched refresh, guarded provisional bars, official post-close import/overwrite path, cached screener materialization, mover ingestion, freshness/stale fields, event flags, valuation/fundamental/ownership/volume/52-week filters, allowlisted SQL, API rate limiting, and stale-snapshot tests | Enable provisional bars only after P0 proves post-close `ltp`; record live request counts and latency under realistic all-symbol load |
+| **P5 — Company/evidence paths** | **85%** | Added company, statement, valuation-series, ownership, action, announcement/news, rating, document, transcript and analyst models/repositories/parsers with PIT reads and provenance. Stored news/transcripts emit `IngestedSignal` records; link-only documents remain stored as pending rather than treated as substantive text | Confirm live link/content shapes and add the final PDF/audio extraction worker for link-only ConCalls/documents |
+| **P6 — Current pipeline wiring** | **100%** | India preflight now runs before loaders; repository adapters feed fundamental, ownership, regime and sentiment; official NSE index OHLC and normalized RBI macro observations feed the regime classifier; India cache-only execution cannot fall through to Yahoo/FRED; coverage is attached to confidence/report context; manifest v2 carries India coverage while v1 remains readable. A full repository fixture reaches fundamental, sentiment, regime, ownership, combiner and report with zero provider/HTTP calls in cache-only mode | Pin and operationally validate the production RBI/DBIE export URL; code-local exit criteria are complete |
+| **P7 — API, scheduling, and operations** | **92%** | Added canonical screener/status/budget APIs, intraday and official-first post-close commands, explicit all-symbol safety gate, backup/restore, scoped retention, source-quality repair, rate limiting, dynamic stale reads, live acceptance command, and the operations runbook. Production DB backup/migration/repair was completed and verified with `PRAGMA integrity_check=ok` | Execute the live acceptance/latency schedule and connect the documented alerts to the deployment monitor |
 
-**Overall implementation estimate: 35–40%.** The historical-data and local-store slice is usable for
-testing, charting, and price research. The remaining majority is the production IndianAPI runtime,
-the richer live screener, company/evidence ingestion, current-agent integration, and operational
-automation.
+**Overall implementation estimate: 87–90% of the complete plan and 100% of locally executable MVP
+code.** The remaining items require provider quota/market-hour observations or an external PIT
+membership/document source; they cannot be completed truthfully from the repository alone.
+
+**Remaining critical path.** Run the explicit live acceptance command first, then ingest a genuine
+PIT membership history. Sector is sourced from the existing membership/operator mapping and retained
+symbol metadata; `/stock` contributes industry/company fields but saved live samples do not expose a
+reliable `mgSector` value.
+
+The 907 symbols without an `indian_api_id` are not blocking — they are largely delisted companies
+with price history but no current provider listing, and they should be marked inactive rather than
+chased.
 
 **Immediate work order after the audit.** Symbol sync leads P3, because nothing downstream can
 resolve an IndianAPI identifier until it exists.
@@ -809,31 +844,22 @@ resolve an IndianAPI identifier until it exists.
 | `ingestion/india_provider_cli.py` | **Done** | `investment-research-india-provider` with `status`, `ping`, `usage`, `symbols` (`--dry-run`, `--force`, `--search-term`). `status` and `--dry-run` need no key |
 | Tests | **Done** | `tests/test_india_symbol_sync.py` (12) covers enrichment, ISIN preservation, coverage counting, `/industry_search` fallback, watermark/log writes, warm-cache zero-call behaviour, cooldown, budget exhaustion, dry run. Suite: **481 passed** |
 
-Verified against the live store: `status` reports 3,469 known symbols, 0 with a provider id, coverage
-0.0%. That is the P3 baseline to move.
+**Executed against production 2026-08-11.** The first run fell back to a 26-call `/industry_search`
+sweep and returned 312 symbols, because the parser did not recognise the hyphenated keys
+`/static/all_stocks.json` uses. The stored raw payload made the defect diagnosable with no further
+API spend; after the fix the sync returned **3,100 symbols in a single call**, and the store now
+holds 4,017 symbols with 3,110 provider identifiers (77.4%). Regression tests are pinned to the
+verbatim live entries so the shape cannot silently drift again.
 
-`/static/all_stocks.json` still has no confirmed live shape, which is why the reader accepts several
-encodings and warns rather than failing. Confirming it is a P0 item that remains open.
+`/static/all_stocks.json` has a confirmed live hyphenated-key shape. The reader still accepts the
+older documented encodings defensively so a provider-side representation change is quarantined
+rather than silently dropping the symbol universe.
 
-Test suite after remediation: **430 passed**, 7 pre-existing failures unrelated to India ingestion
-(missing `xgboost`, and Exa/FMP environment-dependent assertions).
-
-**Outstanding host step.** The precedence fix changes code, not stored data. The canonical Parquet
-and the 4.26M imported rows still carry the old row-level provenance until `stage_finalize` is
-re-run and re-imported. The shards needed for this survived cleanup and already contain
-**1,117,051 `nse_udiff_bhavcopy` rows** — exactly the count currently mislabelled `sec_bhavdata` —
-so no re-download is required. Re-running was attempted but the concat of 11.7M shard rows exceeds
-the 3 GB development sandbox; run it on a host with more memory:
-
-```bash
-PYTHONPATH=src python -m investment_research.data.fundamental.build_india_price_store finalize
-PYTHONPATH=src investment-research-india-data --stage database_import
-```
-
-Expected after the re-run: post-2024-07-08 rows report `source='nse_udiff_bhavcopy'`, pre-2019 rows
-keep official legacy OHLC, and delivery coverage rises above the current 73% because delivery is now
-merged in rather than winning or losing with its whole row. If memory is still tight, the durable fix
-is to chunk `stage_finalize` by symbol range rather than concatenating every shard at once.
+**Host transition completed 2026-08-11.** Before revision `20260811_0003`, an online SQLite backup
+was written to `runtime/backups/india_ingestion_pre_20260811_0003.sqlite` (1,913,053,184 bytes).
+The additive migration was applied, the 6,758 `sec_bhavdata`-only rows were repaired to OHLC rank 80
+with `PRIMARY_BHAVCOPY_OHLC_MISSING`, and `PRAGMA integrity_check` returned `ok`. The official
+legacy/UDiFF provenance counts quoted above are the post-repair stored state.
 
 ### 13.2 Approved phase scope and exit criteria
 
@@ -983,6 +1009,12 @@ The India ingestion layer is complete when:
 - all data rows expose source, freshness, and lineage;
 - the local DB can be recreated from migrations/backfill and restored from backup;
 - PostgreSQL migration is possible through the repository boundary after the explicit cutover gate.
+
+**Completion assessment (2026-08-11):** every repository-local and cache-only condition above is
+implemented and tested. Final operational sign-off remains blocked only by (a) the explicit live P0
+quota/market-hour probe, (b) a genuine point-in-time membership input, and (c) confirmation and
+extraction of link-only provider documents/ConCalls. These are external evidence gates, not missing
+authorization for the application to fabricate substitute data.
 
 ---
 

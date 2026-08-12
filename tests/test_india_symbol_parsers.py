@@ -75,6 +75,68 @@ class IndustrySearchTests(unittest.TestCase):
         self.assertNotIn("TCS", aliases)
 
 
+#: Verbatim entries from a live ``/static/all_stocks.json`` response
+#: (2026-08-11). The keys are hyphenated, which no other IndianAPI surface uses
+#: and which an earlier parser missed entirely — costing a 26-call fallback that
+#: returned 312 symbols instead of one call returning 3,100.
+ALL_STOCKS_LIVE_SAMPLE = [
+    {"bse-code": "541400", "id": "S0000719", "name": "ZIM Laboratories", "nse-code": "ZIMLAB"},
+    {"bse-code": "533095", "id": "S0000137", "name": "Bengal & Assam Company", "nse-code": "BENGALASM"},
+    {"bse-code": "539097", "id": "S0000064", "name": "UR Sugar Industries", "nse-code": ""},
+]
+
+
+class LivePayloadShapeTests(unittest.TestCase):
+    """Regression cover for the shapes actually observed in production."""
+
+    def test_all_stocks_hyphenated_keys_are_mapped(self) -> None:
+        result = parse_all_stocks(ALL_STOCKS_LIVE_SAMPLE)
+
+        self.assertEqual([r.symbol for r in result.records], ["ZIMLAB", "BENGALASM"])
+        first = result.records[0]
+        self.assertEqual(first.indian_api_id, "S0000719")
+        self.assertEqual(first.bse_code, "541400")
+        self.assertEqual(first.company_name, "ZIM Laboratories")
+
+    def test_bse_only_listing_is_counted_not_warned(self) -> None:
+        """An empty ``nse-code`` with a BSE code is out of scope, not malformed."""
+
+        result = parse_all_stocks(ALL_STOCKS_LIVE_SAMPLE)
+
+        self.assertEqual(result.bse_only, 1)
+        self.assertEqual(result.skipped, 0)
+        self.assertFalse(
+            any("no resolvable NSE symbol" in warning for warning in result.warnings),
+            "BSE-only listings must not consume the warning budget",
+        )
+
+    def test_industry_search_null_nse_code_is_treated_as_bse_only(self) -> None:
+        payload = [
+            {
+                "commonName": "Futuristic Offshore Services & Chemical Ltd",
+                "exchangeCodeBse": "500154",
+                "exchangeCodeNsi": None,
+                "bseRic": "FOSC.BO",
+                "id": "S0002013",
+            }
+        ]
+        result = parse_industry_search(payload)
+        self.assertEqual(result.records, ())
+        self.assertEqual(result.bse_only, 1)
+        self.assertEqual(result.skipped, 0)
+
+    def test_null_sector_from_industry_search_does_not_become_a_string(self) -> None:
+        """`mgSector` came back null for every live entry; it must stay absent."""
+
+        payload = [
+            {"exchangeCodeNsi": "LICI", "commonName": "Life Insurance Corporation of India",
+             "id": "S0005253", "mgSector": None, "mgIndustry": None}
+        ]
+        record = parse_industry_search(payload).records[0]
+        self.assertIsNone(record.sector)
+        self.assertIsNone(record.industry)
+
+
 class DefensiveShapeTests(unittest.TestCase):
     def test_accepts_a_data_wrapped_list(self) -> None:
         result = parse_all_stocks({"data": [{"symbol": "INFY", "companyName": "Infosys Limited"}]})

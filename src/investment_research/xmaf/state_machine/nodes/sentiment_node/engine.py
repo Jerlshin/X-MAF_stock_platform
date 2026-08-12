@@ -162,6 +162,8 @@ def _compute_hype_inputs(
 
 def _run_transcript_pipeline(
     transcripts: List[IngestedSignal],
+    *,
+    allow_llm: bool = True,
 ) -> Tuple[DeceptionScore, List[EvidenceAnchor]]:
     """Segment transcripts, compute DS, run Tier T2 escalation if needed.
 
@@ -185,7 +187,7 @@ def _run_transcript_pipeline(
     # Tier T2 escalation: LLM confirms whether high-DS pairs are truly evasive
     if deception.ds >= DS_ESCALATION_THRESHOLD and transcript_obj.qa_pairs:
         try:
-            verdicts = run_qa_evasion_check(transcript_obj.qa_pairs)
+            verdicts = run_qa_evasion_check(transcript_obj.qa_pairs, allow_llm=allow_llm)
             confirmed = sum(1 for v in verdicts if v.is_evasive and not v.degraded)
             not_degraded = sum(1 for v in verdicts if not v.degraded)
             # If ALL non-degraded verdicts say "substantive" → ARD false positive
@@ -258,6 +260,7 @@ class SentimentNode:
         lookback_days: int = int(state.get("lookback_days", 7))
         raw_stream: List[IngestedSignal] = state.get("text_corpus_stream", [])
         market_regime = state.get("market_regime")
+        allow_llm = bool(state.get("allow_llm", True))
 
         logger.info("SentimentNode: ticker=%s lookback=%dd signals=%d", ticker, lookback_days, len(raw_stream))
 
@@ -279,11 +282,11 @@ class SentimentNode:
         social_ann = apply_tier1_finbert(social_t0, modality="social")
 
         # ── Tier 2 LLM scoring ────────────────────────────────────────────────
-        news_t2:   Tier2Result = run_tier2_scoring(news_ann,   modality="news",   ticker=ticker)
-        social_t2: Tier2Result = run_tier2_scoring(social_ann, modality="social", ticker=ticker)
+        news_t2:   Tier2Result = run_tier2_scoring(news_ann, modality="news", ticker=ticker, allow_llm=allow_llm)
+        social_t2: Tier2Result = run_tier2_scoring(social_ann, modality="social", ticker=ticker, allow_llm=allow_llm)
 
         # ── Transcript side-channel ───────────────────────────────────────────
-        deception, transcript_anchors = _run_transcript_pipeline(transcripts)
+        deception, transcript_anchors = _run_transcript_pipeline(transcripts, allow_llm=allow_llm)
 
         # ── Precision inputs per modality ─────────────────────────────────────
         news_cred = compute_mean_credibility(
@@ -377,6 +380,7 @@ class SentimentNode:
             regime=regime_ctx,
             all_anchors=all_anchors,
             all_drivers=all_drivers,
+            allow_llm=allow_llm,
         )
 
         # ── ModalityFactor records (audit) ────────────────────────────────────

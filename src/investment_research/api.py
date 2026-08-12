@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import threading
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -22,6 +25,8 @@ from investment_research.data.market_screener import (
     stock_history,
 )
 from investment_research.data.store.engine import get_engine
+from investment_research.data.store.repositories import OperationsRepository, ScreenerRepository
+from investment_research.data.providers.india.indianapi_client import PROVIDER_NAME
 
 from investment_research.orchestration.live_runner import (
     available_market_tickers,
@@ -35,6 +40,21 @@ from investment_research.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT
 
 app = FastAPI(title="StockStartAI Investment Research System")
 app.mount("/ui", StaticFiles(directory=UI_ROOT), name="ui")
+
+_SCREENER_RATE_LOCK = threading.Lock()
+_SCREENER_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _enforce_screener_rate_limit(request: Request, *, limit: int = 120, window_seconds: int = 60) -> None:
+    client = request.client.host if request.client else "local"
+    now = time.monotonic()
+    with _SCREENER_RATE_LOCK:
+        bucket = _SCREENER_REQUESTS[client]
+        while bucket and now - bucket[0] >= window_seconds:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            raise HTTPException(status_code=429, detail="Screener request rate limit exceeded.")
+        bucket.append(now)
 
 
 class ReportRequest(BaseModel):
@@ -251,6 +271,111 @@ def india_stock_history(symbol: str, period: HistoryPeriod = "6m") -> dict[str, 
     if payload is None:
         raise HTTPException(status_code=404, detail=f"No daily price history found for {symbol.upper()}.")
     return payload
+
+
+@app.get("/api/screener/metadata")
+def cached_screener_metadata(request: Request) -> dict[str, Any]:
+    """Describe the latest cached, freshness-aware screener snapshot."""
+
+    _enforce_screener_rate_limit(request)
+    try:
+        historical = screener_metadata(get_engine())
+        latest = ScreenerRepository(get_engine()).query(page=1, page_size=1)
+        return {
+            **historical,
+            "snapshot_at": latest["snapshot_at"],
+            "snapshot_stale": latest["stale"],
+            "filter_prefixes": ["min_", "max_"],
+            "max_page_size": 200,
+        }
+    except (SQLAlchemyError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="The cached India screener is unavailable.") from exc
+
+
+@app.get("/api/screener")
+def cached_screener(
+    request: Request,
+    q: str = Query(default="", max_length=80),
+    sector: str = Query(default="", max_length=128),
+    sort: str = Query(default="symbol", max_length=64),
+    order: Literal["asc", "desc"] = "asc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+    min_price: float | None = None,
+    max_price: float | None = None,
+    min_change_percent: float | None = None,
+    max_change_percent: float | None = None,
+    min_volume: float | None = None,
+    min_relative_volume: float | None = None,
+    min_market_cap: float | None = None,
+    max_market_cap: float | None = None,
+    min_pe_ratio: float | None = None,
+    max_pe_ratio: float | None = None,
+    min_roe: float | None = None,
+    max_debt_to_equity: float | None = None,
+    max_promoter_pledged_percentage: float | None = None,
+    event: str = Query(default="", max_length=96),
+) -> dict[str, Any]:
+    """Query the materialized screener; this endpoint never calls IndianAPI."""
+
+    _enforce_screener_rate_limit(request)
+    filters = {
+        key: value for key, value in {
+            "q": q, "sector": sector, "min_price": min_price, "max_price": max_price,
+            "min_change_percent": min_change_percent, "max_change_percent": max_change_percent,
+            "min_volume": min_volume, "min_relative_volume": min_relative_volume,
+            "min_market_cap": min_market_cap, "max_market_cap": max_market_cap,
+            "min_pe_ratio": min_pe_ratio, "max_pe_ratio": max_pe_ratio, "min_roe": min_roe,
+            "max_debt_to_equity": max_debt_to_equity,
+            "max_promoter_pledged_percentage": max_promoter_pledged_percentage,
+            "event": event,
+        }.items() if value not in (None, "")
+    }
+    try:
+        return ScreenerRepository(get_engine()).query(
+            filters=filters, sort=sort, order=order, page=page, page_size=page_size,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="The cached India screener is unavailable.") from exc
+
+
+@app.get("/api/screener/{symbol}")
+def cached_screener_stock(symbol: str, request: Request) -> dict[str, Any]:
+    _enforce_screener_rate_limit(request)
+    normalized = symbol.strip().upper().removesuffix(".NS")
+    if not normalized or len(normalized) > 64 or not all(char.isalnum() or char in "-_&" for char in normalized):
+        raise HTTPException(status_code=400, detail="Invalid NSE symbol.")
+    try:
+        payload = ScreenerRepository(get_engine()).query(filters={"q": normalized}, page=1, page_size=200)
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="The cached India screener is unavailable.") from exc
+    item = next((row for row in payload["items"] if row["symbol"] == normalized), None)
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"No screener snapshot found for {normalized}.")
+    return item
+
+
+@app.get("/api/india/ingestion/status")
+def india_ingestion_status() -> dict[str, Any]:
+    operations = OperationsRepository(get_engine())
+    providers = (PROVIDER_NAME, "nse_indices", "rbi_dbie", "exa")
+    return {
+        "provider": PROVIDER_NAME,
+        "recent_fetches": operations.recent_fetches(PROVIDER_NAME, limit=25),
+        "usage": operations.latest_usage(PROVIDER_NAME),
+        "sources": {
+            provider: operations.recent_fetches(provider, limit=25)
+            for provider in providers
+        },
+    }
+
+
+@app.get("/api/india/ingestion/budget")
+def india_ingestion_budget() -> dict[str, Any]:
+    usage = OperationsRepository(get_engine()).latest_usage(PROVIDER_NAME)
+    return {"provider": PROVIDER_NAME, "usage": usage, "live_provider_call": False}
 
 
 @app.post("/api/report")

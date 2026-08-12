@@ -413,6 +413,7 @@ def run_tier2_scoring(
     modality: Literal["news", "social"],
     ticker: str = "",
     timeout: float = _SCORE_TIMEOUT,
+    allow_llm: bool = True,
 ) -> Tier2Result:
     """Run Ollama deep inference on a Tier 1 survivor set.
 
@@ -441,6 +442,8 @@ def run_tier2_scoring(
         return Tier2Result(source_count=0, degraded=False)
 
     source_count = len(annotated)
+    if not allow_llm:
+        return _neutral_score(source_count)
 
     if not _SCORE_TEMPLATE:
         logger.error("sentiment_score.txt missing — returning neutral Tier2Result.")
@@ -498,6 +501,7 @@ def run_tier2_scoring(
 def run_qa_evasion_check(
     qa_pairs: List[QAPair],
     timeout: float = _EVASION_TIMEOUT,
+    allow_llm: bool = True,
 ) -> List[EvasionVerdict]:
     """LLM-confirm evasion on Q&A pairs pre-filtered by DS ≥ τ_ds.
 
@@ -524,6 +528,8 @@ def run_qa_evasion_check(
     """
     if not qa_pairs:
         return []
+    if not allow_llm:
+        return [_neutral_verdict(i) for i in range(len(qa_pairs))]
 
     if not _EVASION_TEMPLATE:
         logger.error("qa_evasion.txt missing — returning neutral verdicts.")

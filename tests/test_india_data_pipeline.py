@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -16,7 +16,11 @@ from investment_research.data.fundamental.build_india_price_store import (
     stage_finalize,
     stage_parse,
 )
+from investment_research.data.fundamental.download_india_nse_data import DownloadTarget
 from investment_research.data.ingestion.bhavcopy_importer import (
+    PRIMARY_BHAVCOPY_SOURCE_RANK,
+    SEC_BHAVDATA_OHLC_SOURCE_RANK,
+    _bar_row,
     import_bhavcopy_price_store,
     verify_database_import,
     verify_price_store,
@@ -25,9 +29,10 @@ from investment_research.data.ingestion import india_pipeline as pipeline_module
 from investment_research.data.ingestion.india_pipeline import (
     Checkpoint,
     ensure_database_schema,
+    verify_download_stage,
 )
 from investment_research.data.store.engine import build_engine, create_schema
-from investment_research.data.store.models import PriceBar
+from investment_research.data.store.models import PriceBar, QualityAudit
 
 
 def _price_frame() -> pd.DataFrame:
@@ -66,6 +71,43 @@ def _temp_engine(tmp_path: Path):
     )
     create_schema(engine)
     return engine
+
+
+def test_importer_ranks_primary_bhavcopy_above_sec_only_ohlc() -> None:
+    fetched_at = datetime(2026, 8, 11, tzinfo=timezone.utc)
+    base = {
+        "date": "2026-08-07", "symbol": "RELIANCE", "open": 1400,
+        "high": 1425, "low": 1390, "close": 1420, "volume": 1_000_000,
+    }
+    primary = _bar_row({**base, "source": "nse_udiff_bhavcopy"}, fetched_at=fetched_at)
+    sec_only = _bar_row({**base, "source": "sec_bhavdata"}, fetched_at=fetched_at)
+
+    assert primary["ohlc_source_rank"] == PRIMARY_BHAVCOPY_SOURCE_RANK
+    assert primary["quality_flags"] == []
+    assert sec_only["ohlc_source_rank"] == SEC_BHAVDATA_OHLC_SOURCE_RANK
+    assert "PRIMARY_BHAVCOPY_OHLC_MISSING" in sec_only["quality_flags"]
+
+
+def test_download_verification_respects_product_start_and_exchange_sessions(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    bhav_path = tmp_path / "bhav.zip"
+    with zipfile.ZipFile(bhav_path, "w") as archive:
+        archive.writestr("bhav.csv", "symbol,close\nRELIANCE,100\n")
+    targets = [
+        DownloadTarget(date(2019, 8, 22), ("fixture",), bhav_path, "bhavcopy", "zip"),
+        DownloadTarget(date(2019, 8, 22), ("fixture",), tmp_path / "sec-before.csv", "sec_bhavdata", "csv"),
+        DownloadTarget(date(2019, 8, 23), ("fixture",), tmp_path / "sec-no-session.csv", "sec_bhavdata", "csv"),
+    ]
+    monkeypatch.setattr(pipeline_module, "_build_targets", lambda *_args: targets)
+    args = type("Args", (), {"start": "2019-08-22", "end": "2019-08-23"})()
+
+    result = verify_download_stage(args, tmp_path, max_missing_percent=0.0)
+
+    sec = result["kinds"]["sec_bhavdata"]
+    assert sec["requested"] == 2
+    assert sec["applicable"] == 0
+    assert sec["out_of_scope"] == 2
 
 
 def test_sec_bhavdata_parser_accepts_xlsx_payload_with_csv_name(tmp_path: Path) -> None:
@@ -286,6 +328,24 @@ def test_database_import_resumes_after_a_committed_batch(tmp_path: Path) -> None
     # A complete rerun is an idempotent upsert, not a duplicate insert.
     import_bhavcopy_price_store(engine, price_path, batch_size=2)
     assert verify_database_import(engine, price_path)["database_price_rows"] == 2
+    engine.dispose()
+
+
+def test_sec_only_import_creates_quality_flag_and_aggregate_audit(tmp_path: Path) -> None:
+    price_path = tmp_path / "sec-only.parquet"
+    frame = _price_frame().iloc[:1].copy()
+    frame["source"] = "sec_bhavdata"
+    frame.to_parquet(price_path, index=False)
+    engine = _temp_engine(tmp_path)
+
+    result = import_bhavcopy_price_store(engine, price_path, batch_size=10)
+
+    assert result["quality_flagged"] == 1
+    with engine.connect() as connection:
+        row = connection.execute(select(PriceBar.ohlc_source_rank, PriceBar.quality_flags)).one()
+        assert row.ohlc_source_rank == SEC_BHAVDATA_OHLC_SOURCE_RANK
+        assert "PRIMARY_BHAVCOPY_OHLC_MISSING" in row.quality_flags
+        assert connection.scalar(select(func.count()).select_from(QualityAudit)) == 1
     engine.dispose()
 
 

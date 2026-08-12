@@ -168,7 +168,7 @@ class ExaFeederAndLocatorTests(unittest.TestCase):
             "investment_research.xmaf.connectors.feeders.exa.datetime"
         ) as mocked_datetime:
             mocked_datetime.now.return_value = NOW
-            signals = feeder._fetch(IngestionRequest(ticker="RELIANCE.NS", lookback_days=7))
+            signals = feeder._fetch(IngestionRequest(ticker="RELIANCE.NS", as_of=NOW, lookback_days=7))
 
         self.assertEqual(len(signals), 1)
         self.assertEqual(signals[0].source_name, "exa")

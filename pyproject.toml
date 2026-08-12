@@ -53,6 +53,7 @@ investment-research-prepare-phase-panel = "investment_research.models.fundamenta
 investment-research-ownership-promotion = "investment_research.models.fundamental.ownership_promotion:main"
 investment-research-india-data = "investment_research.data.ingestion.india_pipeline:main"
 investment-research-india-provider = "investment_research.data.ingestion.india_provider_cli:main"
+investment-research-india-ops = "investment_research.data.ingestion.scheduler:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

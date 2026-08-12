@@ -46,6 +46,17 @@ class IndiaDataSettings:
     screener_refresh_seconds: int = 120
     timeout_seconds: float = 20.0
     raw_payload_ttl_days: int = 180
+    post_close_buffer_minutes: int = 30
+    post_close_ltp_verified: bool = False
+    supplementary_exa_enabled: bool = False
+    supplementary_exa_lookback_days: int = 14
+    rbi_macro_url: str = ""
+    rbi_macro_refresh_hours: int = 24
+    nse_index_backfill_days: int = 520
+    # One initial run can cover roughly one trading year. Subsequent runs only
+    # request missing weekdays, so this ceiling is a bootstrap guard rather than
+    # a recurring call budget.
+    nse_index_max_calls_per_run: int = 260
 
     @property
     def indian_api_available(self) -> bool:
@@ -86,6 +97,40 @@ def load_india_data_settings(environ: Mapping[str, str] | None = None) -> IndiaD
         raw_payload_ttl_days=_integer_value(
             env.get("INDIA_RAW_PAYLOAD_TTL_DAYS", "180"),
             name="INDIA_RAW_PAYLOAD_TTL_DAYS",
+            minimum=1,
+        ),
+        post_close_buffer_minutes=_integer_value(
+            env.get("INDIA_POST_CLOSE_BUFFER_MINUTES", "30"),
+            name="INDIA_POST_CLOSE_BUFFER_MINUTES",
+            minimum=0,
+        ),
+        post_close_ltp_verified=_bool_value(
+            env.get("INDIAN_API_POST_CLOSE_LTP_VERIFIED", "0"),
+            name="INDIAN_API_POST_CLOSE_LTP_VERIFIED",
+        ),
+        supplementary_exa_enabled=_bool_value(
+            env.get("INVESTMENT_RESEARCH_ENABLE_EXA", "0"),
+            name="INVESTMENT_RESEARCH_ENABLE_EXA",
+        ),
+        supplementary_exa_lookback_days=_integer_value(
+            env.get("INDIA_EXA_LOOKBACK_DAYS", "14"),
+            name="INDIA_EXA_LOOKBACK_DAYS",
+            minimum=1,
+        ),
+        rbi_macro_url=str(env.get("INDIA_RBI_MACRO_URL", "")).strip(),
+        rbi_macro_refresh_hours=_integer_value(
+            env.get("INDIA_RBI_MACRO_REFRESH_HOURS", "24"),
+            name="INDIA_RBI_MACRO_REFRESH_HOURS",
+            minimum=1,
+        ),
+        nse_index_backfill_days=_integer_value(
+            env.get("INDIA_NSE_INDEX_BACKFILL_DAYS", "520"),
+            name="INDIA_NSE_INDEX_BACKFILL_DAYS",
+            minimum=126,
+        ),
+        nse_index_max_calls_per_run=_integer_value(
+            env.get("INDIA_NSE_INDEX_MAX_CALLS_PER_RUN", "260"),
+            name="INDIA_NSE_INDEX_MAX_CALLS_PER_RUN",
             minimum=1,
         ),
     )

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -16,7 +16,7 @@ from investment_research.config.storage import StorageSettings, sqlite_database_
 from investment_research.data.market_screener import screen_stocks, screener_metadata, stock_history
 from investment_research.data.store.engine import build_engine, create_schema
 from investment_research.data.store.records import PriceBarRecord, SymbolRecord
-from investment_research.data.store.repositories import PriceRepository, SymbolRepository
+from investment_research.data.store.repositories import PriceRepository, ScreenerRepository, SymbolRepository
 
 
 def _engine(tmp_path: Path):
@@ -71,6 +71,9 @@ def _engine(tmp_path: Path):
                 )
             )
     PriceRepository(engine).upsert_bars(records)
+    ScreenerRepository(engine).materialize(
+        snapshot_at=datetime.now(timezone.utc)
+    )
     return engine
 
 
@@ -120,3 +123,17 @@ def test_screener_api_uses_configured_database(tmp_path: Path, monkeypatch: pyte
 
     invalid_period = client.get("/api/india/stocks/RELIANCE/history?period=2y")
     assert invalid_period.status_code == 422
+
+    cached = client.get("/api/screener?sector=Energy&min_price=1000")
+    assert cached.status_code == 200
+    assert cached.json()["items"][0]["symbol"] == "RELIANCE"
+    assert cached.json()["items"][0]["stale"] is True
+
+    detail = client.get("/api/screener/RELIANCE.NS")
+    assert detail.status_code == 200
+    assert detail.json()["symbol"] == "RELIANCE"
+
+    metadata = client.get("/api/screener/metadata")
+    assert metadata.status_code == 200
+    snapshot_at = datetime.fromisoformat(metadata.json()["snapshot_at"])
+    assert datetime.now(timezone.utc) - snapshot_at < timedelta(minutes=1)

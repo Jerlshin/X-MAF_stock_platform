@@ -151,7 +151,7 @@ class IndiaLiveFeatureTests(unittest.TestCase):
             [100.0 + ticker_offset + index_value * 0.25 for index_value in range(len(index))],
             index=index,
         )
-        return pd.DataFrame(
+        frame = pd.DataFrame(
             {
                 "Close": close,
                 "Adj Close": close,
@@ -159,6 +159,8 @@ class IndiaLiveFeatureTests(unittest.TestCase):
             },
             index=index,
         )
+        frame.attrs["price_source"] = "fixture_price_repository"
+        return frame
 
     @staticmethod
     def _reference_frame(as_of: str) -> pd.DataFrame:
@@ -193,6 +195,20 @@ class IndiaLiveFeatureTests(unittest.TestCase):
         self.assertTrue(result.frame["avg_delivery_qty_3m"].isna().all())
         self.assertTrue(result.frame["avg_delivery_pct_3m"].isna().all())
         self.assertTrue(result.frame["price_momentum_1m_sector_percentile"].notna().all())
+        self.assertEqual(result.frame.iloc[0]["price_source"], "fixture_price_repository")
+
+    def test_india_live_price_builder_requires_explicit_loader(self):
+        as_of = today_iso()
+        snapshot = dated_snapshot("RELIANCE.NS", "Energy", as_of)
+        snapshot.market = "INDIA"
+
+        with self.assertRaisesRegex(ValueError, "repository-backed price_history_loader"):
+            build_live_india_model_frame(
+                [snapshot],
+                requested_tickers=["RELIANCE.NS"],
+                as_of_date=as_of,
+                reference_frame=self._reference_frame(as_of),
+            )
 
     def test_india_live_price_builder_rejects_stale_history(self):
         as_of = today_iso()
@@ -480,7 +496,7 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir, patch(
             "investment_research.orchestration.live_runner.build_live_india_model_frame",
             return_value=live,
-        ):
+        ) as mocked_builder:
             resolution = resolve_model_feature_frame(
                 snapshots=[snapshot],
                 tickers=["RELIANCE.NS"],
@@ -493,6 +509,7 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
         self.assertEqual(resolution.source, "live")
         self.assertIsNotNone(resolution.frame)
         self.assertTrue(resolution.safety.allowed)
+        self.assertTrue(callable(mocked_builder.call_args.kwargs["price_history_loader"]))
 
 
 if __name__ == "__main__":

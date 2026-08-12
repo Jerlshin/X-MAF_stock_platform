@@ -56,6 +56,7 @@ from investment_research.data.model_integrity import (
     assess_runtime_model_frame,
     load_model_safety_policy,
 )
+from investment_research.data.ingestion.coverage import IndiaCoverageReport
 from investment_research.orchestration.reports.view_models import normalize_report_audience
 from investment_research.paths import (
     CACHE_ROOT,
@@ -238,6 +239,96 @@ class LivePipelineResult:
 def _compact_error(exc: Exception, limit: int = 140) -> str:
     text = " ".join(str(exc).split())
     return text[: limit - 3].rstrip() + "..." if len(text) > limit else text
+
+
+def _known_by_datetime(value: str | None) -> datetime:
+    text = str(value or date.today().isoformat()).strip()
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        if parsed.date() == date.today():
+            return datetime.now(timezone.utc)
+        parsed = parsed.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def prepare_india_coverage(
+    tickers: list[str],
+    *,
+    as_of_date: str,
+    horizon: str,
+    refresh: bool,
+    include_macro: bool = True,
+    coordinator: Any | None = None,
+) -> IndiaCoverageReport:
+    """Run the India preflight before any graph input loader."""
+
+    settings = getattr(coordinator, "settings", None)
+    if coordinator is None:
+        from investment_research.config.india_data import load_india_data_settings
+        from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
+        from investment_research.data.ingestion.india_pipeline import ensure_database_schema
+        from investment_research.data.providers.india.indianapi_client import IndianApiClient
+        from investment_research.data.store.engine import get_engine
+        from investment_research.data.store.repositories.lineage import RawPayloadRepository
+
+        engine = get_engine()
+        ensure_database_schema(engine)
+        settings = load_india_data_settings()
+        client = (
+            IndianApiClient(settings, raw_payload_repository=RawPayloadRepository(engine))
+            if refresh and settings.indian_api_available and str(as_of_date)[:10] == date.today().isoformat()
+            else None
+        )
+        coordinator = IndiaIngestionCoordinator(engine=engine, client=client, settings=settings)
+    requirements = {
+        "daily_bars", "fundamentals", "ownership", "company_evidence",
+        "transcripts", "regime_indices",
+    }
+    if include_macro:
+        requirements.add("regime_macro")
+    report = coordinator.ensure_coverage(
+        tickers,
+        _known_by_datetime(as_of_date),
+        horizon,
+        requirements,
+        refresh,
+    )
+    if settings is not None and settings.supplementary_exa_enabled:
+        if refresh:
+            try:
+                from investment_research.data.ingestion.india_web_evidence import (
+                    IndiaWebEvidenceIngestor,
+                )
+
+                statuses = IndiaWebEvidenceIngestor(
+                    repository=coordinator.evidence,
+                ).refresh(
+                    tickers,
+                    as_of=_known_by_datetime(as_of_date),
+                    lookback_days=settings.supplementary_exa_lookback_days,
+                )
+                report.supplementary_sources["exa"] = {
+                    "status": "completed",
+                    "tickers": {
+                        ticker: status.as_dict() for ticker, status in sorted(statuses.items())
+                    },
+                }
+            except Exception as exc:
+                report.supplementary_sources["exa"] = {
+                    "status": "error",
+                    "reason": _compact_error(exc),
+                }
+        else:
+            report.supplementary_sources["exa"] = {
+                "status": "cache_only",
+                "reason": "historical or refresh-disabled run; normalized stored evidence is reused",
+            }
+    else:
+        report.supplementary_sources["exa"] = {
+            "status": "disabled",
+            "reason": "INVESTMENT_RESEARCH_ENABLE_EXA is not enabled",
+        }
+    return report
 
 
 def _slug(value: str) -> str:
@@ -476,6 +567,18 @@ def load_fundamental_snapshots(
     """Fetch live fundamentals when requested, falling back to cached snapshots."""
 
     store = SnapshotStore(str(db_path))
+    repository_snapshots: dict[str, FundamentalSnapshot] = {}
+    if str(market).strip().upper() == "INDIA":
+        try:
+            from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
+
+            known_by = _known_by_datetime(as_of_date)
+            repository_snapshots = {
+                item.ticker: item
+                for item in IndiaFundamentalAdapter().snapshots(tickers, known_by=known_by)
+            }
+        except Exception:
+            repository_snapshots = {}
     screener_store = None
     if str(market).strip().upper() == "INDIA" and Path(screener_import_db_path).exists():
         screener_store = ScreenerImportStore(screener_import_db_path)
@@ -503,10 +606,13 @@ def load_fundamental_snapshots(
     errors: dict[str, list[str]] = {}
 
     for ticker in tickers:
-        snapshot: FundamentalSnapshot | None = None
+        snapshot: FundamentalSnapshot | None = repository_snapshots.get(ticker)
+        repository_loaded = snapshot is not None
         fetch_error: str | None = None
+        if repository_loaded:
+            status[ticker] = f"india_store:{snapshot.as_of_date}"
 
-        if refresh_data:
+        if refresh_data and snapshot is None:
             try:
                 snapshot = ingestion.fetch_snapshot(
                     ticker,
@@ -522,6 +628,7 @@ def load_fundamental_snapshots(
         if (
             refresh_data
             and fmp_ingestion is not None
+            and not repository_loaded
             and (snapshot is None or fmp_fallback_needed(snapshot))
         ):
             try:
@@ -625,9 +732,42 @@ def load_regime_market_data(
     unavailable. Its rate and macro-growth regimes remain UNKNOWN instead.
     """
 
+    normalized_market = normalize_market(market)
+    if normalized_market == "INDIA":
+        try:
+            from investment_research.data.adapters.india_regime import IndiaRegimeAdapter
+
+            stored = IndiaRegimeAdapter().load(
+                known_by=_known_by_datetime(as_of_date),
+                include_macro=include_macro,
+            )
+            if stored is not None and _market_data_usable(stored, require_macro=False):
+                return stored
+            return RegimeMarketData(
+                price_frame=pd.DataFrame(),
+                vix_frame=pd.DataFrame(),
+                macro_frame=None,
+                source_status={
+                    "benchmark": "missing:india_store",
+                    "volatility": "missing:india_store",
+                    "macro": "missing:rbi_dbie" if include_macro else "disabled:caller",
+                },
+            )
+        except Exception as exc:
+            reason = _compact_error(exc)
+            return RegimeMarketData(
+                price_frame=pd.DataFrame(),
+                vix_frame=pd.DataFrame(),
+                macro_frame=None,
+                source_status={
+                    "benchmark": f"error:india_store:{reason}",
+                    "volatility": f"error:india_store:{reason}",
+                    "macro": f"error:india_store:{reason}" if include_macro else "disabled:caller",
+                },
+            )
+
     # For latest runs, let MarketDataService use its default end-date convention.
     service_as_of = None if as_of_date in (None, "", date.today().isoformat()) else as_of_date
-    normalized_market = normalize_market(market)
     require_macro = bool(include_macro and normalized_market == "US")
 
     if refresh_data:
@@ -824,6 +964,10 @@ def resolve_model_feature_frame(
         ownership_store = OwnershipStore(ownership_db_path)
     if use_live_features and config.market == "INDIA":
         try:
+            from investment_research.data.adapters.india_price_history import (
+                IndiaPriceHistoryAdapter,
+            )
+
             # Phase 4 makes India snapshot-derivable for fundamentals even
             # though its currently promoted contract is price-only. Use the
             # market-wide cache reader, which does not reject India based on
@@ -835,11 +979,19 @@ def resolve_model_feature_frame(
                 as_of_date=as_of_date,
             )
             universe = merge_snapshot_universe(snapshots, peers)
+            price_adapter = IndiaPriceHistoryAdapter()
+            known_by = _known_by_datetime(as_of_date)
             live = build_live_india_model_frame(
                 universe,
                 requested_tickers=tickers,
                 as_of_date=as_of_date,
                 ownership_store=ownership_store,
+                price_history_loader=lambda ticker, start, end: price_adapter.history(
+                    ticker,
+                    start,
+                    end,
+                    known_by=known_by,
+                ),
             )
             resolution.diagnostics.extend(f"data:{item}" for item in live.diagnostics)
             if live.is_scorable():
@@ -1003,6 +1155,7 @@ def load_ownership_overlays(
     as_of_date: str,
     db_path: str | Path = DEFAULT_OWNERSHIP_DB_PATH,
     screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
+    market: str = "US",
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """Load filed ownership evidence without performing network retrieval in scoring."""
 
@@ -1015,6 +1168,19 @@ def load_ownership_overlays(
         else None
     )
     for ticker in tickers:
+        if str(market).strip().upper() == "INDIA":
+            try:
+                from investment_research.data.adapters.india_ownership import IndiaOwnershipAdapter
+
+                repository_overlay = IndiaOwnershipAdapter().overlay(
+                    ticker, known_by=_known_by_datetime(as_of_date)
+                )
+                if repository_overlay.has_evidence:
+                    overlays[ticker] = repository_overlay
+                    status[ticker] = "loaded:india_store"
+                    continue
+            except Exception:
+                pass
         overlay = build_ownership_overlay(store, ticker, as_of_date)
         used_import = False
         if import_store is not None and overlay.latest_filing_date is None:
@@ -1142,6 +1308,7 @@ def run_live_pipeline(
     label_history_db_path: str | Path | None = None,
     material_events: dict[str, str] | None = None,
     report_audience: str = "retail",
+    india_coordinator: Any | None = None,
 ) -> LivePipelineResult:
     """Run ingestion, analysis, combination, and report generation."""
 
@@ -1230,13 +1397,27 @@ def run_live_pipeline(
         raise ValueError("sentiment_lookback_days must be between 1 and 30.")
 
     resolved_as_of = as_of_date or date.today().isoformat()
+    # Current providers must never leak into a historical decision boundary,
+    # even when a caller accidentally leaves refresh_data=True.
+    runtime_refresh = bool(refresh_data and str(resolved_as_of)[:10] == date.today().isoformat())
     run_id = _make_run_id(normalized_tickers)
+
+    india_coverage: IndiaCoverageReport | None = None
+    if normalized_market == "INDIA":
+        india_coverage = prepare_india_coverage(
+            normalized_tickers,
+            as_of_date=resolved_as_of,
+            horizon=horizon,
+            refresh=runtime_refresh,
+            include_macro=include_macro,
+            coordinator=india_coordinator,
+        )
 
     snapshots, fundamental_status, initial_errors = load_fundamental_snapshots(
         normalized_tickers,
         market=normalized_market,
         db_path=db_path,
-        refresh_data=refresh_data,
+        refresh_data=runtime_refresh,
         allow_cache_fallback=allow_cache_fallback,
         screener_import_db_path=screener_import_db_path,
         as_of_date=resolved_as_of,
@@ -1248,12 +1429,12 @@ def run_live_pipeline(
         market=normalized_market,
         as_of_date=resolved_as_of,
         include_macro=include_macro,
-        refresh_data=refresh_data,
+        refresh_data=runtime_refresh,
         allow_cache_fallback=allow_cache_fallback,
     )
 
     ownership_refresh_status: dict[str, str] = {}
-    if normalized_market == "INDIA" and refresh_data:
+    if normalized_market == "INDIA" and runtime_refresh:
         ownership_refresh_status = refresh_india_ownership_data(
             normalized_tickers,
             as_of_date=resolved_as_of,
@@ -1283,6 +1464,7 @@ def run_live_pipeline(
         as_of_date=resolved_as_of,
         db_path=ownership_db_path,
         screener_import_db_path=screener_import_db_path,
+        market=normalized_market,
     )
     for ticker, refresh_status in ownership_refresh_status.items():
         loaded_status = ownership_status.get(ticker, "unavailable")
@@ -1302,6 +1484,20 @@ def run_live_pipeline(
             else LabelPolicyStore()
         )
 
+    text_corpus_stream: dict[str, list[Any]] = {}
+    ingestion_feeder = None
+    if normalized_market == "INDIA":
+        # Indian provider I/O belongs to the pre-graph coordinator. The graph
+        # receives only normalized, PIT-filtered repository evidence.
+        from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
+        from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
+
+        ingestion_feeder = UnifiedDataFeeder(feeders=[IndiaStoredEvidenceFeeder()])
+    elif not runtime_refresh:
+        # Existing US cache formats do not yet expose a repository-only feeder;
+        # an explicit empty corpus is safer than silently calling current APIs.
+        text_corpus_stream = {ticker: [] for ticker in normalized_tickers}
+
     state = {
         "run_id": run_id,
         "as_of_date": resolved_as_of,
@@ -1312,7 +1508,9 @@ def run_live_pipeline(
         "fundamental_peer_snapshots": fundamental_peers,
         "model_feature_frame": model_feature_frame,
         "sentiment_lookback_days": sentiment_lookback_days,
-        "text_corpus_stream": {},
+        "text_corpus_stream": text_corpus_stream,
+        "ingestion_feeder": ingestion_feeder,
+        "refresh_data": runtime_refresh,
         "ownership_overlays": ownership_overlays,
         "ownership_status": ownership_status,
         "regime_price_frame": regime_data.price_frame,
@@ -1326,6 +1524,7 @@ def run_live_pipeline(
         "recommendation_evidence_context": {
             "model_available": model_feature_frame is not None,
             "model_status": model_features.status,
+            "india_coverage": india_coverage.as_dict() if india_coverage is not None else {},
         },
         "diagnostics": diagnostics,
         "errors": initial_errors,
@@ -1352,6 +1551,7 @@ def run_live_pipeline(
         "model_feature_safety": (
             model_features.safety.to_dict() if model_features.safety is not None else None
         ),
+        "india_ingestion": india_coverage.as_dict() if india_coverage is not None else None,
     }
     final_state["source_status"] = source_status
     final_state["report_audience"] = resolved_report_audience

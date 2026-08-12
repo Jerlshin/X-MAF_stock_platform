@@ -228,6 +228,18 @@ class SymbolSyncTests(unittest.TestCase):
         self.assertEqual(report.coverage_percent, 0.0)
         self.assertEqual(report.skipped_reason, "dry run")
 
+    def test_dry_run_lists_only_symbols_still_missing_a_provider_id(self) -> None:
+        """Status must not imply zero coverage once most rows are enriched."""
+
+        client = self._client(_Transport([_Response(200, ALL_STOCKS_PAYLOAD)]))
+        SymbolSyncCoordinator(engine=self.engine, client=client).sync()
+
+        report = sync_symbols(engine=self.engine, client=None, dry_run=True)
+
+        self.assertEqual(report.with_provider_id, 2)
+        self.assertEqual(report.unresolved, ("OLDCO",))
+        self.assertAlmostEqual(report.coverage_percent, 66.67, places=1)
+
     def test_report_serializes_to_json_safe_primitives(self) -> None:
         client = self._client(_Transport([_Response(200, ALL_STOCKS_PAYLOAD)]))
         payload = SymbolSyncCoordinator(engine=self.engine, client=client).sync().as_dict()

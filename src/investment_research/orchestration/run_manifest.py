@@ -28,6 +28,8 @@ from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import 
 
 MANIFEST_SCHEMA_VERSION = "1.0"
 SCORING_INPUT_SCHEMA_VERSION = "1.0"
+MANIFEST_SCHEMA_VERSION_V2 = "2.0"
+SCORING_INPUT_SCHEMA_VERSION_V2 = "2.0"
 SCORE_POLICY_VERSION = "combiner-v2"
 CONFIDENCE_POLICY_VERSION = "confidence-v1"
 LABEL_POLICY_VERSION = "label-stability-v1"
@@ -182,6 +184,33 @@ class RunManifestV1(BaseModel):
         return self
 
 
+class ScoringInputBundleV2(ScoringInputBundleV1):
+    """India-aware scoring bundle; v1 remains readable for old replays."""
+
+    schema_version: Literal["2.0"] = SCORING_INPUT_SCHEMA_VERSION_V2
+    india_coverage: dict[str, Any] = Field(default_factory=dict)
+
+
+class RunManifestV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["2.0"] = MANIFEST_SCHEMA_VERSION_V2
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    source_run_id: str
+    bundle_digest: str
+    expected_scoring_digest: str
+    bundle: ScoringInputBundleV2
+
+    @model_validator(mode="after")
+    def _verify_bundle_digest(self) -> "RunManifestV2":
+        actual = content_digest(self.bundle.model_dump(mode="json"))
+        if actual != self.bundle_digest:
+            raise ValueError(
+                f"manifest bundle digest mismatch: expected {self.bundle_digest}, got {actual}"
+            )
+        return self
+
+
 def _model_payload(value: Any) -> dict[str, Any]:
     payload = _jsonable(value)
     return dict(payload) if isinstance(payload, dict) else {"value": payload}
@@ -279,7 +308,7 @@ def build_manifest(
     state: dict[str, Any],
     *,
     source_status: dict[str, Any],
-) -> RunManifestV1:
+) -> RunManifestV2:
     component_hashes = {
         ticker: component_hashes_for_ticker(state, ticker)
         for ticker in state.get("tickers", []) or []
@@ -291,7 +320,7 @@ def build_manifest(
         str(getattr(item, "ticker", "")): item
         for item in state.get("combined_recommendations", []) or []
     }
-    bundle = ScoringInputBundleV1(
+    bundle = ScoringInputBundleV2(
         as_of_date=str(state.get("as_of_date") or ""),
         market=str(state.get("market") or ""),
         horizon=str(state.get("horizon") or ""),
@@ -355,9 +384,10 @@ def build_manifest(
             }
             for ticker, item in recommendations.items()
         },
+        india_coverage=_jsonable(source_status.get("india_ingestion") or {}),
     )
     bundle_payload = bundle.model_dump(mode="json")
-    return RunManifestV1(
+    return RunManifestV2(
         source_run_id=str(state.get("run_id") or ""),
         bundle_digest=content_digest(bundle_payload),
         expected_scoring_digest=content_digest(canonical_scoring_payload(state)),
@@ -366,7 +396,7 @@ def build_manifest(
 
 
 def save_manifest(
-    manifest: RunManifestV1,
+    manifest: RunManifestV1 | RunManifestV2,
     path: str | Path | None = None,
 ) -> Path:
     output = (
@@ -389,9 +419,11 @@ def save_manifest(
     return output
 
 
-def load_manifest(path: str | Path) -> RunManifestV1:
+def load_manifest(path: str | Path) -> RunManifestV1 | RunManifestV2:
     payload = json.loads(Path(path).expanduser().resolve().read_text(encoding="utf-8"))
-    return RunManifestV1.model_validate(payload)
+    if str(payload.get("schema_version") or "1.0") == "1.0":
+        return RunManifestV1.model_validate(payload)
+    return RunManifestV2.model_validate(payload)
 
 
 def _fundamental_output_from_payload(payload: dict[str, Any]) -> FundamentalAgentOutput:
@@ -405,9 +437,9 @@ def _fundamental_output_from_payload(payload: dict[str, Any]) -> FundamentalAgen
     return FundamentalAgentOutput(**values)
 
 
-def state_from_manifest(manifest: RunManifestV1, *, run_id: str) -> dict[str, Any]:
+def state_from_manifest(manifest: RunManifestV1 | RunManifestV2, *, run_id: str) -> dict[str, Any]:
     bundle = manifest.bundle
-    return {
+    state = {
         "run_id": run_id,
         "as_of_date": bundle.as_of_date,
         "horizon": bundle.horizon,
@@ -467,3 +499,6 @@ def state_from_manifest(manifest: RunManifestV1, *, run_id: str) -> dict[str, An
         ],
         "errors": {},
     }
+    if isinstance(bundle, ScoringInputBundleV2):
+        state["india_coverage"] = dict(bundle.india_coverage)
+    return state

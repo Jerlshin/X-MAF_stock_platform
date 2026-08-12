@@ -252,6 +252,7 @@ def synthesize_narrative(
     all_anchors: List[EvidenceAnchor],
     all_drivers: List[NarrativeDriver],
     timeout: float = _NARRATIVE_TIMEOUT,
+    allow_llm: bool = True,
 ) -> InterpretabilityNarrative:
     """Generate a grounded plain-English narrative for the SentimentAlphaFactor.
 
@@ -293,7 +294,7 @@ def synthesize_narrative(
     plain_english: Optional[str] = None
     used_llm = False
 
-    if _NARRATIVE_TEMPLATE and all_anchors:
+    if allow_llm and _NARRATIVE_TEMPLATE and all_anchors:
         prompt = _build_narrative_prompt(
             ticker=ticker,
             composite_score=composite_score,

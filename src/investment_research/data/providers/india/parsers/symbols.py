@@ -90,6 +90,10 @@ class SymbolParseResult:
     records: tuple[SymbolRecord, ...]
     warnings: tuple[str, ...]
     skipped: int = 0
+    #: Entries that are real listings but carry no NSE code. Both surfaces
+    #: include BSE-only companies; excluding them is correct for an NSE store
+    #: and is not a parse failure, so they are counted rather than warned about.
+    bse_only: int = 0
 
 
 def _iter_entries(payload: Any) -> Iterable[Mapping[str, Any]]:
@@ -138,15 +142,28 @@ def parse_symbol_directory(payload: Any, *, source_endpoint: str) -> SymbolParse
     warnings: list[str] = []
     seen: set[str] = set()
     skipped = 0
+    bse_only = 0
 
     for index, entry in enumerate(_iter_entries(payload)):
+        # ``/static/all_stocks.json`` uses hyphenated keys (``nse-code``,
+        # ``bse-code``); ``/industry_search`` uses camelCase. Both are matched
+        # here so neither surface needs its own reader.
         nse_symbol = _symbol_text(
-            _first(entry, "exchangeCodeNsi", "nseSymbol", "nse_symbol", "symbol", "tickerId", "ticker")
+            _first(
+                entry,
+                "exchangeCodeNsi", "nse-code", "nseCode", "nseSymbol", "nse_symbol",
+                "symbol", "tickerId", "ticker",
+            )
         )
         if not nse_symbol:
-            ric = _first(entry, "nseRic")
-            nse_symbol = _symbol_text(ric)
+            nse_symbol = _symbol_text(_first(entry, "nseRic"))
         if not nse_symbol:
+            # A listing with a BSE code but no NSE code is a BSE-only company,
+            # not a malformed entry. Out of scope for an NSE store, so counted
+            # quietly instead of filling the warning budget.
+            if _first(entry, "exchangeCodeBse", "bse-code", "bseCode", "bse_code", "bseRic"):
+                bse_only += 1
+                continue
             skipped += 1
             if len(warnings) < 20:
                 warnings.append(f"{source_endpoint}[{index}]: no resolvable NSE symbol; entry skipped")
@@ -157,7 +174,7 @@ def parse_symbol_directory(payload: Any, *, source_endpoint: str) -> SymbolParse
 
         common_name = _first(entry, "commonName", "common_name", "companyName", "company_name", "name")
         company_name = _first(entry, "companyName", "company_name", "commonName", "name")
-        bse_code = _first(entry, "exchangeCodeBse", "bseCode", "bse_code")
+        bse_code = _first(entry, "exchangeCodeBse", "bse-code", "bseCode", "bse_code")
         isin = _first(entry, "isin", "ISIN").upper() or None
         provider_id = _first(entry, "id", "stockId", "stock_id", "tickerId")
 
@@ -177,9 +194,17 @@ def parse_symbol_directory(payload: Any, *, source_endpoint: str) -> SymbolParse
         )
 
     if not records and payload is not None:
-        warnings.append(f"{source_endpoint}: payload contained no usable symbol entries")
+        detail = f" ({bse_only} BSE-only entries excluded)" if bse_only else ""
+        warnings.append(f"{source_endpoint}: payload contained no usable symbol entries{detail}")
+    elif bse_only:
+        warnings.append(f"{source_endpoint}: excluded {bse_only} BSE-only listings")
 
-    return SymbolParseResult(records=tuple(records), warnings=tuple(warnings), skipped=skipped)
+    return SymbolParseResult(
+        records=tuple(records),
+        warnings=tuple(warnings),
+        skipped=skipped,
+        bse_only=bse_only,
+    )
 
 
 def parse_industry_search(payload: Any) -> SymbolParseResult:

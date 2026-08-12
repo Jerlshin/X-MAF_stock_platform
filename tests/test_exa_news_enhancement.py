@@ -551,7 +551,7 @@ class FeederReadThroughTests(unittest.TestCase):
             {"requestId": "req", "costDollars": {"total": 0.007}, "results": [exa_item()]}
         )
         feeder = self._feeder(session)
-        request = IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=7)
+        request = IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=7)
         with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
             mocked.now.return_value = NOW
             first = feeder.safe_fetch(request)
@@ -575,11 +575,11 @@ class FeederReadThroughTests(unittest.TestCase):
         feeder = self._feeder(session)
         with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
             mocked.now.return_value = NOW
-            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=7)), [])
+            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=7)), [])
             self.assertEqual(len(session.calls), 2)
-            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=7)), [])
+            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=7)), [])
             self.assertEqual(len(session.calls), 2)
-            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=14)), [])
+            self.assertEqual(feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=14)), [])
         self.assertEqual(len(session.calls), 3)
 
     def test_budget_exhaustion_partial_completion_and_missing_key_cache(self):
@@ -589,7 +589,7 @@ class FeederReadThroughTests(unittest.TestCase):
         feeder = self._feeder(session, budget=0.01)
         with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
             mocked.now.return_value = NOW
-            signals = feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=7))
+            signals = feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=7))
         self.assertEqual(len(session.calls), 1)
         self.assertEqual(len(signals), 1)
         self.assertEqual(feeder.last_fetch_status["status"], "budget-exhausted")
@@ -597,7 +597,7 @@ class FeederReadThroughTests(unittest.TestCase):
         offline = self._feeder(FakeSession({}), api_key="")
         with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
             mocked.now.return_value = NOW
-            cached = offline.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", lookback_days=7))
+            cached = offline.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW, lookback_days=7))
         self.assertEqual(len(cached), 1)
         self.assertEqual(offline.last_fetch_status["status"], "disabled")
         self.assertIn("cached evidence", offline.last_fetch_status["reason"])
@@ -623,13 +623,13 @@ class FeederReadThroughTests(unittest.TestCase):
             seen_at=NOW - timedelta(hours=1),
         )
         disabled = self._feeder(FakeSession({}), enabled=False)
-        self.assertEqual(disabled.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS")), [])
+        self.assertEqual(disabled.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW)), [])
         self.assertEqual(disabled.last_fetch_status["status"], "disabled")
 
         failing = self._feeder(FakeSession(error=requests.Timeout("timeout")))
         with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
             mocked.now.return_value = NOW
-            cached = failing.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS"))
+            cached = failing.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW))
         self.assertEqual(len(cached), 1)
         self.assertEqual(failing.last_fetch_status["status"], "error")
 
@@ -655,7 +655,7 @@ class FeederReadThroughTests(unittest.TestCase):
             with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
                 mocked.now.return_value = NOW
                 self.assertEqual(
-                    feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS")),
+                    feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW)),
                     [],
                 )
         self.assertEqual(len(session.calls), 0)
@@ -670,7 +670,7 @@ class FeederReadThroughTests(unittest.TestCase):
             with patch("investment_research.xmaf.connectors.feeders.exa.datetime") as mocked:
                 mocked.now.return_value = NOW
                 self.assertEqual(
-                    feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS")),
+                    feeder.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW)),
                     [],
                 )
         self.assertEqual(len(session.calls), 0)
@@ -682,7 +682,7 @@ class FeederReadThroughTests(unittest.TestCase):
             db_path=self.tempdir.name,
         )
         self.assertEqual(
-            unwritable.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS")),
+            unwritable.safe_fetch(IngestionRequest(ticker="AARTIPHARM.NS", as_of=NOW)),
             [],
         )
         self.assertEqual(unwritable.last_fetch_status["status"], "error")

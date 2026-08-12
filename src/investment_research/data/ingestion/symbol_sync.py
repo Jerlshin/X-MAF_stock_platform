@@ -50,6 +50,7 @@ from investment_research.data.store.engine import get_engine, session_scope
 from investment_research.data.store.models import Symbol
 from investment_research.data.store.records import SymbolRecord
 from investment_research.data.store.repositories.operations import OperationsRepository
+from investment_research.data.store.repositories.lineage import RawPayloadRepository
 from investment_research.data.store.repositories.symbols import SymbolRepository
 
 
@@ -119,6 +120,21 @@ def _provider_id_count(engine: Engine) -> int:
         return len(list(session.scalars(select(Symbol.symbol).where(Symbol.indian_api_id.is_not(None)))))
 
 
+def _symbols_without_provider_id(engine: Engine) -> tuple[str, ...]:
+    """Symbols the provider has not described yet.
+
+    Used when no sync ran this invocation (status/dry run). Reporting every known
+    symbol there would imply zero coverage even when most rows are enriched.
+    """
+
+    with session_scope(engine) as session:
+        return tuple(
+            session.scalars(
+                select(Symbol.symbol).where(Symbol.indian_api_id.is_(None)).order_by(Symbol.symbol)
+            )
+        )
+
+
 def _existing_records(engine: Engine, symbols: Iterable[str]) -> dict[str, SymbolRecord]:
     repository = SymbolRepository(engine)
     found: dict[str, SymbolRecord] = {}
@@ -144,6 +160,8 @@ class SymbolSyncCoordinator:
         self.client = client
         self.symbols = symbols or SymbolRepository(self.engine)
         self.operations = operations or OperationsRepository(self.engine)
+        if self.client is not None and self.client.raw_payload_repository is None:
+            self.client.raw_payload_repository = RawPayloadRepository(self.engine)
 
     # -- fetching --------------------------------------------------------
 
@@ -203,7 +221,7 @@ class SymbolSyncCoordinator:
 
         if dry_run or self.client is None or not self.client.available:
             report.with_provider_id = _provider_id_count(self.engine)
-            report.unresolved = tuple(known)
+            report.unresolved = _symbols_without_provider_id(self.engine)
             report.skipped_reason = (
                 "dry run" if dry_run else "IndianAPI unavailable (kill switch off or key missing)"
             )

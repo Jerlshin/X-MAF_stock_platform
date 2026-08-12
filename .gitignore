@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 
 runtime/cache/**
+runtime/backups/**
 runtime/logs/**
 runtime/reports/**
 !runtime/cache/.gitkeep
@@ -20,4 +21,3 @@ artifacts/**
 !artifacts/**/
 !artifacts/**/.gitkeep
 !artifacts/README.md
-

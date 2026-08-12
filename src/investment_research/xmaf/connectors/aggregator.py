@@ -14,6 +14,7 @@ from .feeders import (
     YFinanceNewsFeeder,
 )
 from .feeders.base import BaseFeeder
+from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ class UnifiedDataFeeder:
             ExaNewsFeeder(),
             RedditSocialFeeder(),
             FMPTranscriptFeeder(),
+            IndiaStoredEvidenceFeeder(),
         ]
         self.last_source_status: Dict[str, dict] = {}
 
@@ -80,6 +82,11 @@ class UnifiedDataFeeder:
                     "status": "skipped",
                     "count": 0,
                     "reason": "market_not_supported_for_india_symbol",
+                }
+                continue
+            if market != "INDIA" and feeder.source_name == "indianapi_store":
+                self.last_source_status[feeder.source_name] = {
+                    "status": "skipped", "count": 0, "reason": "india_store_not_used_for_us_symbol",
                 }
                 continue
             # safe_fetch never raises — a dead source degrades to [].

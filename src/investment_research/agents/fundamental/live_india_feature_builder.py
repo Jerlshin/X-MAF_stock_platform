@@ -84,7 +84,7 @@ def _reference_universe(
         if eligible.empty:
             return pd.DataFrame(columns=["ticker", "sector"]), None
         source_date = pd.Timestamp(eligible["rebalance_date"].max()).normalize()
-        frame = eligible.loc[eligible["rebalance_date"].eq(source_date)]
+        frame = eligible.loc[eligible["rebalance_date"].eq(source_date)].copy()
 
     frame["ticker"] = frame["ticker"].map(_normalized_ticker)
     if "sector" not in frame.columns:
@@ -170,10 +170,9 @@ def build_live_india_model_frame(
     """Build and validate fresh India model rows over deterministic sector peers.
 
     Sector membership comes from the latest prepared panel not after the
-    decision date. Prices are fetched through the cached market-data service.
-    Delivery features stay explicitly unavailable because yfinance does not
-    provide NSE deliverable quantity/percentage; the remaining 52/54 fields
-    still clear the runtime coverage threshold when the peer group is valid.
+    decision date. Production callers inject the PIT-filtered India price
+    repository loader. ``market_data_service`` is retained only as an explicit
+    external fallback for callers that deliberately opt into it.
     """
 
     decision = pd.Timestamp(as_of_date).normalize()
@@ -196,9 +195,15 @@ def build_live_india_model_frame(
         peers_per_sector=peers_per_sector,
     )
 
+    default_price_source = "injected_price_history"
     if price_history_loader is None:
-        service = market_data_service or MarketDataService()
-        price_history_loader = service.fetch_price_history
+        if market_data_service is None:
+            raise ValueError(
+                "India live model features require a repository-backed "
+                "price_history_loader"
+            )
+        price_history_loader = market_data_service.fetch_price_history
+        default_price_source = "market_data_service_explicit_fallback"
 
     start = (decision - pd.Timedelta(days=DEFAULT_PRICE_LOOKBACK_DAYS)).date().isoformat()
     # yfinance's end is exclusive; one extra day includes the decision date.
@@ -210,6 +215,7 @@ def build_live_india_model_frame(
     for ticker in universe:
         try:
             history = price_history_loader(ticker, start, end)
+            price_source = str(history.attrs.get("price_source") or default_price_source)
             snapshot = compute_price_feature_snapshot(
                 normalize_external_price_history(history),
                 decision,
@@ -258,7 +264,7 @@ def build_live_india_model_frame(
                 "price_feature_as_of_date": snapshot.as_of_date,
                 "price_adjustment_status": snapshot.adjustment_status,
                 "sector_reference_date": reference_date,
-                "price_source": "yfinance_cached_market_data",
+                "price_source": price_source,
                 **snapshot.features,
             }
         )

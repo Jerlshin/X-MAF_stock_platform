@@ -39,6 +39,7 @@ from investment_research.data.providers.base import (
     RateLimitedError,
 )
 from investment_research.data.store.base import utc_now
+from investment_research.data.store.repositories.lineage import RawPayloadRepository
 
 
 log = logging.getLogger(__name__)
@@ -156,6 +157,7 @@ class ApiResponse:
     attempts: int
     quota: dict[str, str] = field(default_factory=dict)
     raw_path: Path | None = None
+    raw_payload_id: str | None = None
 
 
 class IndianApiClient:
@@ -172,6 +174,7 @@ class IndianApiClient:
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
+        raw_payload_repository: RawPayloadRepository | None = None,
     ) -> None:
         self.settings = settings or load_india_data_settings()
         self.storage = storage or load_storage_settings()
@@ -181,6 +184,7 @@ class IndianApiClient:
         self.max_attempts = max(1, int(max_attempts))
         self._sleep = sleep
         self._jitter = jitter
+        self.raw_payload_repository = raw_payload_repository
 
     # -- availability ----------------------------------------------------
 
@@ -316,6 +320,21 @@ class IndianApiClient:
                 attempt,
                 redact_headers(headers),
             )
+            fetched_at = utc_now()
+            raw_path = self._persist(endpoint, body_hash, payload)
+            raw_payload_id = None
+            if raw_path is not None and self.raw_payload_repository is not None:
+                raw_payload_id = self.raw_payload_repository.record(
+                    provider=PROVIDER_NAME,
+                    endpoint=endpoint.strip("/"),
+                    request_hash=digest,
+                    response_hash=body_hash,
+                    response_path=raw_path,
+                    fetched_at=fetched_at,
+                    http_status=status_code,
+                    content_type=str(headers.get("content-type") or "application/json"),
+                    response_headers=redact_headers(headers),
+                )
             return ApiResponse(
                 endpoint=endpoint.strip("/"),
                 params=dict(clean_params),
@@ -323,11 +342,12 @@ class IndianApiClient:
                 status_code=status_code,
                 request_hash=digest,
                 body_hash=body_hash,
-                fetched_at=utc_now(),
+                fetched_at=fetched_at,
                 latency_ms=latency_ms,
                 attempts=attempt,
                 quota=quota,
-                raw_path=self._persist(endpoint, body_hash, payload),
+                raw_path=raw_path,
+                raw_payload_id=raw_payload_id,
             )
 
         raise ProviderError(

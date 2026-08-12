@@ -109,6 +109,7 @@ def sentiment_node(state: StockOrchestratorState) -> StockOrchestratorState:
                     "lookback_days": lookback_days,
                     "text_corpus_stream": signals,
                     "market_regime": market_regime,
+                    "allow_llm": bool(state.get("refresh_data", True)),
                 }
             )
             outputs[ticker] = _extract_factor(result)

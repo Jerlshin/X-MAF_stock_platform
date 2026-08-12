@@ -14,6 +14,11 @@ from investment_research.data.store.models import PriceBar
 from investment_research.data.store.records import PriceBarRecord
 
 
+SOURCE_QUALITY_FLAGS = frozenset({
+    "NON_PRIMARY_OHLC_SOURCE", "PRIMARY_BHAVCOPY_OHLC_MISSING", "SECONDARY_GAP_FILL",
+})
+
+
 @dataclass(frozen=True)
 class UpsertSummary:
     inserted: int = 0
@@ -95,6 +100,7 @@ class PriceRepository:
                     inserted += 1
                     continue
 
+                previous_ohlc_rank = int(row.ohlc_source_rank)
                 ohlc_changed = _apply_group(
                     row,
                     item,
@@ -119,7 +125,10 @@ class PriceRepository:
                     ("delivery_quantity", "delivery_percent"),
                     "delivery_source_rank",
                 )
-                merged_flags = sorted(set(row.quality_flags or ()) | set(item.quality_flags))
+                existing_flags = set(row.quality_flags or ())
+                if ohlc_changed and item.ohlc_source_rank > previous_ohlc_rank:
+                    existing_flags -= SOURCE_QUALITY_FLAGS
+                merged_flags = sorted(existing_flags | set(item.quality_flags))
                 if merged_flags != list(row.quality_flags or ()):
                     row.quality_flags = merged_flags
                     changed = True
@@ -163,4 +172,4 @@ class PriceRepository:
             return [_record(row) for row in session.scalars(statement)]
 
 
-__all__ = ["PriceRepository", "UpsertSummary"]
+__all__ = ["PriceRepository", "SOURCE_QUALITY_FLAGS", "UpsertSummary"]

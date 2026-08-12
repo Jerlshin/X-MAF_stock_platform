@@ -47,6 +47,7 @@ class StockOrchestratorState(TypedDict, total=False):
     replay_label_policy_reasons: Dict[str, str]
     replay_explanations: Dict[str, Dict[str, Any]]
     replay_mode: bool
+    refresh_data: bool
     manifest_digest: str
     expected_scoring_digest: str
     enable_label_stability: bool

@@ -13,6 +13,8 @@ from investment_research.orchestration.graph import build_graph
 from investment_research.orchestration.live_runner import run_live_pipeline
 from investment_research.orchestration.regime.schemas import RegimeNodeOutput
 from investment_research.orchestration.run_manifest import (
+    RunManifestV1,
+    ScoringInputBundleV1,
     build_manifest,
     canonical_scoring_payload,
     content_digest,
@@ -143,6 +145,29 @@ class RunManifestTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(ValidationError):
                 load_manifest(path)
+
+    def test_v1_manifest_remains_readable_after_v2_upgrade(self):
+        bundle = ScoringInputBundleV1(
+            as_of_date="2026-07-24", market="US", horizon="long_term",
+            tickers=["AAA"], sentiment_lookback_days=7,
+        )
+        manifest = RunManifestV1(
+            source_run_id="legacy-run",
+            bundle_digest=content_digest(bundle.model_dump(mode="json")),
+            expected_scoring_digest="legacy-scoring-digest",
+            bundle=bundle,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            loaded = load_manifest(save_manifest(manifest, Path(tmpdir) / "legacy.json"))
+        self.assertIsInstance(loaded, RunManifestV1)
+        self.assertEqual(loaded.bundle.schema_version, "1.0")
+
+    def test_v2_manifest_carries_india_coverage(self):
+        completed = self._completed_state()
+        coverage = {"complete": False, "provider_calls": 0, "skipped_reason": "fixture"}
+        manifest = build_manifest(completed, source_status={"market": "INDIA", "india_ingestion": coverage})
+        self.assertEqual(manifest.schema_version, "2.0")
+        self.assertEqual(manifest.bundle.india_coverage, coverage)
 
 
 if __name__ == "__main__":

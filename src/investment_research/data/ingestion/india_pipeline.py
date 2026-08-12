@@ -42,6 +42,11 @@ from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, WORKTREE_
 
 
 PIPELINE_VERSION = 1
+PRODUCT_START_DATES = {
+    # NSE's security-wise full bhavdata publication begins here. Earlier
+    # ranges must not be judged against a product that did not yet exist.
+    "sec_bhavdata": date(2019, 8, 23),
+}
 STAGES = (
     "database",
     "download",
@@ -388,11 +393,10 @@ def verify_download_stage(
     per_kind: dict[str, dict[str, int]] = {}
     present_paths: list[Path] = []
     invalid: list[str] = []
+    valid_paths: set[Path] = set()
+    official_sessions: set[date] = set()
     for target in targets:
-        counts = per_kind.setdefault(target.kind, {"requested": 0, "present": 0, "missing": 0})
-        counts["requested"] += 1
         if not target.output_path.exists() or target.output_path.stat().st_size < 1:
-            counts["missing"] += 1
             continue
         valid = True
         if target.validate_as == "zip":
@@ -403,21 +407,53 @@ def verify_download_stage(
             valid = bool(prefix) and b"<html" not in prefix and b"access denied" not in prefix
         if not valid:
             invalid.append(str(target.output_path))
-            counts["missing"] += 1
             continue
-        counts["present"] += 1
+        valid_paths.add(target.output_path)
         present_paths.append(target.output_path)
+        if target.kind == "bhavcopy" and target.target_date is not None:
+            official_sessions.add(target.target_date)
 
     if invalid:
         raise RuntimeError(f"download verification found invalid files: {invalid[:5]}")
+    for target in targets:
+        counts = per_kind.setdefault(
+            target.kind,
+            {"requested": 0, "applicable": 0, "out_of_scope": 0, "present": 0, "missing": 0},
+        )
+        counts["requested"] += 1
+        product_start = PRODUCT_START_DATES.get(target.kind)
+        applicable = not (
+            target.target_date is not None
+            and product_start is not None
+            and target.target_date < product_start
+        )
+        # A successfully downloaded primary bhavcopy is the local, official
+        # proof that the exchange traded that day. Related daily products are
+        # measured only on those sessions, avoiding false holiday gaps.
+        if (
+            applicable
+            and official_sessions
+            and target.kind in {"sec_bhavdata", "index_close"}
+            and target.target_date not in official_sessions
+        ):
+            applicable = False
+        if not applicable:
+            counts["out_of_scope"] += 1
+            continue
+        counts["applicable"] += 1
+        if target.output_path in valid_paths:
+            counts["present"] += 1
+        else:
+            counts["missing"] += 1
+
     for kind, counts in per_kind.items():
-        requested = counts["requested"]
-        missing_percent = counts["missing"] / max(requested, 1) * 100.0
+        applicable = counts["applicable"]
+        missing_percent = counts["missing"] / max(applicable, 1) * 100.0
         counts["missing_percent"] = round(missing_percent, 2)  # type: ignore[assignment]
         allowed = 0.0 if kind == "current_membership" else max_missing_percent
-        if missing_percent > allowed:
+        if applicable and missing_percent > allowed:
             raise RuntimeError(
-                f"{kind} download is incomplete: {counts['missing']}/{requested} missing "
+                f"{kind} download is incomplete: {counts['missing']}/{applicable} applicable sessions missing "
                 f"({missing_percent:.2f}% > {allowed:.2f}%)"
             )
     return {"kinds": per_kind, "inventory": _inventory(present_paths)}

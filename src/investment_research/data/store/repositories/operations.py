@@ -17,7 +17,9 @@ from sqlalchemy import Engine, select
 from investment_research.data.providers.base import FetchStatus, SUCCESSFUL_STATUSES
 from investment_research.data.store.base import utc_now
 from investment_research.data.store.engine import get_engine, session_scope
-from investment_research.data.store.models import FetchLog, FetchWatermark, ProviderUsage
+from investment_research.data.store.models import (
+    FetchLog, FetchWatermark, IngestionRun, ProviderUsage, QualityAudit,
+)
 
 
 #: Consecutive failures after which a resource is rested rather than retried.
@@ -188,6 +190,68 @@ class OperationsRepository:
                     payload=payload or {},
                 )
             )
+
+    def latest_usage(self, provider: str) -> dict[str, Any] | None:
+        with session_scope(self.engine) as session:
+            row = session.scalar(
+                select(ProviderUsage)
+                .where(ProviderUsage.provider == provider)
+                .order_by(ProviderUsage.observed_at.desc())
+                .limit(1)
+            )
+            if row is None:
+                return None
+            return {
+                "provider": row.provider, "observed_at": row.observed_at.isoformat(),
+                "endpoint": row.endpoint, "usage_total": row.usage_total,
+                "request_delta": row.request_delta, "payload": dict(row.payload or {}),
+            }
+
+    # -- ingestion runs and quality ------------------------------------
+
+    def start_run(self, *, mode: str, requested_symbols: Sequence[str]) -> str:
+        row = IngestionRun(mode=mode, requested_symbols=list(requested_symbols), status="loaded")
+        with session_scope(self.engine) as session:
+            session.add(row)
+            session.flush()
+            return row.id
+
+    def finish_run(
+        self,
+        run_id: str,
+        *,
+        status: FetchStatus,
+        provider_calls: int,
+        summary: dict[str, Any],
+        ended_at: datetime | None = None,
+    ) -> None:
+        with session_scope(self.engine) as session:
+            row = session.get(IngestionRun, run_id)
+            if row is None:
+                raise KeyError(f"unknown ingestion run {run_id}")
+            row.status = status
+            row.provider_calls = int(provider_calls)
+            row.summary = dict(summary)
+            row.ended_at = ended_at or utc_now()
+
+    def record_quality(
+        self,
+        *,
+        dataset: str,
+        invariant: str,
+        severity: str,
+        decision: str,
+        symbol: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> str:
+        row = QualityAudit(
+            dataset=dataset, invariant=invariant, severity=severity,
+            decision=decision, symbol=symbol, details=details or {},
+        )
+        with session_scope(self.engine) as session:
+            session.add(row)
+            session.flush()
+            return row.id
 
 
 __all__ = [

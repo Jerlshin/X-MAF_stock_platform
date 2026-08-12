@@ -13,9 +13,12 @@ from sqlalchemy import Engine, case, func, select
 
 from investment_research.data.store.base import utc_now
 from investment_research.data.store.models import PriceBar, Symbol
+from investment_research.data.store.repositories.operations import OperationsRepository
 
 
-OFFICIAL_NSE_SOURCE_RANK = 100
+PRIMARY_BHAVCOPY_SOURCE_RANK = 100
+SEC_BHAVDATA_OHLC_SOURCE_RANK = 80
+SECONDARY_SOURCE_RANK = 10
 PARSER_VERSION = "nse-bhavcopy-v1"
 IST = timezone(timedelta(hours=5, minutes=30))
 ProgressCallback = Callable[[dict[str, Any]], None]
@@ -329,7 +332,11 @@ def _upsert_price_rows(engine: Engine, rows: list[dict[str, Any]]) -> None:
             "is_provisional": case(
                 (ohlc_eligible, excluded.is_provisional), else_=table.c.is_provisional
             ),
-            "quality_flags": table.c.quality_flags,
+            # Source-quality flags describe the winning OHLC row. A later
+            # primary bhavcopy must clear a provisional/gap-fill warning.
+            "quality_flags": case(
+                (ohlc_eligible, excluded.quality_flags), else_=table.c.quality_flags
+            ),
         }
     )
     statement = statement.on_conflict_do_update(
@@ -364,6 +371,22 @@ def _bar_row(row: dict[str, Any], *, fetched_at: datetime) -> dict[str, Any]:
     delivery_quantity = _number(row.get("delivery_qty"))
     delivery_percent = _number(row.get("delivery_pct"))
     source = (_text(row.get("source")) or "nse_bhavcopy").lower()
+    primary_bhavcopy = source in {"nse_legacy_bhavcopy", "nse_udiff_bhavcopy", "nse_bhavcopy"}
+    if primary_bhavcopy:
+        ohlc_rank = PRIMARY_BHAVCOPY_SOURCE_RANK
+        volume_rank = PRIMARY_BHAVCOPY_SOURCE_RANK if volume is not None or turnover is not None else 0
+        quality_flags: list[str] = []
+    elif source == "sec_bhavdata":
+        # This official derived product remains useful for isolated gaps and is
+        # authoritative for delivery, but it must not tie primary bhavcopy for
+        # OHLC/volume precedence.
+        ohlc_rank = SEC_BHAVDATA_OHLC_SOURCE_RANK
+        volume_rank = SEC_BHAVDATA_OHLC_SOURCE_RANK if volume is not None or turnover is not None else 0
+        quality_flags = ["PRIMARY_BHAVCOPY_OHLC_MISSING"]
+    else:
+        ohlc_rank = SECONDARY_SOURCE_RANK
+        volume_rank = SECONDARY_SOURCE_RANK if volume is not None or turnover is not None else 0
+        quality_flags = ["NON_PRIMARY_OHLC_SOURCE"]
     return {
         "symbol": symbol,
         "interval": "1d",
@@ -381,15 +404,15 @@ def _bar_row(row: dict[str, Any], *, fetched_at: datetime) -> dict[str, Any]:
         "turnover": turnover,
         "delivery_quantity": delivery_quantity,
         "delivery_percent": delivery_percent,
-        "ohlc_source_rank": OFFICIAL_NSE_SOURCE_RANK,
-        "volume_source_rank": OFFICIAL_NSE_SOURCE_RANK if volume is not None or turnover is not None else 0,
+        "ohlc_source_rank": ohlc_rank,
+        "volume_source_rank": volume_rank,
         "delivery_source_rank": (
-            OFFICIAL_NSE_SOURCE_RANK
+            PRIMARY_BHAVCOPY_SOURCE_RANK
             if delivery_quantity is not None or delivery_percent is not None
             else 0
         ),
         "is_provisional": False,
-        "quality_flags": [],
+        "quality_flags": quality_flags,
         "source": source,
         "source_record_id": f"nse:{trade_date.isoformat()}:{symbol}",
         "fetched_at": fetched_at,
@@ -428,6 +451,8 @@ def import_bhavcopy_price_store(
     processed = 0
     imported = start_row
     batches = 0
+    quality_flagged = 0
+    operations = OperationsRepository(engine)
     for frame in _iter_batches(price_path, columns=PRICE_COLUMNS, batch_size=batch_size):
         batch_end = processed + len(frame)
         if batch_end <= start_row:
@@ -437,6 +462,14 @@ def import_bhavcopy_price_store(
             frame = frame.iloc[start_row - processed :]
         rows = [_bar_row(row, fetched_at=fetched_at) for row in frame.to_dict("records")]
         _upsert_price_rows(engine, rows)
+        flagged = sum(1 for row in rows if "PRIMARY_BHAVCOPY_OHLC_MISSING" in row["quality_flags"])
+        if flagged:
+            quality_flagged += flagged
+            operations.record_quality(
+                dataset="price_bars", invariant="primary_bhavcopy_ohlc_present",
+                severity="warning", decision="accept_with_flag",
+                details={"rows": flagged, "source": "sec_bhavdata", "batch_end": batch_end},
+            )
         imported += len(rows)
         processed = batch_end
         batches += 1
@@ -454,6 +487,7 @@ def import_bhavcopy_price_store(
         "total_rows": total_rows,
         "batches_committed": batches,
         "symbols": len(symbols),
+        "quality_flagged": quality_flagged,
         "complete": imported == total_rows,
     }
 
@@ -481,6 +515,8 @@ def verify_database_import(engine: Engine, price_path: Path) -> dict[str, Any]:
 
 
 __all__ = [
+    "PRIMARY_BHAVCOPY_SOURCE_RANK",
+    "SEC_BHAVDATA_OHLC_SOURCE_RANK",
     "file_fingerprint",
     "import_bhavcopy_price_store",
     "parquet_row_count",

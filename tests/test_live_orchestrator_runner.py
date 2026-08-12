@@ -1,5 +1,7 @@
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from investment_research.orchestration.live_runner import (
     DEFAULT_INDIA_MODEL_FEATURE_PANEL,
@@ -8,6 +10,7 @@ from investment_research.orchestration.live_runner import (
     default_model_feature_panel_for_market,
     normalize_market,
     parse_tickers,
+    run_live_pipeline,
 )
 
 
@@ -49,6 +52,32 @@ class LiveOrchestratorRunnerUtilityTests(unittest.TestCase):
         # Before the user moves the India dataset into the reserved path, the
         # runtime exposes its built-in liquid-universe fallback.
         self.assertGreaterEqual(len(rows), 10)
+
+    def test_historical_india_preflight_runs_before_loaders_and_forces_cache_only(self):
+        events = []
+
+        def preflight(*_args, **kwargs):
+            events.append(("preflight", kwargs["refresh"]))
+            return SimpleNamespace(as_dict=lambda: {})
+
+        def fundamentals(*_args, **kwargs):
+            events.append(("fundamentals", kwargs["refresh_data"]))
+            raise RuntimeError("stop after boundary assertion")
+
+        with patch(
+            "investment_research.orchestration.live_runner.prepare_india_coverage",
+            side_effect=preflight,
+        ), patch(
+            "investment_research.orchestration.live_runner.load_fundamental_snapshots",
+            side_effect=fundamentals,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "boundary assertion"):
+                run_live_pipeline(
+                    ["RELIANCE"], market="INDIA", as_of_date="2020-01-02",
+                    refresh_data=True, save_report=False, save_manifest_snapshot=False,
+                )
+
+        self.assertEqual(events, [("preflight", False), ("fundamentals", False)])
 
 
 if __name__ == "__main__":
