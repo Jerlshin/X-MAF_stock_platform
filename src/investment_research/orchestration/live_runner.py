@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -12,6 +13,7 @@ from typing import Any, Iterable
 import pandas as pd
 
 from investment_research.orchestration.graph import build_graph
+from investment_research.orchestration.metrics import finalize_run_metrics, record_stage_duration
 from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
 from investment_research.orchestration.run_manifest import (
     build_manifest,
@@ -293,6 +295,9 @@ def prepare_india_coverage(
         requirements,
         refresh,
     )
+    circuit = getattr(getattr(coordinator, "client", None), "circuit_diagnostics", None)
+    if isinstance(circuit, dict):
+        report.supplementary_sources["indianapi_circuit"] = dict(circuit)
     if settings is not None and settings.supplementary_exa_enabled:
         if refresh:
             try:
@@ -573,9 +578,14 @@ def load_fundamental_snapshots(
             from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
 
             known_by = _known_by_datetime(as_of_date)
+            use_current_symbol_metadata = (
+                str(as_of_date or date.today().isoformat())[:10] == date.today().isoformat()
+            )
             repository_snapshots = {
                 item.ticker: item
-                for item in IndiaFundamentalAdapter().snapshots(tickers, known_by=known_by)
+                for item in IndiaFundamentalAdapter(
+                    allow_current_symbol_metadata=use_current_symbol_metadata
+                ).snapshots(tickers, known_by=known_by)
             }
         except Exception:
             repository_snapshots = {}
@@ -840,6 +850,7 @@ class ModelFeatureResolution:
     status: str = "not_used"
     diagnostics: list[str] = field(default_factory=list)
     safety: RuntimeModelSafety | None = None
+    price_frames: dict[str, pd.DataFrame] = field(default_factory=dict)
 
 
 def _apply_model_safety(
@@ -993,6 +1004,12 @@ def resolve_model_feature_frame(
                     known_by=known_by,
                 ),
             )
+            requested_set = set(tickers)
+            resolution.price_frames = {
+                ticker: frame
+                for ticker, frame in live.price_frames.items()
+                if ticker in requested_set
+            }
             resolution.diagnostics.extend(f"data:{item}" for item in live.diagnostics)
             if live.is_scorable():
                 resolution.source = "live"
@@ -1040,6 +1057,12 @@ def resolve_model_feature_frame(
                 regime_frame=regime_frame,
                 ownership_store=ownership_store,
             )
+            requested_set = set(tickers)
+            resolution.price_frames = {
+                ticker: frame
+                for ticker, frame in live.price_frames.items()
+                if ticker in requested_set
+            }
             resolution.diagnostics.extend(f"data:{item}" for item in live.diagnostics)
 
             if live.is_scorable():
@@ -1114,6 +1137,7 @@ def _save_pdf_report(
     diagnostics: list[str],
     report_audience: str = "retail",
     replay_mode: bool = False,
+    cache_only: bool = False,
 ) -> Path | None:
     """Render the evidence-first PDF report; fall back gracefully if deps are missing."""
 
@@ -1126,7 +1150,7 @@ def _save_pdf_report(
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{_slug(run_id)}.pdf"
 
-    if replay_mode:
+    if replay_mode or cache_only:
         def _price_fetcher(_symbol: str, _start: str, _end: str):
             return pd.DataFrame()
     else:
@@ -1291,7 +1315,7 @@ def run_live_pipeline(
     ownership_db_path: str | Path = DEFAULT_OWNERSHIP_DB_PATH,
     screener_import_db_path: str | Path = DEFAULT_SCREENER_IMPORT_DB_PATH,
     report_dir: str | Path = DEFAULT_REPORT_DIR,
-    refresh_data: bool = True,
+    refresh_data: bool = False,
     allow_cache_fallback: bool = True,
     include_macro: bool = True,
     model_feature_panel: str | Path | None = None,
@@ -1308,17 +1332,29 @@ def run_live_pipeline(
     label_history_db_path: str | Path | None = None,
     material_events: dict[str, str] | None = None,
     report_audience: str = "retail",
+    enable_capital_returns: bool = False,
+    enable_valuation: bool = False,
+    enable_phase8_analysis: bool = False,
     india_coordinator: Any | None = None,
 ) -> LivePipelineResult:
     """Run ingestion, analysis, combination, and report generation."""
 
+    pipeline_started = time.perf_counter()
     resolved_report_audience = normalize_report_audience(report_audience)
 
     if replay_manifest is not None:
         loaded_manifest = load_manifest(replay_manifest)
         replay_run_id = _make_run_id(list(loaded_manifest.bundle.tickers))
-        final_state = build_graph().invoke(
-            state_from_manifest(loaded_manifest, run_id=replay_run_id)
+        graph_started = time.perf_counter()
+        replay_state = state_from_manifest(loaded_manifest, run_id=replay_run_id)
+        replay_state["enable_capital_returns"] = bool(enable_capital_returns)
+        replay_state["enable_valuation"] = bool(enable_valuation)
+        replay_state["enable_phase8_analysis"] = bool(enable_phase8_analysis)
+        final_state = build_graph().invoke(replay_state)
+        final_state = record_stage_duration(
+            final_state,
+            "graph_total",
+            (time.perf_counter() - graph_started) * 1_000.0,
         )
         replay_digest = content_digest(canonical_scoring_payload(final_state))
         final_state["replay_scoring_digest"] = replay_digest
@@ -1358,6 +1394,7 @@ def run_live_pipeline(
         report_pdf_path: Path | None = None
         report_path: Path | None = None
         if save_report:
+            pdf_started = time.perf_counter()
             report_pdf_path = _save_pdf_report(
                 final_state,
                 report_dir=report_dir,
@@ -1365,6 +1402,11 @@ def run_live_pipeline(
                 diagnostics=final_state.setdefault("diagnostics", []),
                 report_audience=resolved_report_audience,
                 replay_mode=True,
+            )
+            final_state = record_stage_duration(
+                final_state,
+                "pdf_render",
+                (time.perf_counter() - pdf_started) * 1_000.0,
             )
             report_path = (
                 report_pdf_path
@@ -1379,6 +1421,14 @@ def run_live_pipeline(
         final_state["report_pdf_path"] = (
             str(report_pdf_path) if report_pdf_path else None
         )
+        report_size = report_path.stat().st_size if report_path and report_path.exists() else None
+        final_state = finalize_run_metrics(
+            final_state,
+            total_duration_ms=(time.perf_counter() - pipeline_started) * 1_000.0,
+            source_status=source_status,
+            report_size_bytes=report_size,
+        )
+        source_status["run_metrics"] = dict(final_state["run_metrics"])
         return LivePipelineResult(
             run_id=replay_run_id,
             final_state=final_state,
@@ -1441,6 +1491,7 @@ def run_live_pipeline(
             db_path=ownership_db_path,
         )
 
+    model_feature_started = time.perf_counter()
     model_features = resolve_model_feature_frame(
         snapshots=snapshots,
         tickers=normalized_tickers,
@@ -1452,6 +1503,7 @@ def run_live_pipeline(
         include_regime_features=include_macro,
         ownership_db_path=ownership_db_path,
     )
+    model_feature_duration_ms = (time.perf_counter() - model_feature_started) * 1_000.0
     model_feature_frame = model_features.frame
     fundamental_peers = load_cached_market_snapshots(
         market=normalized_market,
@@ -1470,12 +1522,38 @@ def run_live_pipeline(
         loaded_status = ownership_status.get(ticker, "unavailable")
         ownership_status[ticker] = f"{refresh_status}|{loaded_status}"
 
+    company_profiles: dict[str, dict[str, Any]] = {}
+    benchmark_price_frame: pd.DataFrame | None = None
+    report_evidence_diagnostics: list[str] = []
+    if normalized_market == "INDIA":
+        try:
+            from investment_research.orchestration.reports.report_evidence import (
+                load_india_report_evidence,
+            )
+
+            report_evidence = load_india_report_evidence(
+                normalized_tickers,
+                as_of_date=resolved_as_of,
+            )
+            company_profiles = report_evidence.company_profiles
+            benchmark_price_frame = report_evidence.benchmark_price_frame
+            # These six-year PIT frames are the single source for report facts
+            # and charts. They also supersede the shorter model-feature slice
+            # for requested tickers without causing provider I/O.
+            model_features.price_frames.update(report_evidence.price_frames)
+            report_evidence_diagnostics.extend(report_evidence.diagnostics)
+        except Exception as exc:
+            report_evidence_diagnostics.append(
+                f"report_evidence=unavailable:{_compact_error(exc)}"
+            )
+
     diagnostics = [f"data:fundamental:{ticker}={status}" for ticker, status in sorted(fundamental_status.items())]
     diagnostics.extend(f"data:regime:{source}={status}" for source, status in sorted(regime_data.source_status.items()))
     diagnostics.extend(model_features.diagnostics)
     diagnostics.extend(
         f"data:ownership:{ticker}={status}" for ticker, status in sorted(ownership_status.items())
     )
+    diagnostics.extend(f"data:{item}" for item in report_evidence_diagnostics)
     label_policy_store = None
     if enable_label_stability:
         label_policy_store = (
@@ -1516,6 +1594,12 @@ def run_live_pipeline(
         "regime_price_frame": regime_data.price_frame,
         "regime_vix_frame": regime_data.vix_frame,
         "regime_macro_frame": regime_data.macro_frame,
+        "price_frames": model_features.price_frames,
+        "benchmark_price_frame": benchmark_price_frame,
+        "company_profiles": company_profiles,
+        "enable_capital_returns": bool(enable_capital_returns),
+        "enable_valuation": bool(enable_valuation),
+        "enable_phase8_analysis": bool(enable_phase8_analysis),
         "enable_combiner_llm_explanations": enable_llm_explanations,
         "combiner_ollama_model": ollama_model or "",
         "enable_label_stability": enable_label_stability,
@@ -1529,8 +1613,15 @@ def run_live_pipeline(
         "diagnostics": diagnostics,
         "errors": initial_errors,
     }
+    state = record_stage_duration(state, "model_features", model_feature_duration_ms)
 
+    graph_started = time.perf_counter()
     final_state = build_graph().invoke(state)
+    final_state = record_stage_duration(
+        final_state,
+        "graph_total",
+        (time.perf_counter() - graph_started) * 1_000.0,
+    )
     diagnostics = final_state.setdefault("diagnostics", [])
     source_status = {
         "market": normalized_market,
@@ -1572,6 +1663,7 @@ def run_live_pipeline(
 
     saved_manifest_path: Path | None = None
     if save_manifest_snapshot:
+        manifest_started = time.perf_counter()
         try:
             manifest = build_manifest(final_state, source_status=source_status)
             saved_manifest_path = save_manifest(manifest, manifest_path)
@@ -1579,6 +1671,11 @@ def run_live_pipeline(
             final_state["manifest_path"] = str(saved_manifest_path)
             source_status["manifest_path"] = str(saved_manifest_path)
             source_status["manifest_digest"] = manifest.bundle_digest
+            final_state = record_stage_duration(
+                final_state,
+                "manifest",
+                (time.perf_counter() - manifest_started) * 1_000.0,
+            )
         except Exception as exc:
             diagnostics.append(f"manifest:save=failed ({_compact_error(exc)})")
             raise
@@ -1595,12 +1692,19 @@ def run_live_pipeline(
     report_pdf_path: Path | None = None
     report_path: Path | None = None
     if save_report:
+        pdf_started = time.perf_counter()
         report_pdf_path = _save_pdf_report(
             final_state,
             report_dir=report_dir,
             run_id=run_id,
             diagnostics=diagnostics,
             report_audience=resolved_report_audience,
+            cache_only=not runtime_refresh,
+        )
+        final_state = record_stage_duration(
+            final_state,
+            "pdf_render",
+            (time.perf_counter() - pdf_started) * 1_000.0,
         )
         if report_pdf_path is not None:
             report_path = report_pdf_path
@@ -1609,6 +1713,14 @@ def run_live_pipeline(
             report_path = _save_report(report_markdown, report_dir=report_dir, run_id=run_id)
     final_state["report_path"] = str(report_path) if report_path else None
     final_state["report_pdf_path"] = str(report_pdf_path) if report_pdf_path else None
+    report_size = report_path.stat().st_size if report_path and report_path.exists() else None
+    final_state = finalize_run_metrics(
+        final_state,
+        total_duration_ms=(time.perf_counter() - pipeline_started) * 1_000.0,
+        source_status=source_status,
+        report_size_bytes=report_size,
+    )
+    source_status["run_metrics"] = dict(final_state["run_metrics"])
 
     return LivePipelineResult(
         run_id=run_id,

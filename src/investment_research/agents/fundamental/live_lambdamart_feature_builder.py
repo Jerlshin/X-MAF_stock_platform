@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -426,6 +426,7 @@ class LiveFeatureFrame:
     requested_count: int
     diagnostics: tuple[str, ...] = ()
     blocking_reasons: tuple[str, ...] = ()
+    price_frames: Mapping[str, pd.DataFrame] = field(default_factory=dict)
 
     def is_scorable(self, minimum_row_coverage: float = MIN_LIVE_FEATURE_COVERAGE) -> bool:
         return (
@@ -540,4 +541,5 @@ def build_live_model_frame(
         requested_count=len(narrowed),
         diagnostics=tuple(diagnostics),
         blocking_reasons=tuple(blocking_reasons),
+        price_frames=dict(price_history_by_ticker or {}),
     )

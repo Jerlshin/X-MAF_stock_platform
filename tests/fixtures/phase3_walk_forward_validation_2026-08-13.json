@@ -1,0 +1,40 @@
+{
+  "as_of_date": "2026-08-13",
+  "policy": "fundamental-rank-v3",
+  "comparison_policy": "fundamental-rank-v2 (Phase 2 promoted policy)",
+  "panel": "IN_LambdaMart_yfinance_cleaned",
+  "label": "label_12m_excess_sector_demeaned",
+  "period_count": 6,
+  "materiality_tolerances": {
+    "mean_rank_ic": 0.01,
+    "mean_top_minus_bottom_excess_return": 0.02,
+    "drawdown_bucket": 0.1
+  },
+  "summary": {
+    "phase2_policy": {
+      "mean_rank_ic": 0.07364222796365992,
+      "mean_top_minus_bottom_excess_return": 0.048973664148684,
+      "mean_top_minus_bottom_drawdown_bucket": 0.11196233033858927,
+      "mean_top_drawdown_bucket": 1.9437374138510985
+    },
+    "fundamental_rank_v3": {
+      "mean_rank_ic": 0.07491056590989549,
+      "mean_top_minus_bottom_excess_return": 0.049977525393400425,
+      "mean_top_minus_bottom_drawdown_bucket": 0.10916120989040996,
+      "mean_top_drawdown_bucket": 1.942336853627009
+    },
+    "direction_inverted_counterfactual": {
+      "mean_rank_ic": -0.044069385356174724,
+      "mean_top_minus_bottom_excess_return": -0.15595871180067894,
+      "mean_top_minus_bottom_drawdown_bucket": 0.018124795324583776
+    }
+  },
+  "gates": {
+    "rank_ic_not_materially_degraded": true,
+    "excess_return_separation_not_materially_degraded": true,
+    "downside_separation_not_materially_degraded": true,
+    "direction_stress_rank_ic_better": true,
+    "direction_stress_return_separation_better": true
+  },
+  "passed": true
+}

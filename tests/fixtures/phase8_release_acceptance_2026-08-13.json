@@ -1,0 +1,268 @@
+{
+  "acceptance_coverage": {
+    "consumer": [
+      "ITC.NS"
+    ],
+    "cyclical": [
+      "AARTIIND.NS"
+    ],
+    "energy": [
+      "RELIANCE.NS"
+    ],
+    "financial": [
+      "HDFCBANK.NS"
+    ],
+    "information_technology": [
+      "TCS.NS"
+    ],
+    "missing_news": [
+      "ITC.NS",
+      "MEESHO.NS"
+    ],
+    "negative_free_cash_flow": [
+      "AARTIIND.NS",
+      "MEESHO.NS"
+    ],
+    "recent_ipo_or_short_history": [
+      "MEESHO.NS"
+    ],
+    "unscored": [
+      "HDFCBANK.NS",
+      "ABLBL.NS"
+    ],
+    "utility_proxy_canonicalized_as_energy": [
+      "CESC.NS"
+    ]
+  },
+  "analysis_policy_version": "long-term-analysis-v1",
+  "audit_date": "2026-08-13",
+  "gates": {
+    "all_scored_stocks_have_ten_section_statuses": true,
+    "no_actionable_rank_label": true,
+    "no_internal_uri": true,
+    "no_negative_clearance_claim": true,
+    "pdf_has_content": true,
+    "unscored_cases_are_explicit": true,
+    "zero_provider_calls": true
+  },
+  "mode": "cache-only release database",
+  "passed": true,
+  "pdf": {
+    "pages": 25,
+    "path": "/Users/sayansen/Documents/StockStartAI/investment_research_system/output/pdf/phase8_release_acceptance_2026-08-13.pdf",
+    "size_bytes": 133069
+  },
+  "requested_tickers": [
+    "HDFCBANK.NS",
+    "CESC.NS",
+    "RELIANCE.NS",
+    "AARTIIND.NS",
+    "TCS.NS",
+    "ITC.NS",
+    "MEESHO.NS",
+    "ABLBL.NS"
+  ],
+  "run_metrics": {
+    "cache_hits": 25,
+    "failed_sources": 17,
+    "price_frame_cache_hits": 8,
+    "provider_calls": 0,
+    "provider_cost": {
+      "amount": 0.0,
+      "currency": null,
+      "status": "zero_calls"
+    },
+    "rejected_evidence": 128,
+    "report_size_bytes": 133069,
+    "requested_tickers": 8,
+    "scored_tickers": 6,
+    "sources_screened": 56,
+    "sources_used": 28,
+    "stage_durations_ms": {
+      "combiner": 9650.897,
+      "fundamental": 295.494,
+      "graph_total": 10525.612,
+      "ingestion": 383.485,
+      "model_features": 1851.125,
+      "pdf_render": 387.915,
+      "regime": 3.849,
+      "report_view": 0.752,
+      "sentiment": 16.086
+    },
+    "stale_reads": 0,
+    "total_duration_ms": 13736.857,
+    "version": "run-metrics-v1"
+  },
+  "scored_tickers": [
+    "AARTIIND.NS",
+    "CESC.NS",
+    "ITC.NS",
+    "MEESHO.NS",
+    "RELIANCE.NS",
+    "TCS.NS"
+  ],
+  "stale_data_path": "Validated by the Phase 4 stale-cache/circuit-breaker tests; all 462 current supported snapshots were intentionally fresh for this release run.",
+  "stock_evidence": {
+    "AARTIIND.NS": {
+      "capital_returns_status": "available",
+      "governance_status": "unavailable",
+      "moat_label": "Weak proxy",
+      "moat_status": "available",
+      "roic_average": 0.09146667478065529,
+      "roic_years": 6,
+      "score": 47.05,
+      "score_band": "Lower-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "available",
+        "developments": "available",
+        "financial_trends": "partial",
+        "governance": "unavailable",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "unavailable"
+      },
+      "sector": "Chemicals",
+      "trend_years": 7,
+      "valuation_status": "unavailable",
+      "valuation_verdict": "Valuation unavailable"
+    },
+    "CESC.NS": {
+      "capital_returns_status": "available",
+      "governance_status": "partial",
+      "moat_label": "Mixed proxy",
+      "moat_status": "available",
+      "roic_average": 0.09304347362895454,
+      "roic_years": 6,
+      "score": 52.7,
+      "score_band": "Upper-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "available",
+        "developments": "available",
+        "financial_trends": "partial",
+        "governance": "partial",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "available"
+      },
+      "sector": "Energy",
+      "trend_years": 8,
+      "valuation_status": "available",
+      "valuation_verdict": "Demanding"
+    },
+    "ITC.NS": {
+      "capital_returns_status": "available",
+      "governance_status": "unavailable",
+      "moat_label": "Strong proxy",
+      "moat_status": "available",
+      "roic_average": 0.2369040194866099,
+      "roic_years": 7,
+      "score": 52.47,
+      "score_band": "Upper-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "available",
+        "developments": "unavailable",
+        "financial_trends": "partial",
+        "governance": "unavailable",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "available"
+      },
+      "sector": "FMCG",
+      "trend_years": 8,
+      "valuation_status": "available",
+      "valuation_verdict": "Near fair value"
+    },
+    "MEESHO.NS": {
+      "capital_returns_status": "partial",
+      "governance_status": "unavailable",
+      "moat_label": "Weak proxy",
+      "moat_status": "available",
+      "roic_average": -0.499405415420827,
+      "roic_years": 2,
+      "score": 59.1,
+      "score_band": "Upper-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "partial",
+        "developments": "unavailable",
+        "financial_trends": "partial",
+        "governance": "unavailable",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "unavailable"
+      },
+      "sector": "Services",
+      "trend_years": 4,
+      "valuation_status": "unavailable",
+      "valuation_verdict": "Valuation unavailable"
+    },
+    "RELIANCE.NS": {
+      "capital_returns_status": "available",
+      "governance_status": "unavailable",
+      "moat_label": "Moderate proxy",
+      "moat_status": "available",
+      "roic_average": 0.07320100780079182,
+      "roic_years": 6,
+      "score": 49.74,
+      "score_band": "Lower-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "available",
+        "developments": "available",
+        "financial_trends": "partial",
+        "governance": "unavailable",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "unavailable"
+      },
+      "sector": "Energy",
+      "trend_years": 7,
+      "valuation_status": "unavailable",
+      "valuation_verdict": "Valuation unavailable"
+    },
+    "TCS.NS": {
+      "capital_returns_status": "available",
+      "governance_status": "unavailable",
+      "moat_label": "Strong proxy",
+      "moat_status": "available",
+      "roic_average": 0.42235309601925214,
+      "roic_years": 6,
+      "score": 49.12,
+      "score_band": "Lower-middle score band",
+      "section_statuses": {
+        "business": "partial",
+        "capital_returns": "available",
+        "developments": "available",
+        "financial_trends": "partial",
+        "governance": "unavailable",
+        "moat": "available",
+        "price": "partial",
+        "score": "available",
+        "thesis": "available",
+        "valuation": "available"
+      },
+      "sector": "Information Technology",
+      "trend_years": 7,
+      "valuation_status": "available",
+      "valuation_verdict": "Near fair value"
+    }
+  },
+  "unscored_tickers": [
+    "ABLBL.NS",
+    "HDFCBANK.NS"
+  ],
+  "view_version": "retail-view-v6"
+}

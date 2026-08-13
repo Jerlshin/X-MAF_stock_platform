@@ -1,0 +1,60 @@
+{
+  "audit_date": "2026-08-13",
+  "baseline_commit": "7e6f6bd",
+  "fixture": {
+    "market": "INDIA",
+    "horizon": "long_term",
+    "fixture_sha256": "5b6a477ee7079def948efad31318d6024ecddd2b2072793459e08bf0f220f31a",
+    "golden_view_sha256": "fa150ddb13c62d3999917c3c8cede98c949528817fbfb85c8e183e82b23fb418",
+    "scored_tickers": 3,
+    "unscored_tickers": 1
+  },
+  "observed": {
+    "cache_hits": 0,
+    "fixture_scoring_digest": "3cd6bd1b97ed308d5c77382581edc380bf4468a59ce0254d84483b0b1510b26b",
+    "fixture_view_digest": "5b8363b004f9fdbec9d3dd7554928ba73e5230c680caa4231059bd82e0032827",
+    "provider_calls": 0,
+    "representative_scores": {
+      "CESC.NS": 43.0,
+      "HDFCBANK.NS": 59.0,
+      "TCS.NS": 69.0
+    },
+    "pdf_render_cold_start": {
+      "analyst": {
+        "pages": 17,
+        "render_ms": 369.72,
+        "size_bytes": 226587
+      },
+      "retail": {
+        "pages": 7,
+        "render_ms": 8927.4,
+        "size_bytes": 120215
+      }
+    }
+  },
+  "performance_budgets": {
+    "pdf_render_p95_ms": 10000,
+    "provider_calls_warm_cache": 0,
+    "warm_cache_three_ticker_p95_ms": 30000
+  },
+  "test_suite": {
+    "collected": 712,
+    "focused_passed": 80,
+    "focused_subtests_passed": 16,
+    "full_passed": 709,
+    "full_skipped": 3,
+    "full_subtests_passed": 31,
+    "test_files": 83
+  },
+  "versions": {
+    "capital_returns": "capital-returns-v1",
+    "confidence": "confidence-v2",
+    "fundamental_score": "fundamental-rank-v3",
+    "label": "label-stability-v1",
+    "long_term_analysis": "long-term-analysis-v1",
+    "report_view": "retail-view-v6",
+    "run_metrics": "run-metrics-v1",
+    "score": "combiner-v3",
+    "valuation": "valuation-v1"
+  }
+}

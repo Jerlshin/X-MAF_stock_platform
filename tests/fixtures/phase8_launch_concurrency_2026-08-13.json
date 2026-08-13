@@ -1,0 +1,66 @@
+{
+  "audit_date": "2026-08-13",
+  "contract": {
+    "concurrent_reports_per_instance": 2,
+    "pdf_p95_budget_ms": 10000.0,
+    "tickers_per_report": 3,
+    "total_p95_budget_ms": 30000.0,
+    "waves": 2
+  },
+  "gates": {
+    "all_reports_rendered": true,
+    "job_count": true,
+    "pdf_p95": true,
+    "total_p95": true,
+    "wave_wall_p95": true,
+    "zero_provider_calls": true
+  },
+  "jobs": [
+    {
+      "pdf_render_ms": 429.645,
+      "provider_calls": 0,
+      "report_size_bytes": 90866,
+      "scored_tickers": 3,
+      "slot": 0,
+      "total_duration_ms": 12150.428,
+      "wave": 0
+    },
+    {
+      "pdf_render_ms": 428.276,
+      "provider_calls": 0,
+      "report_size_bytes": 90866,
+      "scored_tickers": 3,
+      "slot": 1,
+      "total_duration_ms": 12143.376,
+      "wave": 0
+    },
+    {
+      "pdf_render_ms": 178.147,
+      "provider_calls": 0,
+      "report_size_bytes": 90866,
+      "scored_tickers": 3,
+      "slot": 0,
+      "total_duration_ms": 11442.56,
+      "wave": 1
+    },
+    {
+      "pdf_render_ms": 157.476,
+      "provider_calls": 0,
+      "report_size_bytes": 90866,
+      "scored_tickers": 3,
+      "slot": 1,
+      "total_duration_ms": 11579.0,
+      "wave": 1
+    }
+  ],
+  "mode": "cache-only release database",
+  "p95_pdf_render_ms": 429.43965000000003,
+  "p95_total_duration_ms": 12149.3702,
+  "p95_wave_wall_ms": 12130.35861284934,
+  "passed": true,
+  "policy": "phase8-launch-concurrency-v1",
+  "wave_wall_ms": [
+    12158.954541999265,
+    11587.035959000787
+  ]
+}

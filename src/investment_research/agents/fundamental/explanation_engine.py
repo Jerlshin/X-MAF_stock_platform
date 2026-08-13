@@ -53,7 +53,7 @@ def _confidence(row: Dict[str, Any]) -> str:
 
     # A market-wide fallback is useful, but it is not the sector-relative
     # comparison the score is designed around. Never label it high confidence.
-    confidence_cap = "high" if row.get("peer_group_type") == "sector" else "medium"
+    confidence_cap = "high" if row.get("peer_quality") == "sector_robust" else "medium"
 
     if (row.get("revenue_cagr_3y") or 0.0) > 0.10 and (row.get("fcf_conversion") or 0.0) < 0.50:
         score -= 12.0
@@ -159,6 +159,10 @@ def build_outputs(scored_rows: Iterable[Dict[str, Any]]) -> List[FundamentalAgen
                 peer_group_type=row.get("peer_group_type"),
                 peer_group_label=row.get("peer_group_label"),
                 peer_count=int(row.get("peer_count", 0)),
+                peer_quality=row.get("peer_quality"),
+                suppressed_dimensions=dict(row.get("suppressed_dimensions", {}) or {}),
+                suppressed_metrics=dict(row.get("suppressed_metrics", {}) or {}),
+                dimension_weights=dict(row.get("dimension_weights", {}) or {}),
                 annual_statement_age_days=row.get("source_freshness", {}).get(
                     "annual_statement_age_days"
                 ),

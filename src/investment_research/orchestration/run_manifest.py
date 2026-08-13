@@ -30,8 +30,9 @@ MANIFEST_SCHEMA_VERSION = "1.0"
 SCORING_INPUT_SCHEMA_VERSION = "1.0"
 MANIFEST_SCHEMA_VERSION_V2 = "2.0"
 SCORING_INPUT_SCHEMA_VERSION_V2 = "2.0"
-SCORE_POLICY_VERSION = "combiner-v2"
-CONFIDENCE_POLICY_VERSION = "confidence-v1"
+SCORE_POLICY_VERSION = "combiner-v3"
+FUNDAMENTAL_SCORE_POLICY_VERSION = "fundamental-rank-v3"
+CONFIDENCE_POLICY_VERSION = "confidence-v2"
 LABEL_POLICY_VERSION = "label-stability-v1"
 
 
@@ -155,6 +156,7 @@ class ScoringInputBundleV1(BaseModel):
     explanations: dict[str, dict[str, Any]] = Field(default_factory=dict)
     policy_versions: dict[str, str] = Field(
         default_factory=lambda: {
+            "fundamental_score": FUNDAMENTAL_SCORE_POLICY_VERSION,
             "score": SCORE_POLICY_VERSION,
             "confidence": CONFIDENCE_POLICY_VERSION,
             "label": LABEL_POLICY_VERSION,
@@ -189,6 +191,12 @@ class ScoringInputBundleV2(ScoringInputBundleV1):
 
     schema_version: Literal["2.0"] = SCORING_INPUT_SCHEMA_VERSION_V2
     india_coverage: dict[str, Any] = Field(default_factory=dict)
+    price_frames: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    benchmark_price_frame: dict[str, Any] | None = None
+    company_profiles: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    enable_capital_returns: bool = False
+    enable_valuation: bool = False
+    enable_phase8_analysis: bool = False
 
 
 class RunManifestV2(BaseModel):
@@ -292,6 +300,7 @@ def component_hashes_for_ticker(state: dict[str, Any], ticker: str) -> dict[str,
         "model": content_digest(_ticker_frame_payload(state.get("model_feature_frame"), ticker)),
         "policy": content_digest(
             {
+                "fundamental_score": FUNDAMENTAL_SCORE_POLICY_VERSION,
                 "score": SCORE_POLICY_VERSION,
                 "confidence": CONFIDENCE_POLICY_VERSION,
                 "label": LABEL_POLICY_VERSION,
@@ -345,6 +354,16 @@ def build_manifest(
         regime_vix_frame=frame_to_payload(state.get("regime_vix_frame")),
         regime_macro_frame=frame_to_payload(state.get("regime_macro_frame")),
         model_feature_frame=frame_to_payload(state.get("model_feature_frame")),
+        price_frames={
+            str(ticker): frame_to_payload(frame) or {}
+            for ticker, frame in sorted((state.get("price_frames", {}) or {}).items())
+            if isinstance(frame, pd.DataFrame)
+        },
+        benchmark_price_frame=frame_to_payload(state.get("benchmark_price_frame")),
+        company_profiles=_jsonable(state.get("company_profiles", {}) or {}),
+        enable_capital_returns=bool(state.get("enable_capital_returns", False)),
+        enable_valuation=bool(state.get("enable_valuation", False)),
+        enable_phase8_analysis=bool(state.get("enable_phase8_analysis", False)),
         precomputed_fundamental_outputs=[
             _model_payload(item) for item in state.get("fundamental_outputs", []) or []
         ],
@@ -501,4 +520,14 @@ def state_from_manifest(manifest: RunManifestV1 | RunManifestV2, *, run_id: str)
     }
     if isinstance(bundle, ScoringInputBundleV2):
         state["india_coverage"] = dict(bundle.india_coverage)
+        state["price_frames"] = {
+            ticker: frame
+            for ticker, payload in bundle.price_frames.items()
+            if (frame := frame_from_payload(payload)) is not None
+        }
+        state["benchmark_price_frame"] = frame_from_payload(bundle.benchmark_price_frame)
+        state["company_profiles"] = dict(bundle.company_profiles)
+        state["enable_capital_returns"] = bool(bundle.enable_capital_returns)
+        state["enable_valuation"] = bool(bundle.enable_valuation)
+        state["enable_phase8_analysis"] = bool(bundle.enable_phase8_analysis)
     return state

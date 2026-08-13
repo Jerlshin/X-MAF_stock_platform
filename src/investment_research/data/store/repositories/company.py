@@ -143,11 +143,29 @@ class CompanyRepository:
 
     def upsert_analyst(self, records: Iterable[AnalystRecord]) -> int:
         changed = 0
+        selected: dict[tuple[str, str, object, str], tuple[tuple[object, ...], AnalystRecord]] = {}
+        for item in records:
+            symbol = item.symbol.strip().upper().removesuffix(".NS")
+            source = item.source.strip().lower()
+            natural_key = (symbol, item.measure, item.snapshot_date, source)
+            priority = (ensure_utc(item.fetched_at), item.id, item.provider_age or "")
+            if natural_key not in selected or priority >= selected[natural_key][0]:
+                selected[natural_key] = (priority, item)
         with session_scope(self.engine) as session:
-            for item in records:
+            for natural_key in sorted(selected, key=lambda key: tuple(str(part) for part in key)):
+                item = selected[natural_key][1]
                 symbol = item.symbol.strip().upper().removesuffix(".NS")
                 identifier = item.id or _key(symbol, item.measure, item.snapshot_date, item.source)
                 row = session.get(AnalystSnapshot, identifier)
+                if row is None:
+                    row = session.scalar(
+                        select(AnalystSnapshot).where(
+                            AnalystSnapshot.symbol == symbol,
+                            AnalystSnapshot.measure == item.measure,
+                            AnalystSnapshot.snapshot_date == item.snapshot_date,
+                            AnalystSnapshot.source == item.source.strip().lower(),
+                        ).limit(1)
+                    )
                 values = {
                     "symbol": symbol, "measure": item.measure, "snapshot_date": item.snapshot_date,
                     "value": item.value, "unit": item.unit, "provider_age": item.provider_age,

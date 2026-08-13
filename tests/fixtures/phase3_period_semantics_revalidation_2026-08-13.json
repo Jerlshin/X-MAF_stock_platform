@@ -1,0 +1,27 @@
+{
+  "as_of_date": "2026-08-13",
+  "policy": "fundamental-rank-v3",
+  "input_correction": "india-period-semantics-v1",
+  "supported_universe": "NIFTY 500",
+  "universe_count": 500,
+  "snapshot_count": 500,
+  "comparable_tickers": 500,
+  "score_changes": 466,
+  "band_changes": 201,
+  "band_change_rate": 0.402,
+  "manual_review_threshold": 0.2,
+  "manual_review_required": true,
+  "eligibility_changes": 6,
+  "dominant_cause_counts": {
+    "annual_interim_period_semantics": 274,
+    "fresh_snapshot_backfill": 192
+  },
+  "attribution_reconciles": true,
+  "annual_integrity_violations": 0,
+  "walk_forward_metrics_unchanged": {
+    "mean_rank_ic": 0.07491,
+    "mean_top_minus_bottom_excess_return": 0.04998
+  },
+  "passed": true,
+  "promotion_note": "The input-correction audit passed, but the 40.2% band-change rate requires the documented manual promotion review."
+}

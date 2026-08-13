@@ -1,0 +1,57 @@
+{
+  "audit_date": "2026-08-13",
+  "feature_flag": "enable_valuation",
+  "default_enabled": false,
+  "policy_version": "valuation-v1",
+  "method_reference": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/dcf.htm",
+  "fixture_gates": {
+    "reverse_dcf_reconciles": true,
+    "implied_growth_monotonic_with_value": true,
+    "discount_rate_sensitivity_direction": true,
+    "growth_sensitivity_direction": true,
+    "thin_evidence_widens_range": true,
+    "negative_fcf_fails_closed": true,
+    "unstable_fcf_fails_closed": true,
+    "financial_sector_not_applicable": true,
+    "relative_score_independent": true,
+    "manifest_replay_safe": true
+  },
+  "release_data": {
+    "TCS.NS": {
+      "status": "available",
+      "verdict": "Near fair value",
+      "current_price": 2452.7,
+      "latest_free_cash_flow": 47394.0,
+      "fair_value_low": 918.67,
+      "fair_value_base": 2055.13,
+      "fair_value_high": 4871.51,
+      "reverse_dcf_implied_growth": 0.106443,
+      "derived_fcf_disclosed": true
+    },
+    "CESC.NS": {
+      "status": "available",
+      "verdict": "Demanding"
+    },
+    "RELIANCE.NS": {
+      "status": "unavailable",
+      "verdict": "Valuation unavailable",
+      "reason": "recent free-cash-flow stability gate"
+    },
+    "HDFCBANK.NS": {
+      "status": "not_applicable",
+      "verdict": "Valuation unavailable",
+      "reason": "industrial DCF is not applied to financial-sector balance sheets"
+    }
+  },
+  "validation": {
+    "focused_passed": 6,
+    "final_full_collected": 712,
+    "final_full_passed": 709,
+    "final_full_skipped": 3,
+    "final_full_subtests_passed": 31,
+    "flag_off_scoring_digest_unchanged": true,
+    "flag_off_view_contract": "retail-view-v3",
+    "flag_on_view_contract": "retail-view-v5",
+    "status": "passed"
+  }
+}

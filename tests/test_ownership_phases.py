@@ -419,8 +419,8 @@ class OwnershipOverlayTests(unittest.TestCase):
             investment_horizon="long_term",
         )
         self.assertEqual(pledge_decision.combined_score, 60)
-        self.assertEqual(pledge_decision.adjusted_confidence, "medium")
-        self.assertEqual(pledge_decision.confidence_assessment.label, "moderate")
+        self.assertEqual(pledge_decision.adjusted_confidence, "low")
+        self.assertEqual(pledge_decision.confidence_assessment.label, "low")
         self.assertTrue(any("critically high" in item for item in pledge_decision.risk_warnings))
 
         holding_overlay = OwnershipRiskOverlay(

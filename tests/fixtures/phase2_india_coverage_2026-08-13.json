@@ -1,0 +1,43 @@
+{
+  "as_of_date": "2026-08-13",
+  "supported_universe": "NIFTY 500",
+  "normalized_store": {
+    "company_snapshots": 501,
+    "distinct_company_symbols": 500,
+    "financial_periods": 20271,
+    "distinct_financial_symbols": 492,
+    "active_symbol_rows": 4018
+  },
+  "coverage": {
+    "requested": 500,
+    "classified_sectors": 500,
+    "materialized_snapshots": 500,
+    "eligible_fresh_snapshots": 462,
+    "peer_quality_counts": {
+      "insufficient": 38,
+      "market_fallback": 3,
+      "sector_robust": 417,
+      "sector_thin": 42
+    }
+  },
+  "gates": {
+    "classified_sector_coverage": {
+      "value": 1.0,
+      "minimum": 0.95,
+      "passed": true
+    },
+    "eligible_fresh_snapshot_coverage": {
+      "value": 0.924,
+      "minimum": 0.9,
+      "max_statement_age_days": 550,
+      "passed": true
+    },
+    "explicit_peer_quality": {
+      "value": 500,
+      "required": 500,
+      "passed": true
+    }
+  },
+  "passed": true,
+  "blocker": ""
+}

@@ -108,7 +108,8 @@ class FundamentalAgentTests(unittest.TestCase):
         with_india = {output.ticker: output for output in run_fundamental_agent([us_tech, us_fin, india_extreme])}
         self.assertAlmostEqual(baseline["US1"].alpha_score, with_india["US1"].alpha_score)
         self.assertAlmostEqual(baseline["US2"].alpha_score, with_india["US2"].alpha_score)
-        self.assertGreater(with_india["IN1"].alpha_score, 0.0)
+        self.assertEqual(with_india["IN1"].alpha_score, 0.0)
+        self.assertEqual(with_india["IN1"].eligibility_status, "INSUFFICIENT_PEERS")
         self.assertNotEqual(with_india["US1"].market, with_india["IN1"].market)
 
     def test_incomplete_snapshot_still_emits_structured_output(self):

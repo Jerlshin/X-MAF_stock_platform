@@ -9,7 +9,7 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from investment_research.paths import INDIA_MODEL_ARTIFACTS_ROOT
+from investment_research.paths import INDIA_MODEL_ARTIFACTS_ROOT, WORKTREE_ROOT
 
 from investment_research.models.fundamental.compare_lambdamart_final_models import (
     DEFAULT_CHALLENGER_ARTIFACT_DIR,
@@ -140,12 +140,23 @@ def _load_bundle(
         feature_cols,
         expected_market=expected_market,
     )
+    configured_model_path = Path(manifest["canonical_model_path"])
+    if configured_model_path.is_absolute():
+        model_path = configured_model_path
+    else:
+        # Older artifact manifests stored worktree-relative paths. Runtime
+        # scoring must not depend on the process working directory, so prefer
+        # the model beside the manifest and retain the worktree-relative form
+        # only as a compatibility fallback.
+        bundle_member = artifact_dir / configured_model_path.name
+        worktree_member = WORKTREE_ROOT / configured_model_path
+        model_path = bundle_member if bundle_member.exists() else worktree_member
     return ModelBundle(
         name=name,
         artifact_dir=artifact_dir,
         manifest=manifest,
         feature_cols=feature_cols,
-        model_path=Path(manifest["canonical_model_path"]),
+        model_path=model_path,
         query_col=manifest.get("query_col", "query_id"),
         date_col=manifest.get("date_col", "rebalance_date"),
         preprocessing=manifest.get("preprocessing", {}),

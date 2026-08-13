@@ -1,0 +1,78 @@
+{
+  "audit_date": "2026-08-13",
+  "feature_flag": "enable_capital_returns",
+  "default_enabled": false,
+  "policy_version": "capital-returns-v1",
+  "wacc_policy_version": "india-sector-wacc-range-v1-2026",
+  "hand_calculated_fixture": {
+    "annual_operating_income": 20.0,
+    "effective_tax_rate": 0.25,
+    "nopat": 15.0,
+    "first_average_invested_capital": 105.0,
+    "first_roic": 0.14285714285714285,
+    "annual_reinvestment_rate": 0.6666666666666666,
+    "usable_roic_years": 5,
+    "status": "passed"
+  },
+  "release_data": {
+    "TCS.NS": {
+      "sector": "Information Technology",
+      "status": "available",
+      "roic_years": 6,
+      "roic_average": 0.42235309601925214,
+      "wacc_range": [
+        0.09,
+        0.12
+      ],
+      "roic_wacc_spread_range": [
+        0.30235309601925215,
+        0.33235309601925215
+      ],
+      "reported_tax_rates_used": true
+    },
+    "RELIANCE.NS": {
+      "sector": "Energy",
+      "status": "available",
+      "roic_years": 6,
+      "roic_average": 0.07320100780079182
+    },
+    "CESC.NS": {
+      "sector": "Energy",
+      "status": "available",
+      "roic_years": 6,
+      "roic_average": 0.09304347362895454
+    },
+    "HDFCBANK.NS": {
+      "sector": "Banks",
+      "status": "not_applicable",
+      "roic_years": 0
+    }
+  },
+  "fallbacks": {
+    "india_tax_rate": 0.25168,
+    "source": "https://www.incometax.gov.in/iec/foportal/help/company/return-applicable",
+    "visible_in_annual_rows": true
+  },
+  "wacc_sources": [
+    "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html",
+    "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html"
+  ],
+  "validation": {
+    "focused_passed": 19,
+    "full_collected": 698,
+    "full_passed": 695,
+    "full_skipped": 3,
+    "full_subtests_passed": 31,
+    "flag_off_scoring_digest_unchanged": true,
+    "flag_off_view_contract": "retail-view-v3",
+    "flag_on_view_contract": "retail-view-v4",
+    "period_semantics_revalidated": true,
+    "final_regression_after_phase8": {
+      "collected": 712,
+      "passed": 709,
+      "skipped": 3,
+      "subtests_passed": 31
+    },
+    "status": "passed"
+  }
+}

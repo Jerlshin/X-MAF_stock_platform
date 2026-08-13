@@ -422,8 +422,14 @@ def _fetch_price_frames(
             notes.append(f"price history unavailable: {exc}")
             return {}, window_label, notes
 
-    frames: Dict[str, Any] = {}
+    frames: Dict[str, Any] = {
+        str(ticker): frame
+        for ticker, frame in dict(state.get("price_frames", {}) or {}).items()
+        if frame is not None
+    }
     for ticker in state.get("tickers", []):
+        if str(ticker) in frames:
+            continue
         try:
             frames[ticker] = fetch(str(ticker), start.isoformat(), end.isoformat())
         except Exception as exc:

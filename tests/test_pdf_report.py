@@ -321,7 +321,7 @@ def test_render_pdf_report(tmp_path: Path) -> None:
             text=True,
         ).stdout
         assert "Stock Research - Simple Report" in text
-        assert "How sure are we, and what could change?" in text
+        assert "How strong is the evidence, and what could change?" in text
         assert "Research only - not investment advice" in text
         assert "fundamental_base" not in text
         assert "RISK_OFF" not in text

@@ -200,6 +200,14 @@ class FundamentalIngestionService:
         annual_net_income = _extract_series(annual_income, ["Net Income", "NetIncome"])
         annual_ebitda = _extract_series(annual_income, ["EBITDA", "Ebitda"])
         annual_gross_profit = _extract_series(annual_income, ["Gross Profit", "GrossProfit"])
+        annual_pretax_income = _extract_series(
+            annual_income,
+            ["Pretax Income", "Income Before Tax", "IncomeBeforeTax", "NetIncomeBeforeTaxes"],
+        )
+        annual_tax_provision = _extract_series(
+            annual_income,
+            ["Tax Provision", "Income Tax Expense", "IncomeTaxExpense", "ProvisionforIncomeTaxes"],
+        )
         annual_free_cash_flow = _extract_series(annual_cash, ["Free Cash Flow", "FreeCashFlow"])
         annual_operating_cash_flow = _extract_series(
             annual_cash,
@@ -244,6 +252,10 @@ class FundamentalIngestionService:
         annual_stock_issuance = _extract_series(
             annual_cash,
             ["Issuance Of Capital Stock", "Issuance Of Stock", "Net Common Stock Issuance"],
+        )
+        annual_acquisitions = _extract_series(
+            annual_cash,
+            ["Acquisitions Net", "Purchase Of Business", "Business Acquisitions"],
         )
 
         latest_revenue = _latest_value(annual_revenue)
@@ -399,6 +411,8 @@ class FundamentalIngestionService:
             "annual_net_income": annual_net_income,
             "annual_ebitda": annual_ebitda,
             "annual_gross_profit": annual_gross_profit,
+            "annual_pretax_income": annual_pretax_income,
+            "annual_tax_provision": annual_tax_provision,
             "annual_free_cash_flow": annual_free_cash_flow,
             "annual_operating_cash_flow": annual_operating_cash_flow,
             "annual_total_debt": annual_total_debt,
@@ -414,6 +428,7 @@ class FundamentalIngestionService:
             "annual_dividends_paid": annual_dividends_paid,
             "annual_stock_repurchases": annual_stock_repurchases,
             "annual_stock_issuance": annual_stock_issuance,
+            "annual_acquisitions": annual_acquisitions,
             "latest_revenue": latest_revenue,
             "latest_operating_income": latest_operating_income,
             "latest_net_income": latest_net_income,

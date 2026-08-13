@@ -19,6 +19,7 @@ from investment_research.output.fundamental.ranked_view import assign_label
 
 BUY_LOWER_HALF_MAX = 57.5
 LABEL_THRESHOLDS = (35.0, 50.0, 65.0)
+LONG_TERM_SENTIMENT_MAX_POINTS = 3.0
 HORIZON_ALIASES = {
     "long": "long_term",
     "longterm": "long_term",
@@ -146,6 +147,8 @@ def aggregate_sentiment_score(sentiment_output: Any | None) -> float | None:
 
 def _sentiment_modifiers(
     sentiment_output: Any | None,
+    *,
+    investment_horizon: str,
 ) -> tuple[float, int, float | None, float | None, list[str], list[str]]:
     score_adjustment = 0.0
     confidence_delta = 0
@@ -161,28 +164,29 @@ def _sentiment_modifiers(
     if aggregate is None:
         return score_adjustment, confidence_delta, None, conviction, modifiers, warnings
 
-    if aggregate >= 0.35:
-        score_adjustment += 3.0 * float(conviction or 0.0)
-        if conviction is not None and conviction >= 0.50:
-            confidence_delta += 1
+    # Entity relevance is enforced by ingestion before this point. Convert the
+    # remaining [-1, 1] sentiment continuously, with zero impact at neutral,
+    # and keep the long-term horizon deliberately small.
+    horizon_scale = 1.0 if investment_horizon == "long_term" else 5.0 / 3.0
+    score_adjustment = (
+        LONG_TERM_SENTIMENT_MAX_POINTS
+        * horizon_scale
+        * aggregate
+        * float(conviction or 0.0)
+    )
+    if aggregate > 0:
         modifiers.append(
             f"Positive aggregate sentiment ({aggregate:+.2f}) has "
             f"{float(conviction or 0.0):.2f} evidence conviction."
         )
-    elif aggregate <= -0.35:
-        # Retain at least a bounded downside caution while still scaling by
-        # evidence conviction; weak evidence must not dominate fundamentals.
-        score_adjustment -= 5.0 * max(0.25, float(conviction or 0.0))
-        if conviction is not None and conviction >= 0.50:
-            confidence_delta -= 1
+    elif aggregate < 0:
         warnings.append(
             f"Negative aggregate sentiment ({aggregate:+.2f}) has "
             f"{float(conviction or 0.0):.2f} evidence conviction."
         )
     else:
         modifiers.append(
-            f"Aggregate sentiment is neutral to modest ({aggregate:+.2f}, "
-            f"conviction {float(conviction or 0.0):.2f})."
+            "Aggregate sentiment is exactly neutral, so its score adjustment is zero."
         )
 
     if conviction is not None and conviction < 0.25:
@@ -190,17 +194,12 @@ def _sentiment_modifiers(
 
     transcript = _modality_metric(sentiment_output, "transcript")
     if transcript is not None and transcript[0] <= -0.25:
-        score_adjustment -= 4.0
-        confidence_delta -= 1
         warnings.append(f"Transcript sentiment is negative ({transcript[0]:+.2f}).")
 
     deception = _deception_risk(sentiment_output)
     if deception == "HIGH":
-        score_adjustment -= 8.0
-        confidence_delta -= 1
         warnings.append("Executive deception risk is HIGH.")
     elif deception == "MEDIUM":
-        score_adjustment -= 4.0
         warnings.append("Executive deception risk is MEDIUM.")
 
     return score_adjustment, confidence_delta, aggregate, conviction, modifiers, warnings
@@ -589,7 +588,8 @@ def combine_signals(
     diagnostics: list[str] = []
 
     sentiment_adj, sentiment_conf_delta, sentiment_score, sentiment_conviction, sentiment_modifiers, sentiment_warnings = _sentiment_modifiers(
-        sentiment_output
+        sentiment_output,
+        investment_horizon=normalized_horizon,
     )
     regime_adj, regime_conf_delta, regime_context, regime_modifiers, regime_warnings = _regime_modifiers(
         regime_output,

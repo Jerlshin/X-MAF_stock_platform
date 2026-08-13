@@ -3,27 +3,44 @@
 from __future__ import annotations
 
 import html
+import math
 import re
 from typing import Any
 from urllib.parse import urlparse
 
+import pandas as pd
+
+from investment_research.orchestration.reports.health_bands import assess_metric_health
+from investment_research.orchestration.reports.capital_returns import calculate_capital_returns
+from investment_research.orchestration.reports.valuation import calculate_valuation
+from investment_research.orchestration.reports.long_term_analysis import calculate_long_term_analysis
 from investment_research.orchestration.reports.terminology import (
     CONFIDENCE_LABELS,
     CONTRIBUTION_LABELS,
     REGIME_LABELS,
     SYSTEM_VIEW_LABELS,
+    TERMS,
     format_metric_value,
     metric_key,
     term_for,
 )
 from investment_research.orchestration.reports.view_models import (
+    BusinessProfileView,
+    CAPITAL_RETURNS_REPORT_VIEW_VERSION,
+    LONG_TERM_REPORT_VIEW_VERSION,
     CalloutView,
+    FinancialTrendRowView,
+    FinancialTrendsView,
     MetricView,
+    PriceFactsView,
+    RecentDevelopmentView,
+    RevenueMixRowView,
     RetailRunView,
     RetailStockView,
     ScoreStepView,
     SourceLinkView,
     UnavailableStockView,
+    VALUATION_REPORT_VIEW_VERSION,
 )
 
 
@@ -40,7 +57,300 @@ def _number(value: Any) -> float | None:
         parsed = float(value)
     except (TypeError, ValueError):
         return None
-    return parsed if parsed == parsed else None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _normalized_price_series(frame: Any) -> tuple[pd.Series | None, str, str, str]:
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        return None, "unavailable", "Return unavailable", ""
+    working = frame.copy()
+    index = pd.to_datetime(working.index, errors="coerce", utc=True)
+    valid_index = ~index.isna()
+    working = working.loc[valid_index]
+    index = index[valid_index]
+    if working.empty:
+        return None, "unavailable", "Return unavailable", ""
+    working.index = index.tz_convert(None)
+    columns = {str(column).strip().lower().replace("_", " "): column for column in working.columns}
+    adjusted_column = columns.get("adj close") or columns.get("adjusted close")
+    close_column = columns.get("close")
+    adjusted = (
+        pd.to_numeric(working[adjusted_column], errors="coerce")
+        if adjusted_column is not None
+        else None
+    )
+    close = (
+        pd.to_numeric(working[close_column], errors="coerce")
+        if close_column is not None
+        else None
+    )
+    if adjusted is not None and adjusted.notna().all() and len(adjusted) == len(working):
+        series = adjusted
+        basis = "adjusted_close"
+        return_kind = "Adjusted-price return"
+    elif close is not None:
+        series = close.dropna()
+        basis = "raw_close"
+        return_kind = "Price return (dividends and corporate-action adjustments may be excluded)"
+    else:
+        return None, "unavailable", "Return unavailable", ""
+    series = series[~series.index.duplicated(keep="last")].sort_index()
+    source = str(frame.attrs.get("price_source") or "stored point-in-time price history")
+    return (series if not series.empty else None), basis, return_kind, source
+
+
+def _period_return(series: pd.Series | None, years: int) -> float | None:
+    if series is None or series.empty:
+        return None
+    end_date = series.index[-1]
+    target = end_date - pd.DateOffset(years=years)
+    candidates = series.loc[series.index <= target]
+    if candidates.empty or (target - candidates.index[-1]).days > 14:
+        return None
+    start_value = _number(candidates.iloc[-1])
+    end_value = _number(series.iloc[-1])
+    if start_value is None or end_value is None or start_value <= 0:
+        return None
+    return end_value / start_value - 1.0
+
+
+def _price_facts(state: dict[str, Any], ticker: str, snapshot: Any) -> PriceFactsView:
+    frame = (state.get("price_frames", {}) or {}).get(ticker)
+    series, basis, return_kind, source = _normalized_price_series(frame)
+    benchmark, _benchmark_basis, _benchmark_kind, benchmark_source = _normalized_price_series(
+        state.get("benchmark_price_frame")
+    )
+    derived = dict(_field(snapshot, "derived_metrics", {}) or {})
+    market_cap = _number(derived.get("market_cap"))
+    if series is None:
+        status = "partial" if market_cap is not None else "unavailable"
+        return PriceFactsView(
+            market_cap=market_cap,
+            availability_status=status,  # type: ignore[arg-type]
+            note="Stored price history was unavailable; no price-performance claim was made.",
+        )
+
+    last_price = _number(series.iloc[-1])
+    last_date = series.index[-1]
+    one_year = series.loc[series.index >= last_date - pd.Timedelta(days=366)]
+    five_year = series.loc[series.index >= last_date - pd.DateOffset(years=5)]
+    returns = {years: _period_return(series, years) for years in (1, 3, 5)}
+    benchmark_returns = {years: _period_return(benchmark, years) for years in (1, 3, 5)}
+    excess = {
+        years: (
+            returns[years] - benchmark_returns[years]
+            if returns[years] is not None and benchmark_returns[years] is not None
+            else None
+        )
+        for years in (1, 3, 5)
+    }
+    five_year_high = _number(five_year.max()) if not five_year.empty else None
+    drawdown = (
+        last_price / five_year_high - 1.0
+        if last_price is not None and five_year_high is not None and five_year_high > 0
+        else None
+    )
+    complete = all(returns[years] is not None for years in (1, 3, 5)) and all(
+        benchmark_returns[years] is not None for years in (1, 3, 5)
+    )
+    missing_benchmark = [
+        f"{years}y" for years in (1, 3, 5) if benchmark_returns[years] is None
+    ]
+    note = ""
+    if missing_benchmark:
+        note = (
+            "Nifty 50 comparison unavailable for "
+            + ", ".join(missing_benchmark)
+            + " because the PIT benchmark store does not cover those full horizons."
+        )
+    return PriceFactsView(
+        last_price=last_price,
+        market_cap=market_cap,
+        fifty_two_week_low=_number(one_year.min()) if not one_year.empty else None,
+        fifty_two_week_high=_number(one_year.max()) if not one_year.empty else None,
+        return_1y=returns[1],
+        return_3y=returns[3],
+        return_5y=returns[5],
+        benchmark_return_1y=benchmark_returns[1],
+        benchmark_return_3y=benchmark_returns[3],
+        benchmark_return_5y=benchmark_returns[5],
+        excess_return_1y=excess[1],
+        excess_return_3y=excess[3],
+        excess_return_5y=excess[5],
+        drawdown_from_five_year_high=drawdown,
+        price_basis=basis,  # type: ignore[arg-type]
+        return_kind=return_kind,
+        as_of_date=last_date.date().isoformat(),
+        source=source,
+        benchmark_source=benchmark_source,
+        availability_status="available" if complete else "partial",
+        note=note,
+    )
+
+
+def _revenue_mix(profile: dict[str, Any], *, source: str, period: str) -> list[RevenueMixRowView]:
+    raw = next(
+        (
+            profile.get(key)
+            for key in ("revenueMix", "revenue_mix", "segmentRevenue", "segments")
+            if profile.get(key)
+        ),
+        None,
+    )
+    candidates: list[tuple[str, Any]] = []
+    if isinstance(raw, dict):
+        candidates = [(str(key), value) for key, value in raw.items()]
+    elif isinstance(raw, list):
+        for index, item in enumerate(raw):
+            if not isinstance(item, dict):
+                continue
+            name = item.get("segment") or item.get("name") or item.get("label") or f"Segment {index + 1}"
+            candidates.append((str(name), item))
+    rows: list[RevenueMixRowView] = []
+    for name, payload in candidates:
+        if isinstance(payload, dict):
+            revenue = _number(payload.get("revenue") or payload.get("value"))
+            share = _number(payload.get("share") or payload.get("percentage") or payload.get("percent"))
+            row_period = str(payload.get("period") or period)
+            row_source = str(payload.get("source") or source)
+        else:
+            revenue = _number(payload)
+            share = None
+            row_period = period
+            row_source = source
+        if revenue is None and share is None:
+            continue
+        if share is not None and share > 1.0:
+            share /= 100.0
+        rows.append(
+            RevenueMixRowView(
+                segment=name,
+                revenue=revenue,
+                share=share,
+                period=row_period,
+                source=row_source,
+            )
+        )
+    return rows
+
+
+def _business_profile(state: dict[str, Any], ticker: str) -> BusinessProfileView:
+    payload = dict((state.get("company_profiles", {}) or {}).get(ticker) or {})
+    profile = dict(payload.get("profile") or {})
+    source = str(payload.get("source") or "")
+    period = str(payload.get("observed_at") or "")[:10]
+    description = " ".join(
+        str(
+            profile.get("companyDescription")
+            or profile.get("longBusinessSummary")
+            or profile.get("description")
+            or ""
+        ).split()
+    )
+    mix = _revenue_mix(profile, source=source, period=period)
+    if not description and not mix:
+        return BusinessProfileView()
+    return BusinessProfileView(
+        description=description or "Business description not available from the stored sources.",
+        description_source=source,
+        description_period=period,
+        revenue_mix=mix,
+        availability_status="available" if description and mix else "partial",
+        revenue_mix_note=(
+            ""
+            if mix
+            else "Segment names may appear in the sourced description, but a numeric revenue mix was not available."
+        ),
+    )
+
+
+def _series_map(derived: dict[str, Any], key: str) -> dict[str, float | None]:
+    raw = derived.get(key)
+    if not isinstance(raw, dict):
+        return {}
+    return {str(period)[:10]: _number(value) for period, value in raw.items()}
+
+
+def _ratio(numerator: float | None, denominator: float | None) -> float | None:
+    if numerator is None or denominator is None or denominator == 0:
+        return None
+    return numerator / denominator
+
+
+def _financial_trends(snapshot: Any) -> FinancialTrendsView:
+    derived = dict(_field(snapshot, "derived_metrics", {}) or {})
+    series = {
+        key: _series_map(derived, key)
+        for key in (
+            "annual_revenue",
+            "annual_operating_income",
+            "annual_ebitda",
+            "annual_net_income",
+            "annual_free_cash_flow",
+            "annual_total_debt",
+            "annual_equity",
+        )
+    }
+    periods = sorted({period for values in series.values() for period in values})[-10:]
+    if not periods:
+        return FinancialTrendsView(
+            currency=str(_field(snapshot, "currency", "") or ""),
+            note="No annual trend series were available; gaps were not interpolated.",
+        )
+    rows: list[FinancialTrendRowView] = []
+    gaps = 0
+    for period in periods:
+        revenue = series["annual_revenue"].get(period)
+        equity = series["annual_equity"].get(period)
+        net_income = series["annual_net_income"].get(period)
+        values = {
+            "revenue": revenue,
+            "operating_margin": _ratio(series["annual_operating_income"].get(period), revenue),
+            "ebitda_margin": _ratio(series["annual_ebitda"].get(period), revenue),
+            "net_income": net_income,
+            "free_cash_flow": series["annual_free_cash_flow"].get(period),
+            "debt_to_equity": _ratio(series["annual_total_debt"].get(period), equity),
+            "roe": _ratio(net_income, equity),
+        }
+        gaps += sum(value is None for value in values.values())
+        rows.append(FinancialTrendRowView(period=period, **values))
+    provenance = dict(_field(snapshot, "field_provenance", {}) or {}).get("annual_revenue", {})
+    source = str(_field(provenance, "source", "") or _field(snapshot, "source_version", ""))
+    return FinancialTrendsView(
+        rows=rows,
+        currency=str(_field(snapshot, "currency", "") or ""),
+        source=source,
+        availability_status="available" if gaps == 0 else "partial",
+        note=(
+            "Annual values are shown in reported currency units; missing cells are preserved."
+            if gaps
+            else "Annual values are shown in reported currency units."
+        ),
+    )
+
+
+def _recent_developments(state: dict[str, Any], ticker: str) -> list[RecentDevelopmentView]:
+    digest = (state.get("news_digest", {}) or {}).get(ticker)
+    rows: list[RecentDevelopmentView] = []
+    for item in list(_field(digest, "items", []) or []):
+        headline = " ".join(str(_field(item, "headline", "") or "").split())
+        summary = " ".join(str(_field(item, "excerpt", "") or "").split())
+        source = str(_field(item, "source", "") or "")
+        if not headline or not summary or not source:
+            continue
+        rows.append(
+            RecentDevelopmentView(
+                category=str(_field(item, "category_label", "Recent development") or "Recent development"),
+                headline=headline,
+                summary=summary,
+                source=source,
+                published=str(_field(item, "published_date", "") or ""),
+                url=_http_url(_field(item, "url", "")),
+            )
+        )
+        if len(rows) == 6:
+            break
+    return rows
 
 
 def _plain_label(value: Any) -> str:
@@ -61,6 +371,8 @@ def _confidence_adjective(value: Any) -> str:
     """
 
     label = _confidence_label(value).lower()
+    if ":" in label:
+        return label.rsplit(":", 1)[1].strip()
     for suffix in (" confidence", " certainty"):
         if label.endswith(suffix):
             return label[: -len(suffix)].strip() or label
@@ -163,8 +475,23 @@ def _unavailable_reason(
 
     joined = " ".join(raw_errors).lower()
     status_lower = raw_status.lower()
+    eligibility = str(_field(snapshot, "eligibility_status", "") or "").upper()
+    eligibility_reasons = [
+        str(item)
+        for item in list(_field(snapshot, "eligibility_reasons", []) or [])
+        if str(item).strip()
+    ]
+    if not detail and eligibility:
+        detail = f"eligibility: {eligibility}"
+        if eligibility_reasons:
+            detail += " - " + "; ".join(eligibility_reasons)
 
-    if "eligibility" in joined or "incomplete" in joined or "incomplete" in status_lower:
+    if (
+        "eligibility" in joined
+        or "incomplete" in joined
+        or "incomplete" in status_lower
+        or eligibility == "INCOMPLETE"
+    ):
         reason = (
             "Its published financials were too incomplete to score fairly, "
             "so no score was produced."
@@ -243,15 +570,21 @@ def _statement_note(output: Any, snapshot: Any) -> tuple[str, int | None]:
 
 
 def _peer_note(output: Any) -> str:
+    peer_quality = str(_field(output, "peer_quality", "") or "").lower()
     peer_type = str(_field(output, "peer_group_type", "unknown") or "unknown").lower()
     peer_label = str(_field(output, "peer_group_label", "") or "")
     peer_count = int(_field(output, "peer_count", 0) or 0)
-    if peer_type == "sector":
+    if peer_quality == "sector_robust":
         return f"Compared with {peer_count} companies in {peer_label or 'the same sector'}."
-    if peer_type == "market":
+    if peer_quality == "sector_thin" or peer_type == "sector":
+        return (
+            f"Compared with a thin group of {peer_count} companies in "
+            f"{peer_label or 'the same sector'}; valuation ranking is withheld."
+        )
+    if peer_quality == "market_fallback" or peer_type == "market":
         return (
             f"Compared with {peer_count} companies in the wider {peer_label or 'market'} "
-            "because a strong same-sector group was unavailable."
+            "because a strong same-sector group was unavailable; valuation ranking is withheld."
         )
     return "The comparison group was limited, so peer-relative conclusions need extra caution."
 
@@ -275,7 +608,15 @@ def _metric_views(output: Any, sector: str) -> list[MetricView]:
             )
         )
         seen.add(key)
-    for raw_key, value in key_metrics.items():
+    registry_order = {key: index for index, key in enumerate(TERMS)}
+    ordered_key_metrics = sorted(
+        key_metrics.items(),
+        key=lambda item: (
+            registry_order.get(metric_key(str(item[0])) or "", len(registry_order)),
+            str(item[0]),
+        ),
+    )
+    for raw_key, value in ordered_key_metrics:
         key = metric_key(str(raw_key))
         if not key or key in seen or value is None:
             continue
@@ -287,15 +628,28 @@ def _metric_views(output: Any, sector: str) -> list[MetricView]:
         term = term_for(key)
         if term is None or not term.applies_to(sector):
             continue
+        raw_value = _number(value)
+        raw_peer_median = _number(peer_median)
+        health = assess_metric_health(key, raw_value)
         normalized_impact = impact if impact in {"positive", "negative"} else "neutral"
-        if peer_median is None:
-            peer_text = "No reliable peer comparison was available."
+        if term.higher_is_better is True:
+            model_direction = "higher"
+            direction_text = "The ranking model rewards higher values for this factor."
+        elif term.higher_is_better is False:
+            model_direction = "lower"
+            direction_text = "The ranking model rewards lower values for this factor."
         else:
-            peer_value = format_metric_value(term, peer_median)
-            direction = "stronger" if normalized_impact == "positive" else "weaker"
+            model_direction = "conditional"
+            direction_text = "The ranking model treats this factor conditionally."
+        formatted_value = format_metric_value(term, raw_value)
+        if raw_peer_median is None:
+            peer_text = "No reliable peer comparison was available."
+            formatted_peer = "Not available"
+        else:
+            formatted_peer = format_metric_value(term, raw_peer_median)
             peer_text = (
-                f"{direction.title()} signal than the typical comparison company "
-                f"({peer_value}; group size {peer_count})."
+                f"Company {formatted_value} vs peer median {formatted_peer} "
+                f"(group size {peer_count}). {direction_text}"
             )
         interpretation = term.interpretation
         if term.caveat:
@@ -305,11 +659,22 @@ def _metric_views(output: Any, sector: str) -> list[MetricView]:
                 key=key,
                 plain_name=term.plain_name,
                 technical_name=term.technical_name,
-                value=format_metric_value(term, value),
+                value=formatted_value,
                 meaning=term.meaning,
                 interpretation=interpretation,
                 peer_text=peer_text,
                 impact=normalized_impact,  # type: ignore[arg-type]
+                raw_value=raw_value,
+                formatted_value=formatted_value,
+                unit=("percentage points" if term.format_kind == "percentage_points" else term.format_kind),
+                peer_median_raw=raw_peer_median,
+                peer_median_formatted=formatted_peer,
+                peer_count=peer_count,
+                model_direction=model_direction,  # type: ignore[arg-type]
+                absolute_health_status=health.status,
+                absolute_health_note=health.absolute_health_note,
+                plausibility_note=health.plausibility_note,
+                caveat=term.caveat,
             )
         )
         if len(views) == 5:
@@ -342,56 +707,113 @@ def _news_points(sentiment: Any) -> list[str]:
     return [claim for claim in claims if claim][:4]
 
 
-def _source_links(state: dict[str, Any], ticker: str) -> list[SourceLinkView]:
+def _http_url(value: Any) -> str:
+    url = str(value or "").strip()
+    parsed = urlparse(url)
+    return url if parsed.scheme.lower() in {"http", "https"} and parsed.netloc else ""
+
+
+def _story_identity(url: str, title: str, source: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+        return f"url:{parsed.scheme.lower()}://{parsed.netloc.lower()}{parsed.path.rstrip('/')}"
+    normalized_title = re.sub(r"[^a-z0-9]+", "", title.lower())
+    return f"internal:{source.lower()}:{normalized_title}"
+
+
+def _anchored_urls(sentiment: Any) -> set[str]:
+    urls: set[str] = set()
+    narrative = _field(sentiment, "narrative")
+    for driver in list(_field(narrative, "drivers", []) or []):
+        for anchor in list(_field(driver, "anchors", []) or []):
+            url = _http_url(_field(anchor, "canonical_url", ""))
+            if url:
+                urls.add(url)
+    deception = _field(sentiment, "deception")
+    for anchor in list(_field(deception, "flagged_hedges", []) or []):
+        url = _http_url(_field(anchor, "canonical_url", ""))
+        if url:
+            urls.add(url)
+    return urls
+
+
+def _sources_used(sentiment: Any) -> int:
+    total = 0
+    for modality in ("news", "social", "transcript"):
+        metric = _field(_field(sentiment, "modalities", {}) or {}, modality)
+        try:
+            total += max(0, int(_field(metric, "sample_size", 0) or 0))
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
+def _source_links(
+    state: dict[str, Any],
+    ticker: str,
+    sentiment: Any,
+    used_count: int,
+) -> list[SourceLinkView]:
     links: list[SourceLinkView] = []
     seen: set[str] = set()
-    for payload in list((state.get("text_corpus_stream", {}) or {}).get(ticker, []) or []):
-        url = str(_field(payload, "canonical_url", "") or "")
-        title = str(_field(payload, "title") or _field(payload, "headline") or "Source article")
-        if not url or url in seen:
-            continue
-        seen.add(url)
+    anchors = _anchored_urls(sentiment)
+
+    def add_link(*, url_value: Any, title_value: Any, source_value: Any, published_value: Any) -> bool:
+        url = _http_url(url_value)
+        title = str(title_value or "Source article")
+        source = str(source_value or (urlparse(url).netloc if url else ""))
+        identity = _story_identity(url, title, source)
+        if not url or identity in seen:
+            return False
+        if anchors and url not in anchors:
+            return False
+        if not anchors and used_count <= len(links):
+            return False
+        seen.add(identity)
         links.append(
             SourceLinkView(
                 title=_clean_sentence(title),
-                source=str(_field(payload, "source_name") or _field(payload, "source") or urlparse(url).netloc),
-                published=str(_field(payload, "published_at", "") or "")[:10],
+                source=source,
+                published=str(published_value or "")[:10],
                 url=url,
             )
         )
-        if len(links) == 4:
+        return len(links) == 4
+
+    for payload in list((state.get("text_corpus_stream", {}) or {}).get(ticker, []) or []):
+        if add_link(
+            url_value=_field(payload, "canonical_url", ""),
+            title_value=_field(payload, "title") or _field(payload, "headline"),
+            source_value=_field(payload, "source_name") or _field(payload, "source"),
+            published_value=_field(payload, "published_at", ""),
+        ):
             return links
     digest = (state.get("news_digest", {}) or {}).get(ticker)
     for item in list(_field(digest, "items", []) or []):
-        url = str(_field(item, "url", "") or "")
-        if not url or url in seen:
-            continue
-        seen.add(url)
-        links.append(
-            SourceLinkView(
-                title=_clean_sentence(_field(item, "headline", "Source article")),
-                source=str(_field(item, "source", "") or urlparse(url).netloc),
-                published=str(_field(item, "published_date", "") or ""),
-                url=url,
-            )
-        )
-        if len(links) == 4:
+        if add_link(
+            url_value=_field(item, "url", ""),
+            title_value=_field(item, "headline", "Source article"),
+            source_value=_field(item, "source", ""),
+            published_value=_field(item, "published_date", ""),
+        ):
             break
     return links
 
 
-def _source_count(state: dict[str, Any], ticker: str) -> int:
-    urls: set[str] = set()
+def _sources_screened(state: dict[str, Any], ticker: str) -> int:
+    identities: set[str] = set()
     for payload in list((state.get("text_corpus_stream", {}) or {}).get(ticker, []) or []):
         url = str(_field(payload, "canonical_url", "") or "")
-        if url:
-            urls.add(url)
+        title = str(_field(payload, "title") or _field(payload, "headline") or "")
+        source = str(_field(payload, "source_name") or _field(payload, "source") or "")
+        identities.add(_story_identity(url, title, source))
     digest = (state.get("news_digest", {}) or {}).get(ticker)
     for item in list(_field(digest, "items", []) or []):
         url = str(_field(item, "url", "") or "")
-        if url:
-            urls.add(url)
-    return len(urls)
+        title = str(_field(item, "headline", "") or "")
+        source = str(_field(item, "source", "") or "")
+        identities.add(_story_identity(url, title, source))
+    return len(identities)
 
 
 def _score_steps(rec: Any) -> list[ScoreStepView]:
@@ -500,7 +922,34 @@ def _callouts(
                 body="The company financials, recent news and market backdrop point in different directions.",
             )
         )
-    positive = next((metric for metric in metrics if metric.impact == "positive"), None)
+    health_caution = next(
+        (
+            metric
+            for metric in metrics
+            if metric.absolute_health_status in {"caution", "implausible"}
+        ),
+        None,
+    )
+    if health_caution is not None:
+        detail = health_caution.plausibility_note or health_caution.absolute_health_note
+        callouts.append(
+            CalloutView(
+                kind="caution",
+                icon="!",
+                title=f"Check {health_caution.plain_name.lower()}",
+                body=f"{health_caution.value}. {detail}",
+            )
+        )
+    positive = next(
+        (
+            metric
+            for metric in metrics
+            if metric.impact == "positive"
+            and metric.absolute_health_status == "healthy"
+            and not metric.plausibility_note
+        ),
+        None,
+    )
     if positive is not None:
         callouts.append(
             CalloutView(
@@ -524,9 +973,20 @@ def _callouts(
 
 
 def _caution_points(rec: Any, output: Any) -> list[str]:
+    suppressed_dimensions = dict(_field(output, "suppressed_dimensions", {}) or {})
+    suppressed_metrics = dict(_field(output, "suppressed_metrics", {}) or {})
     values = [
         *list(_field(rec, "risk_warnings", []) or []),
         *list(_field(output, "red_flags", []) or []),
+        *(
+            f"{name.replace('_', ' ').title()} dimension unavailable: {reason}"
+            for name, reason in sorted(suppressed_dimensions.items())
+            if name != "all"
+        ),
+        *(
+            f"{name.replace('_', ' ').title()} excluded from scoring: {reason}"
+            for name, reason in sorted(suppressed_metrics.items())
+        ),
     ]
     cleaned: list[str] = []
     for value in values:
@@ -556,7 +1016,8 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
     market_label, market_summary = _market_summary(state.get("regime_output"))
     stocks: list[RetailStockView] = []
     unavailable: list[UnavailableStockView] = []
-    total_sources = 0
+    total_screened = 0
+    total_used = 0
     for ticker in tickers:
         output = outputs_by_ticker.get(ticker)
         snapshot = snapshots_by_ticker.get(ticker)
@@ -572,8 +1033,12 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
                 UnavailableStockView(ticker=ticker, reason=reason, detail=detail)
             )
             continue
-        sector = str(_field(snapshot, "sector", "") or "Sector not available")
-        industry = str(_field(snapshot, "industry", "") or "Industry not available")
+        sector = str(_field(snapshot, "sector", "") or "Sector not classified")
+        if sector.strip().upper() in {"UNKNOWN", "UNCLASSIFIED", "N/A"}:
+            sector = "Sector not classified"
+        industry = str(_field(snapshot, "industry", "") or "Industry not classified")
+        if industry.strip().upper() in {"UNKNOWN", "UNCLASSIFIED", "N/A"}:
+            industry = "Industry not classified"
         score = _number(_field(rec, "combined_score")) or 0.0
         system_view = _plain_label(
             _field(rec, "published_label", _field(rec, "final_label", "HOLD"))
@@ -584,6 +1049,18 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
             or "low"
         ).lower()
         confidence_label = _confidence_label(confidence_raw)
+        evidence_sufficiency = _number(_field(assessment, "evidence_sufficiency"))
+        signal_agreement = _number(_field(assessment, "signal_agreement"))
+        evidence_numbers = (
+            "Evidence sufficiency "
+            f"{evidence_sufficiency * 100:.0f}%" if evidence_sufficiency is not None
+            else "Evidence sufficiency not available"
+        )
+        evidence_numbers += (
+            f"; signal agreement {signal_agreement * 100:.0f}%."
+            if signal_agreement is not None
+            else "; signal agreement not available."
+        )
         limiting = _limiting_factor(assessment)
         # Confidence and its limiting factor must not be joined causally. A
         # limiting factor never *causes* high confidence, so "high confidence
@@ -595,26 +1072,26 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
         confidence_word = _confidence_adjective(confidence_raw)
         if limiting and strong:
             confidence_explanation = (
-                f"{confidence_label}. The main gap in the evidence is that {limiting}. "
-                "This describes data completeness and signal agreement, not the chance of being correct."
+                f"{confidence_label}. {evidence_numbers} The main gap in the evidence is that {limiting}. "
+                "These measures describe completeness and agreement, not the chance of being correct."
             )
             summary_confidence = (
-                f"Confidence in that reading is {confidence_word}, though {limiting}."
+                f"Evidence for that reading is {confidence_word}, though {limiting}."
             )
         elif limiting:
             confidence_explanation = (
-                f"{confidence_label}, mainly because {limiting}. "
-                "This describes data completeness and signal agreement, not the chance of being correct."
+                f"{confidence_label}. {evidence_numbers} It is limited mainly because {limiting}. "
+                "These measures describe completeness and agreement, not the chance of being correct."
             )
             summary_confidence = (
-                f"Confidence in that reading is {confidence_word}, mainly because {limiting}."
+                f"Evidence for that reading is {confidence_word}, mainly because {limiting}."
             )
         else:
             confidence_explanation = (
-                f"{confidence_label}. "
-                "This describes data completeness and signal agreement, not the chance of being correct."
+                f"{confidence_label}. {evidence_numbers} "
+                "These measures describe completeness and agreement, not the chance of being correct."
             )
-            summary_confidence = f"Confidence in that reading is {confidence_word}."
+            summary_confidence = f"Evidence for that reading is {confidence_word}."
         statement_note, statement_age = _statement_note(output, snapshot)
         metrics = _metric_views(output, sector)
         callouts = _callouts(output, rec, metrics, statement_age, statement_note)
@@ -623,9 +1100,11 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
             f"{system_view.lower()}. {summary_confidence}"
         )
         sentiment_score = _number(_field(sentiment, "composite_score"))
-        links = _source_links(state, ticker)
-        source_count = _source_count(state, ticker)
-        total_sources += source_count
+        sources_used = _sources_used(sentiment)
+        sources_screened = _sources_screened(state, ticker)
+        links = _source_links(state, ticker, sentiment, sources_used)
+        total_screened += sources_screened
+        total_used += sources_used
         news_points = _news_points(sentiment)
         if sentiment_score is None:
             sentiment_explanation = (
@@ -636,6 +1115,42 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
                 f"The recent-news score is {sentiment_score:+.2f} on a scale from -1 "
                 "(very negative) to +1 (very positive)."
             )
+        price_facts = _price_facts(state, ticker, snapshot)
+        business_profile = _business_profile(state, ticker)
+        financial_trends = _financial_trends(snapshot)
+        recent_developments = _recent_developments(state, ticker)
+        phase8_enabled = bool(state.get("enable_phase8_analysis", False))
+        capital_enabled = bool(
+            state.get("enable_capital_returns", False)
+            or state.get("enable_valuation", False)
+            or phase8_enabled
+        )
+        capital_returns = calculate_capital_returns(snapshot) if capital_enabled else None
+        valuation = (
+            calculate_valuation(
+                snapshot,
+                price_facts,
+                capital_returns,
+                evidence_sufficiency=evidence_sufficiency,
+            )
+            if bool(state.get("enable_valuation", False) or phase8_enabled) and capital_returns is not None
+            else None
+        )
+        long_term_analysis = (
+            calculate_long_term_analysis(
+                snapshot,
+                output,
+                (state.get("ownership_overlays", {}) or {}).get(ticker),
+                business_profile,
+                price_facts,
+                financial_trends,
+                recent_developments,
+                capital_returns,
+                valuation,
+            )
+            if phase8_enabled and capital_returns is not None and valuation is not None
+            else None
+        )
         stocks.append(
             RetailStockView(
                 ticker=ticker,
@@ -657,11 +1172,20 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
                 sentiment_explanation=sentiment_explanation,
                 news_points=news_points,
                 source_links=links,
-                source_count=source_count,
+                source_count=sources_screened,
+                sources_screened=sources_screened,
+                sources_used=sources_used,
                 score_steps=_score_steps(rec),
                 boundary_text=_boundary_text(rec),
                 callouts=callouts,
                 caution_points=_caution_points(rec, output),
+                price_facts=price_facts,
+                business_profile=business_profile,
+                financial_trends=financial_trends,
+                recent_developments=recent_developments,
+                capital_returns=capital_returns,
+                valuation=valuation,
+                long_term_analysis=long_term_analysis,
             )
         )
     return RetailRunView(
@@ -672,9 +1196,20 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
         horizon_label=_horizon_label(state.get("horizon")),
         market_label=market_label,
         market_summary=market_summary,
-        source_count=total_sources,
+        source_count=total_screened,
+        sources_screened=total_screened,
+        sources_used=total_used,
         stocks=stocks,
         unavailable_stocks=unavailable,
+        view_version=(
+            LONG_TERM_REPORT_VIEW_VERSION
+            if bool(state.get("enable_phase8_analysis", False))
+            else VALUATION_REPORT_VIEW_VERSION
+            if bool(state.get("enable_valuation", False))
+            else CAPITAL_RETURNS_REPORT_VIEW_VERSION
+            if bool(state.get("enable_capital_returns", False))
+            else "retail-view-v3"
+        ),
     )
 
 

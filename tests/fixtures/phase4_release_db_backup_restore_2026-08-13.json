@@ -1,0 +1,36 @@
+{
+  "as_of_date": "2026-08-13",
+  "database": "runtime/cache/india_ingestion.sqlite",
+  "source_bytes": 1990189056,
+  "backup_bytes": 1990189056,
+  "restored_bytes": 1990189056,
+  "quick_check": {
+    "source": "ok",
+    "backup": "ok",
+    "restored": "ok"
+  },
+  "counts": {
+    "source": {
+      "announcements": 4107,
+      "company_snapshots": 501,
+      "financial_periods": 20271,
+      "price_bars": 4256825
+    },
+    "backup": {
+      "announcements": 4107,
+      "company_snapshots": 501,
+      "financial_periods": 20271,
+      "price_bars": 4256825
+    },
+    "restored": {
+      "announcements": 4107,
+      "company_snapshots": 501,
+      "financial_periods": 20271,
+      "price_bars": 4256825
+    }
+  },
+  "counts_match": true,
+  "elapsed_ms": 39428.493,
+  "temporary_artifacts_cleaned": true,
+  "passed": true
+}

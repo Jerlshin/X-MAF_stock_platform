@@ -210,11 +210,13 @@ def build_live_india_model_frame(
     end = (decision + pd.Timedelta(days=1)).date().isoformat()
     query_id = decision.strftime("%Y%m%d")
     rows: list[dict[str, object]] = []
+    price_frames: dict[str, pd.DataFrame] = {}
     failures: list[str] = []
     stale: list[str] = []
     for ticker in universe:
         try:
             history = price_history_loader(ticker, start, end)
+            price_frames[ticker] = history.copy()
             price_source = str(history.attrs.get("price_source") or default_price_source)
             snapshot = compute_price_feature_snapshot(
                 normalize_external_price_history(history),
@@ -293,6 +295,7 @@ def build_live_india_model_frame(
             requested_count=0,
             diagnostics=tuple(diagnostics),
             blocking_reasons=tuple(blocking),
+            price_frames=price_frames,
         )
 
     full_frame = add_sector_relative_features(pd.DataFrame(rows))
@@ -358,4 +361,5 @@ def build_live_india_model_frame(
         requested_count=len(narrowed),
         diagnostics=tuple(diagnostics),
         blocking_reasons=tuple(blocking),
+        price_frames=price_frames,
     )

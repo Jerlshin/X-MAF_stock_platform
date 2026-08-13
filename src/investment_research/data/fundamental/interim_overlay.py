@@ -280,6 +280,8 @@ def build_interim_overlay(
     reporting_lag_days: int = 0,
     min_freshness_gain_days: int = MIN_FRESHNESS_GAIN_DAYS,
     max_fresh_annual_age_days: int = MAX_FRESH_ANNUAL_AGE_DAYS,
+    flow_source: str = SOURCE_TTM,
+    point_source: str = SOURCE_POINT,
 ) -> InterimOverlay:
     """Derive a fresher interim view from quarterly statements.
 
@@ -389,7 +391,7 @@ def build_interim_overlay(
         overlay.values[name] = float(sum(value for _period, value in window))
         overlay.provenance[name] = FieldProvenance(
             field=name,
-            source=SOURCE_TTM,
+            source=flow_source,
             period_end=period_end_iso,
             known_by_date=known_by,
             tier=TIER_INTERIM,
@@ -410,7 +412,7 @@ def build_interim_overlay(
         overlay.values[name] = float(value)
         overlay.provenance[name] = FieldProvenance(
             field=name,
-            source=SOURCE_POINT,
+            source=point_source,
             period_end=period_end.isoformat(),
             known_by_date=_known_by(period_end, reporting_lag_days).isoformat(),
             tier=TIER_INTERIM,
@@ -444,6 +446,7 @@ def annual_provenance(
     *,
     period_end: Any,
     reporting_lag_days: int = 0,
+    source: str = SOURCE_ANNUAL,
 ) -> Dict[str, FieldProvenance]:
     """Provenance records for values left on the annual basis."""
 
@@ -455,7 +458,7 @@ def annual_provenance(
     return {
         name: FieldProvenance(
             field=name,
-            source=SOURCE_ANNUAL,
+            source=source,
             period_end=period_iso,
             known_by_date=known_by,
             tier=TIER_ANNUAL,

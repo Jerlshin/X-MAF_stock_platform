@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Iterable, List, Optional
 
+from investment_research.config.fundamental import DISPLAY_ONLY_METRICS
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.schemas import FundamentalSnapshot
 
 
+MIN_ACCELERATION_BASE_RATIO = 0.05
+
+
 def _series_values(period_map: Dict[str, Any]) -> List[float]:
+    """Return finite annual values newest first, independent of dict order."""
+
     values = []
-    for value in period_map.values():
-        if isinstance(value, (int, float)):
+    for _period, value in sorted(
+        period_map.items(),
+        key=lambda item: str(item[0]),
+        reverse=True,
+    ):
+        if isinstance(value, (int, float)) and math.isfinite(float(value)):
             values.append(float(value))
     return values
 
@@ -33,17 +44,21 @@ def _cagr(values: List[float]) -> Optional[float]:
     return (end / start) ** (1.0 / periods) - 1.0
 
 
-def _acceleration(values: List[float]) -> Optional[float]:
+def _acceleration(values: List[float]) -> tuple[Optional[float], str]:
     if len(values) < 3:
-        return None
+        return None, "Revenue acceleration requires three ordered annual observations."
     current, previous, older = values[0], values[1], values[2]
-    if previous in (None, 0) or older in (None, 0):
-        return None
-    if previous == 0 or older == 0:
-        return None
+    scale = max(abs(current), abs(previous), abs(older))
+    if scale <= 0:
+        return None, "Revenue acceleration is unavailable for a zero revenue base."
+    if min(abs(previous), abs(older)) < scale * MIN_ACCELERATION_BASE_RATIO:
+        return None, "Revenue acceleration is suppressed because the comparison base is too small."
     recent_growth = (current - previous) / abs(previous)
     prior_growth = (previous - older) / abs(older)
-    return recent_growth - prior_growth
+    result = recent_growth - prior_growth
+    if not math.isfinite(result):
+        return None, "Revenue acceleration produced a non-finite value."
+    return result, ""
 
 
 def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
@@ -56,6 +71,7 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
     fcf_series = _series_values(derived.get("annual_free_cash_flow", {}))
     ocf_series = _series_values(derived.get("annual_operating_cash_flow", {}))
     debt_series = _series_values(derived.get("annual_total_debt", {}))
+    revenue_acceleration, acceleration_reason = _acceleration(revenue_series)
 
     latest_revenue = derived.get("latest_revenue")
     latest_operating_income = derived.get("latest_operating_income")
@@ -121,7 +137,7 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
         "ocf_to_ebitda": _safe_divide(latest_operating_cash_flow, latest_ebitda),
         "revenue_cagr_3y": _cagr(revenue_series),
         "fcf_cagr_3y": _cagr(fcf_series),
-        "revenue_acceleration": _acceleration(revenue_series),
+        "revenue_acceleration": revenue_acceleration,
         "debt_to_equity": debt_to_equity,
         "current_ratio": _safe_divide(latest_current_assets, latest_current_liabilities),
         "net_debt_to_ebitda": _safe_divide(
@@ -145,6 +161,18 @@ def build_feature_row(snapshot: FundamentalSnapshot) -> Dict[str, Any]:
         "annual_ebitda_values": ebitda_series,
         "annual_operating_cash_flow_values": ocf_series,
         "key_metrics": key_metrics,
+        "metric_units": {
+            "revenue_acceleration": "percentage_points",
+        },
+        "metric_validity": {
+            "revenue_acceleration": {
+                "valid": revenue_acceleration is not None,
+                "scoring_eligible": False,
+                "reason": acceleration_reason or DISPLAY_ONLY_METRICS["revenue_acceleration"],
+                "minimum_base_ratio": MIN_ACCELERATION_BASE_RATIO,
+                "series_order": "newest_to_oldest",
+            },
+        },
     }
 
 

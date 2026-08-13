@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Iterable
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import Engine, select
 
@@ -51,8 +53,32 @@ class EvidenceRepository:
 
     def upsert(self, records: Iterable[EvidenceRecord]) -> int:
         changed = 0
+        # Some provider payloads repeat the same stable record with multiple
+        # announcement revisions. Select one deterministic, latest revision
+        # before opening the transaction so a replay cannot toggle the row
+        # between older and newer variants within the same batch.
+        selected: dict[tuple[str, str], tuple[tuple[Any, ...], EvidenceRecord]] = {}
+        order: list[tuple[str, str]] = []
+        for item in records:
+            kind = item.kind.strip().lower()
+            symbol = item.symbol.strip().upper().removesuffix(".NS")
+            identifier = item.id or stable_evidence_id(
+                symbol, kind, item.canonical_url, item.title, item.published_at.isoformat()
+            )
+            key = (kind, identifier)
+            priority = (
+                ensure_utc(item.published_at),
+                ensure_utc(item.first_seen_at),
+                item.title,
+                json.dumps(item.details, sort_keys=True, default=str),
+            )
+            if key not in selected:
+                order.append(key)
+            if key not in selected or priority >= selected[key][0]:
+                selected[key] = (priority, item)
         with session_scope(self.engine) as session:
-            for item in records:
+            for key in order:
+                item = selected[key][1]
                 kind = item.kind.strip().lower()
                 symbol = item.symbol.strip().upper().removesuffix(".NS")
                 identifier = item.id or stable_evidence_id(
@@ -105,7 +131,6 @@ class EvidenceRepository:
                     }
                     model = CreditRating
                 elif kind == "corporate_action":
-                    row = session.get(CorporateAction, identifier)
                     details = item.details
                     record_date = _coerce_date(details.get("record_date") or details.get("recordDate"))
                     announcement_date = _coerce_date(
@@ -113,13 +138,31 @@ class EvidenceRepository:
                         or details.get("dateOfAnnouncement")
                     )
                     value = _coerce_float(details.get("value"))
+                    raw_ratio = details.get("ratio")
+                    ratio = str(raw_ratio) if raw_ratio is not None else None
+                    action_type = item.category or str(details.get("action_type") or "other")
+                    row = session.get(CorporateAction, identifier)
+                    if row is None and provenance["source_record_id"] is not None:
+                        # Provider payloads can emit the same action through
+                        # multiple shapes, producing different content IDs.
+                        # The database's actual identity contract is this
+                        # natural key, so resolve it before adding a new row.
+                        row = session.scalar(
+                            select(CorporateAction).where(
+                                CorporateAction.symbol == symbol,
+                                CorporateAction.action_type == action_type,
+                                CorporateAction.ex_date == item.call_date,
+                                CorporateAction.source_record_id == provenance["source_record_id"],
+                                CorporateAction.source == provenance["source"],
+                            ).limit(1)
+                        )
                     values = {
-                        "symbol": symbol, "action_type": item.category or str(details.get("action_type") or "other"),
+                        "symbol": symbol, "action_type": action_type,
                         "ex_date": item.call_date,
                         "record_date": record_date,
                         "announcement_date": announcement_date,
                         "value": value,
-                        "ratio": details.get("ratio"), "currency": details.get("currency"),
+                        "ratio": ratio, "currency": details.get("currency"),
                         "title": item.title, "canonical_url": item.canonical_url,
                         "details": dict(details), **provenance,
                     }

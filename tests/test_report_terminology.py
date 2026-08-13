@@ -16,6 +16,7 @@ def test_registry_covers_every_scoring_metric() -> None:
 def test_metric_formats_are_retail_readable() -> None:
     assert format_metric_value(TERMS["roe"], 0.459) == "45.9%"
     assert format_metric_value(TERMS["revenue_cagr_3y"], 0.06) == "6.0%"
+    assert format_metric_value(TERMS["revenue_acceleration"], 0.06) == "+6.0 pp"
     assert (
         format_metric_value(TERMS["buyback_yield"], -0.0)
         == "No meaningful net buyback"

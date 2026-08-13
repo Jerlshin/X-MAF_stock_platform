@@ -29,7 +29,8 @@ def fundamental_fixture() -> FundamentalAgentOutput:
         confidence="medium",
         peer_group_type="market",
         peer_group_label="INDIA",
-        peer_count=6,
+        peer_count=10,
+        peer_quality="market_fallback",
         annual_statement_age_days=116,
     )
 
@@ -60,7 +61,7 @@ def regime_fixture(coverage: float) -> RegimeNodeOutput:
 
 
 class ConfidenceAssessmentTests(unittest.TestCase):
-    def test_observed_fixture_is_low_but_macro_complete_fixture_is_moderate(self):
+    def test_stricter_v2_policy_keeps_thin_fixture_low_when_macro_is_complete(self):
         observed = assess_confidence(
             fundamental_fixture(),
             sentiment_fixture(),
@@ -79,7 +80,7 @@ class ConfidenceAssessmentTests(unittest.TestCase):
         self.assertAlmostEqual(observed.evidence_sufficiency, 0.6616, places=3)
         self.assertEqual(observed.label, "low")
         self.assertAlmostEqual(macro_complete.evidence_sufficiency, 0.7116, places=3)
-        self.assertEqual(macro_complete.label, "moderate")
+        self.assertEqual(macro_complete.label, "low")
         self.assertEqual(observed.n_signals, 3)
 
     def test_component_contributions_reconcile_exactly(self):
@@ -101,9 +102,9 @@ class ConfidenceAssessmentTests(unittest.TestCase):
             (0.90, 0.50): "moderate",
             (0.90, 0.70): "high",
             (0.90, 0.90): "very high",
-            (0.75, 0.20): "low",
-            (0.75, 0.50): "moderate",
-            (0.75, 0.70): "high",
+            (0.75, 0.20): "very low",
+            (0.75, 0.50): "low",
+            (0.75, 0.70): "moderate",
             (0.60, 0.20): "very low",
             (0.60, 0.50): "low",
             (0.60, 0.70): "moderate",

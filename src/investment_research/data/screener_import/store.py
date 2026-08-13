@@ -47,6 +47,8 @@ AMOUNT_FIELDS = {
     "net_income",
     "ebitda",
     "gross_profit",
+    "pretax_income",
+    "tax_provision",
     "free_cash_flow",
     "operating_cash_flow",
     "total_debt",
@@ -62,6 +64,7 @@ AMOUNT_FIELDS = {
     "dividends_paid",
     "stock_repurchases",
     "stock_issuance",
+    "acquisitions",
     "market_cap",
 }
 RATIO_FIELDS = {"roe", "debt_to_equity"}
@@ -95,6 +98,8 @@ SERIES_MAP = {
     "net_income": "annual_net_income",
     "ebitda": "annual_ebitda",
     "gross_profit": "annual_gross_profit",
+    "pretax_income": "annual_pretax_income",
+    "tax_provision": "annual_tax_provision",
     "free_cash_flow": "annual_free_cash_flow",
     "operating_cash_flow": "annual_operating_cash_flow",
     "total_debt": "annual_total_debt",
@@ -110,6 +115,7 @@ SERIES_MAP = {
     "dividends_paid": "annual_dividends_paid",
     "stock_repurchases": "annual_stock_repurchases",
     "stock_issuance": "annual_stock_issuance",
+    "acquisitions": "annual_acquisitions",
 }
 LATEST_MAP = {
     "revenue": "latest_revenue",

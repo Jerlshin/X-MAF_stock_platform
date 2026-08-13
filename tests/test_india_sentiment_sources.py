@@ -109,6 +109,17 @@ def test_regime_refresh_command_is_exposed() -> None:
     assert args.command == "regime-refresh"
 
 
+def test_peer_refresh_is_cache_only_unless_explicitly_acknowledged() -> None:
+    parser = build_arg_parser()
+    cache_only = parser.parse_args(["peer-refresh"])
+    live = parser.parse_args(["peer-refresh", "--execute-live", "--limit", "25"])
+
+    assert cache_only.command == "peer-refresh"
+    assert cache_only.execute_live is False
+    assert live.execute_live is True
+    assert live.limit == 25
+
+
 def test_transcript_requirement_fetches_and_persists_concalls(tmp_path) -> None:
     engine, repository = _repository(tmp_path)
     now = datetime.now(timezone.utc)

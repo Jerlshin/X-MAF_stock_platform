@@ -20,7 +20,7 @@ from investment_research.config.india_data import IndiaDataSettings, load_india_
 from investment_research.config.storage import load_storage_settings
 from investment_research.data.ingestion.coverage import IndiaCoverageReport, validate_requirements
 from investment_research.data.ingestion.quality import audit_bar_records
-from investment_research.data.providers.base import ItemStatus, ProviderError
+from investment_research.data.providers.base import BudgetExhaustedError, ItemStatus, ProviderError
 from investment_research.data.providers.india.indianapi_client import IndianApiClient, PROVIDER_NAME
 from investment_research.data.providers.india.indianapi_endpoints import ENDPOINTS
 from investment_research.data.providers.india.nse_indices import NseIndexHistoryProvider
@@ -157,6 +157,11 @@ class IndiaIngestionCoordinator:
         spec = ENDPOINTS[endpoint_key]
         watermark = self.operations.watermark(PROVIDER_NAME, spec.name, scope)
         return bool(watermark and watermark.is_fresh(spec.freshness) and not watermark.in_cooldown())
+
+    def pending_company_refreshes(self, symbols: Iterable[str]) -> int:
+        """Return core company calls still needed for the supplied universe."""
+
+        return sum(1 for symbol in _canonical_symbols(symbols) if not self._fresh("company", symbol))
 
     def _persist_external_raw(
         self,
@@ -610,6 +615,8 @@ class IndiaIngestionCoordinator:
         horizon: str,
         requirements: set[str],
         refresh: bool,
+        *,
+        core_fundamentals_only: bool = False,
     ) -> IndiaCoverageReport:
         canonical = _canonical_symbols(symbols)
         required = validate_requirements(requirements)
@@ -638,15 +645,15 @@ class IndiaIngestionCoordinator:
             refresh_requested=refresh, refresh_permitted=permitted,
         )
         calls_by_requirement = {requirement: 0 for requirement in required}
+        warnings: list[str] = []
+        budget_exhausted_reason = ""
         if refresh and not permitted:
             report.skipped_reason = (
                 "historical as_of is cache-only" if not current_run
                 else "no enabled provider can refresh the requested India resources"
             )
         elif permitted and indianapi_requested and not indianapi_available:
-            warnings = ["IndianAPI resources stayed cache-only because the provider is unavailable"]
-        else:
-            warnings = []
+            warnings.append("IndianAPI resources stayed cache-only because the provider is unavailable")
 
         holder = str(uuid.uuid4())
         if permitted and not self.leases.acquire(LEASE_NAME, holder, ttl=LEASE_TTL, now=utc_now()):
@@ -665,21 +672,29 @@ class IndiaIngestionCoordinator:
                     if quarantined: report.quality_flags["price_bars"] = (f"quarantined:{quarantined}",)
                 if indianapi_permitted:
                     for symbol in canonical:
-                        if "fundamentals" in required or "ownership" in required:
-                            calls, _accepted, observed = self._refresh_company(
-                                symbol, include_stats=True, include_series="fundamentals" in required,
-                            )
-                            report.provider_calls += calls; warnings.extend(observed)
-                            if "fundamentals" in required:
-                                calls, _accepted, observed = self._refresh_analyst(symbol)
+                        try:
+                            if "fundamentals" in required or "ownership" in required:
+                                calls, _accepted, observed = self._refresh_company(
+                                    symbol,
+                                    include_stats=not core_fundamentals_only,
+                                    include_series=(
+                                        "fundamentals" in required and not core_fundamentals_only
+                                    ),
+                                )
                                 report.provider_calls += calls; warnings.extend(observed)
-                        if "company_evidence" in required:
-                            calls, _accepted, observed = self._refresh_evidence(symbol)
-                            report.provider_calls += calls; warnings.extend(observed)
-                        if "transcripts" in required:
-                            calls, _accepted, observed = self._refresh_evidence(symbol, transcripts_only=True)
-                            report.provider_calls += calls; warnings.extend(observed)
-                if "regime_indices" in required:
+                                if "fundamentals" in required and not core_fundamentals_only:
+                                    calls, _accepted, observed = self._refresh_analyst(symbol)
+                                    report.provider_calls += calls; warnings.extend(observed)
+                            if "company_evidence" in required:
+                                calls, _accepted, observed = self._refresh_evidence(symbol)
+                                report.provider_calls += calls; warnings.extend(observed)
+                            if "transcripts" in required:
+                                calls, _accepted, observed = self._refresh_evidence(symbol, transcripts_only=True)
+                                report.provider_calls += calls; warnings.extend(observed)
+                        except BudgetExhaustedError as exc:
+                            budget_exhausted_reason = str(exc)
+                            break
+                if "regime_indices" in required and not budget_exhausted_reason:
                     if indianapi_permitted and not self._fresh("indices", "*"):
                         try:
                             response = self._request("indices", scope="*")
@@ -703,11 +718,11 @@ class IndiaIngestionCoordinator:
                     calls, _accepted, observed = self._refresh_nse_index_history(boundary)
                     report.provider_calls += calls; warnings.extend(observed)
                     calls_by_requirement["regime_indices"] += calls
-                if "regime_macro" in required:
+                if "regime_macro" in required and not budget_exhausted_reason:
                     calls, _accepted, observed = self._refresh_rbi_macro()
                     report.provider_calls += calls; warnings.extend(observed)
                     calls_by_requirement["regime_macro"] += calls
-                if "market_movers" in required and indianapi_permitted:
+                if "market_movers" in required and indianapi_permitted and not budget_exhausted_reason:
                     for endpoint_key in ("trending", "most_active", "price_shockers", "week_52"):
                         if self._fresh(endpoint_key, "*"):
                             continue
@@ -737,8 +752,18 @@ class IndiaIngestionCoordinator:
                     if status.status == "loaded" and status.provider_calls == 0: report.cache_hits += 1
             if warnings:
                 report.quality_flags["parser_warnings"] = tuple(dict.fromkeys(warnings))[:50]
+            if budget_exhausted_reason:
+                report.quality_flags["budget"] = (budget_exhausted_reason,)
+                report.skipped_reason = (
+                    f"budget exhausted after {report.provider_calls} completed provider calls; "
+                    "completed records and watermarks were preserved"
+                )
             if report.run_id:
-                final_status = "loaded" if all(item.ok for item in report.statuses.values()) else "error"
+                final_status = (
+                    "stale" if budget_exhausted_reason
+                    else "loaded" if all(item.ok for item in report.statuses.values())
+                    else "error"
+                )
                 self.operations.finish_run(
                     report.run_id, status=final_status, provider_calls=report.provider_calls,
                     summary=report.as_dict(),

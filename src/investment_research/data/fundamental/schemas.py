@@ -84,6 +84,10 @@ class FundamentalAgentOutput:
     peer_group_type: Optional[str] = None
     peer_group_label: Optional[str] = None
     peer_count: Optional[int] = None
+    peer_quality: Optional[str] = None
+    suppressed_dimensions: Dict[str, str] = field(default_factory=dict)
+    suppressed_metrics: Dict[str, str] = field(default_factory=dict)
+    dimension_weights: Dict[str, float] = field(default_factory=dict)
     annual_statement_age_days: Optional[int] = None
     # Age and basis of the statement actually scored. Confidence reads these in
     # preference to annual_statement_age_days so that a fresh interim view is
@@ -106,7 +110,7 @@ class FundamentalAgentOutput:
     model_regime_gate_pass: Optional[bool] = None
     llm_explanation: Optional[str] = None
     evidence: List[Dict[str, Any]] = field(default_factory=list)
-    agent_version: str = "1.0.0"
+    agent_version: str = "1.2.0"
 
     def __post_init__(self) -> None:
         self.data_quality_score = _bounded_percent(

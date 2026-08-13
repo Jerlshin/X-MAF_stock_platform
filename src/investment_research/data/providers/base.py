@@ -55,6 +55,10 @@ class RateLimitedError(ProviderError):
     """
 
 
+class CircuitOpenError(ProviderError):
+    """Provider calls are temporarily blocked after repeated failures."""
+
+
 class AuthenticationError(ProviderError):
     """HTTP 401/403. Usually a key on the wrong plan's base URL."""
 
@@ -120,6 +124,7 @@ class ProviderResult:
 __all__ = [
     "AuthenticationError",
     "BudgetExhaustedError",
+    "CircuitOpenError",
     "FETCH_STATUSES",
     "FetchStatus",
     "ItemStatus",

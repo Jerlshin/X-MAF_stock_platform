@@ -27,10 +27,20 @@ DIMENSION_METRICS = {
         "accruals",
         "piotroski_f_score",
     ],
-    "growth": ["revenue_cagr_3y", "fcf_cagr_3y", "revenue_acceleration"],
+    # Revenue acceleration remains display-only. The available PIT validation
+    # panel has just 37 labelled observations, so it cannot retain score weight
+    # until coverage and walk-forward rank-IC gates pass.
+    "growth": ["revenue_cagr_3y", "fcf_cagr_3y"],
     "safety": ["debt_to_equity", "current_ratio", "net_debt_to_ebitda", "altman_z"],
     "valuation": ["price_to_fcf", "pe_ratio", "pb_ratio", "dividend_yield", "buyback_yield"],
     "investment": ["total_asset_growth", "capex_intensity", "shares_outstanding_change"],
+}
+
+DISPLAY_ONLY_METRICS = {
+    "revenue_acceleration": (
+        "Display-only: PIT historical validation coverage is insufficient "
+        "(37 labelled observations)."
+    ),
 }
 
 LOWER_IS_BETTER_METRICS = {

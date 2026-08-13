@@ -93,7 +93,7 @@ class CombinerRulesTests(unittest.TestCase):
         self.assertEqual(decision.base_label, "STRONG BUY")
         self.assertEqual(decision.final_label, "STRONG BUY")
         self.assertGreater(decision.combined_score, 66.0)
-        self.assertEqual(decision.adjusted_confidence, "high")
+        self.assertEqual(decision.adjusted_confidence, "medium")
         self.assertGreater(decision.confidence_assessment.evidence_sufficiency, 0.70)
         self.assertGreater(decision.confidence_assessment.signal_agreement, 0.60)
         self.assertTrue(any("Positive aggregate sentiment" in item for item in decision.modifiers))
@@ -145,8 +145,13 @@ class CombinerRulesTests(unittest.TestCase):
             make_regime(overall="RISK_ON", volatility="NORMAL_VOL", macro="EXPANSION"),
         )
 
-        self.assertLess(decision.combined_score, 72.0)
-        self.assertEqual(decision.adjusted_confidence, "medium")
+        without_sentiment = combine_signals(
+            make_fundamental(alpha_score=72.0, confidence="high"),
+            None,
+            make_regime(overall="RISK_ON", volatility="NORMAL_VOL", macro="EXPANSION"),
+        )
+        self.assertLess(decision.combined_score, without_sentiment.combined_score)
+        self.assertEqual(decision.adjusted_confidence, "low")
         self.assertTrue(any("Transcript sentiment is negative" in warning for warning in decision.risk_warnings))
         self.assertTrue(any("Executive deception risk is HIGH" in warning for warning in decision.risk_warnings))
 

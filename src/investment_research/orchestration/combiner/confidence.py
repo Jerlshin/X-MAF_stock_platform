@@ -104,14 +104,23 @@ def _freshness(fundamental: Any) -> tuple[float, str, str]:
 
 
 def _peer_quality(fundamental: Any) -> tuple[float, str, str]:
+    explicit_quality = str(_field(fundamental, "peer_quality", "") or "").lower()
     peer_type = str(_field(fundamental, "peer_group_type", "unknown") or "unknown").lower()
     peer_label = str(_field(fundamental, "peer_group_label", "unknown") or "unknown")
     peer_count = max(0, int(_field(fundamental, "peer_count", 0) or 0))
-    if peer_type == "sector" and peer_count >= 8:
+    if explicit_quality == "sector_robust":
+        score = 1.0
+    elif explicit_quality == "sector_thin":
+        score = 0.8
+    elif explicit_quality == "market_fallback":
+        score = 0.5
+    elif explicit_quality in {"insufficient", "ineligible"}:
+        score = 0.0
+    elif peer_type == "sector" and peer_count >= 8:
         score = 1.0
     elif peer_type == "sector" and peer_count >= 5:
         score = 0.8
-    elif peer_type == "market" and peer_count >= 5:
+    elif peer_type in {"market", "market_fallback"} and peer_count >= 10:
         score = 0.5
     else:
         score = 0.25
@@ -301,9 +310,9 @@ def score_agreement(
 def assign_confidence_label(evidence: float, agreement: float) -> str:
     e = _bounded(evidence)
     a = _bounded(agreement)
-    if e >= 0.85:
-        return "low" if a < 0.35 else "moderate" if a < 0.60 else "high" if a < 0.80 else "very high"
-    if e >= 0.70:
+    if e >= 0.90 and a >= 0.80:
+        return "very high"
+    if e >= 0.80:
         return "low" if a < 0.35 else "moderate" if a < 0.60 else "high"
     if e >= 0.50:
         return "very low" if a < 0.35 else "low" if a < 0.60 else "moderate"

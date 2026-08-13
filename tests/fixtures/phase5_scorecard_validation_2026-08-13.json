@@ -1,0 +1,77 @@
+{
+  "audit_date": "2026-08-13",
+  "cache_only": true,
+  "provider_calls": 0,
+  "requested_tickers": [
+    "TCS.NS",
+    "RELIANCE.NS",
+    "HDFCBANK.NS"
+  ],
+  "scored_tickers": [
+    "RELIANCE.NS",
+    "TCS.NS"
+  ],
+  "unavailable_tickers": [
+    "HDFCBANK.NS"
+  ],
+  "company_profile_status": {
+    "RELIANCE.NS": "partial",
+    "TCS.NS": "partial"
+  },
+  "price_facts": {
+    "RELIANCE.NS": {
+      "basis": "adjusted_close",
+      "status": "partial",
+      "return_1y": -0.03929752024364863,
+      "return_3y": 0.05259650910919533,
+      "return_5y": 0.271676492838689,
+      "nifty_50_return_1y": -0.004610525502286911,
+      "nifty_50_return_3y": null,
+      "nifty_50_return_5y": null
+    },
+    "TCS.NS": {
+      "basis": "adjusted_close",
+      "status": "partial",
+      "return_1y": -0.1950443218996144,
+      "return_3y": -0.29602045986771885,
+      "return_5y": -0.25895827089606716,
+      "nifty_50_return_1y": -0.004610525502286911,
+      "nifty_50_return_3y": null,
+      "nifty_50_return_5y": null
+    }
+  },
+  "trend_years": {
+    "RELIANCE.NS": 7,
+    "TCS.NS": 7
+  },
+  "benchmark_store": {
+    "index": "NIFTY 50",
+    "daily_bars": 350,
+    "minimum_date": "2025-03-10",
+    "maximum_date": "2026-08-11",
+    "supported_return_horizons": [
+      "1y"
+    ],
+    "unavailable_return_horizons": [
+      "3y",
+      "5y"
+    ]
+  },
+  "validation": {
+    "focused_passed": 32,
+    "full_collected": 694,
+    "full_passed": 691,
+    "full_skipped": 3,
+    "full_subtests_passed": 31,
+    "retail_three_ticker_page_budget": 8,
+    "retail_three_ticker_pages": 7,
+    "status": "passed_with_disclosed_benchmark_history_gap",
+    "period_semantics_revalidated": true,
+    "final_regression_after_phase8": {
+      "collected": 712,
+      "passed": 709,
+      "skipped": 3,
+      "subtests_passed": 31
+    }
+  }
+}

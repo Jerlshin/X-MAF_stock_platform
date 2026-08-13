@@ -14,7 +14,14 @@ from typing import Any, Literal
 from investment_research.config.fundamental import METRIC_DISPLAY_NAMES
 
 
-MetricFormat = Literal["number", "percent", "score", "piotroski", "money"]
+MetricFormat = Literal[
+    "number",
+    "percent",
+    "percentage_points",
+    "score",
+    "piotroski",
+    "money",
+]
 
 
 @dataclass(frozen=True)
@@ -113,7 +120,7 @@ TERMS: dict[str, TermDefinition] = {
         meaning="The change in the sales-growth rate compared with the previous year.",
         interpretation="Positive means growth sped up; negative means it slowed.",
         caveat="A single unusual year can distort the comparison.",
-        format_kind="percent",
+        format_kind="percentage_points",
         higher_is_better=True,
     ),
     "debt_to_equity": TermDefinition(
@@ -320,6 +327,9 @@ def format_metric_value(term: TermDefinition, value: Any) -> str:
     if term.format_kind == "percent":
         percent = _clean_negative_zero(number * 100.0, 1)
         return f"{percent:.1f}%"
+    if term.format_kind == "percentage_points":
+        percentage_points = _clean_negative_zero(number * 100.0, 1)
+        return f"{percentage_points:+.1f} pp"
     if term.format_kind == "piotroski":
         return f"{int(round(number))} of 9 checks"
     if term.format_kind == "score":
@@ -360,20 +370,20 @@ CONTRIBUTION_LABELS = {
 
 
 SYSTEM_VIEW_LABELS = {
-    "STRONG BUY": "Strong positive",
-    "BUY": "Positive",
-    "WATCHLIST": "Watch closely",
-    "HOLD": "Neutral",
-    "AVOID": "Cautious",
+    "STRONG BUY": "Highest score band",
+    "BUY": "Upper-middle score band",
+    "WATCHLIST": "Middle score band",
+    "HOLD": "Lower-middle score band",
+    "AVOID": "Lowest score band",
 }
 
 
 CONFIDENCE_LABELS = {
-    "very low": "Very limited confidence",
-    "low": "Limited confidence",
-    "moderate": "Moderate confidence",
-    "high": "High confidence",
-    "very high": "Very high confidence",
+    "very low": "Evidence: Insufficient",
+    "low": "Evidence: Thin",
+    "moderate": "Evidence: Adequate",
+    "high": "Evidence: Strong",
+    "very high": "Evidence: Strong",
 }
 
 

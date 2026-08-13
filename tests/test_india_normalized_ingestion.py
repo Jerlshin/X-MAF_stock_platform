@@ -20,7 +20,7 @@ from investment_research.data.adapters import (
     IndiaStoredEvidenceFeeder,
     PartialAdjustedPriceHistoryError,
 )
-from investment_research.data.providers.base import ProviderError
+from investment_research.data.providers.base import BudgetExhaustedError, ProviderError
 from investment_research.data.providers.india.indianapi_client import IndianApiClient
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.ingestion.india_acceptance import run_live_acceptance
@@ -37,11 +37,23 @@ from investment_research.data.providers.india.parsers.normalized import (
     parse_historical_series,
     parse_historical_stats,
     parse_live_quotes,
+    parse_analyst,
     parse_statement,
 )
 from investment_research.data.store.engine import build_engine, create_schema, session_scope
-from investment_research.data.store.models import CorporateAction, HistoricalSeriesPoint, RawPayload
-from investment_research.data.store.records import IndexLevelRecord, PriceBarRecord, SymbolRecord
+from investment_research.data.store.models import (
+    AnalystSnapshot,
+    CorporateAction,
+    HistoricalSeriesPoint,
+    RawPayload,
+)
+from investment_research.data.store.records import (
+    AnalystRecord,
+    EvidenceRecord,
+    IndexLevelRecord,
+    PriceBarRecord,
+    SymbolRecord,
+)
 from investment_research.data.store.repositories import (
     CompanyRepository,
     EvidenceRepository,
@@ -144,6 +156,54 @@ class NormalizedIngestionTests(unittest.TestCase):
         repo.upsert_shareholding(stats.shareholding)
         self.assertEqual(len(repo.shareholding("RELIANCE", known_by=self.now + timedelta(seconds=1))), 2)
 
+    def test_analyst_age_snapshots_have_distinct_dates_and_idempotent_natural_keys(self) -> None:
+        parsed = parse_analyst({
+            "priceTargetSnapshots": {
+                "PriceTargetSnapshot": [
+                    {"Age": "OneWeekAgo", "Mean": 1500, "CurrencyCode": "INR"},
+                    {"Age": "ThirtyDaysAgo", "Mean": 1450, "CurrencyCode": "INR"},
+                    {"Age": "SixtyDaysAgo", "Mean": 1400, "CurrencyCode": "INR"},
+                    {"Age": "NinetyDaysAgo", "Mean": 1350, "CurrencyCode": "INR"},
+                ]
+            }
+        }, symbol="RELIANCE", measure="target_price", fetched_at=self.now)
+
+        self.assertEqual(
+            [item.snapshot_date.isoformat() for item in parsed.records],
+            ["2026-08-04", "2026-07-12", "2026-06-12", "2026-05-13"],
+        )
+        repository = CompanyRepository(self.engine)
+        self.assertEqual(repository.upsert_analyst(parsed.records), 4)
+        self.assertEqual(repository.upsert_analyst(parsed.records), 0)
+
+        revised = AnalystRecord(**{
+            **parsed.records[0].__dict__,
+            "id": "changed-provider-shape-id",
+            "value": 1510,
+            "fetched_at": self.now + timedelta(minutes=1),
+            "available_at": self.now + timedelta(minutes=1),
+        })
+        self.assertEqual(repository.upsert_analyst([revised]), 1)
+        with session_scope(self.engine) as session:
+            rows = list(session.scalars(select(AnalystSnapshot)))
+            self.assertEqual(len(rows), 4)
+            latest = next(row for row in rows if row.snapshot_date == revised.snapshot_date)
+            self.assertEqual(latest.value, 1510)
+
+    def test_empty_analyst_age_snapshots_are_skipped(self) -> None:
+        parsed = parse_analyst({
+            "priceTargetSnapshots": {
+                "PriceTargetSnapshot": [
+                    {"Age": "OneWeekAgo", "Mean": None, "NumberOfEstimates": None},
+                    {"Age": "ThirtyDaysAgo", "Mean": None, "NumberOfEstimates": None},
+                ]
+            }
+        }, symbol="ATGL", measure="target_price", fetched_at=self.now)
+
+        self.assertEqual(parsed.records, ())
+        self.assertEqual(parsed.skipped, 2)
+        self.assertEqual(parsed.warnings, ("target_price: no usable analyst values",))
+
     def test_transcript_and_news_signal_reads_obey_known_by(self) -> None:
         news = parse_evidence([{"id": "n1", "title": "Results", "summary": "Detailed result commentary " * 10,
                                 "date": "2026-08-10", "url": "https://example.test/n1"}],
@@ -173,6 +233,62 @@ class NormalizedIngestionTests(unittest.TestCase):
             self.assertEqual(row.ex_date.isoformat(), "2026-08-14")
             self.assertEqual(row.record_date.isoformat(), "2026-08-15")
             self.assertEqual(row.value, 5.5)
+
+    def test_corporate_action_upsert_resolves_natural_key_when_content_id_changes(self) -> None:
+        first = parse_evidence([{
+            "id": "provider-shape-a", "actionType": "dividend", "exDate": "2026-08-14",
+            "recordDate": "2026-08-15", "purpose": "Interim dividend",
+        }], symbol="RELIANCE", kind="corporate_action", fetched_at=self.now).records[0]
+        second = EvidenceRecord(
+            **{
+                **first.__dict__,
+                "id": "different-content-id",
+                "title": "Interim dividend — corrected display title",
+                "fetched_at": self.now + timedelta(minutes=1),
+                "available_at": self.now + timedelta(minutes=1),
+            }
+        )
+        repository = EvidenceRepository(self.engine)
+
+        self.assertEqual(repository.upsert([first]), 1)
+        self.assertEqual(repository.upsert([second]), 1)
+
+        with session_scope(self.engine) as session:
+            rows = list(session.scalars(select(CorporateAction)))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].id, first.id)
+            self.assertEqual(rows[0].title, second.title)
+
+    def test_same_day_final_and_special_dividends_remain_distinct(self) -> None:
+        bundle = parse_company({
+            "stockCorporateActionData": {
+                "dividend": [
+                    {
+                        "tickerId": "S0003226",
+                        "xdDate": "2026-07-24",
+                        "remarks": "Rs.525 per share Final Dividend",
+                        "value": 525,
+                    },
+                    {
+                        "tickerId": "S0003226",
+                        "xdDate": "2026-07-24",
+                        "remarks": "Rs.131 per share Special Dividend",
+                        "value": 131,
+                    },
+                ]
+            }
+        }, symbol="RELIANCE", fetched_at=self.now)
+
+        actions = [item for item in bundle.evidence if item.kind == "corporate_action"]
+        self.assertEqual(len(actions), 2)
+        self.assertEqual(len({item.source_record_id for item in actions}), 2)
+        repository = EvidenceRepository(self.engine)
+        self.assertEqual(repository.upsert(actions), 2)
+        self.assertEqual(repository.upsert(actions), 0)
+        with session_scope(self.engine) as session:
+            rows = list(session.scalars(select(CorporateAction)))
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({row.value for row in rows}, {525.0, 131.0})
 
     def test_raw_payload_file_has_queryable_database_lineage(self) -> None:
         settings = IndiaDataSettings(
@@ -419,6 +535,78 @@ class NormalizedIngestionTests(unittest.TestCase):
                 repository.latest_snapshot(symbol, known_by=now + timedelta(seconds=1))
             )
 
+    def test_core_fundamentals_refresh_checkpoints_on_budget_exhaustion(self) -> None:
+        now = datetime.now(timezone.utc)
+        calls: list[tuple[str, str]] = []
+
+        class Client:
+            available = True
+            raw_payload_repository = None
+
+            def request(self, endpoint, **kwargs):
+                params = kwargs.get("params") or {}
+                symbol = str(params.get("name") or "")
+                calls.append((endpoint, symbol))
+                if len(calls) > 1:
+                    raise BudgetExhaustedError("IndianAPI daily budget exhausted: used 1/1")
+                return SimpleNamespace(
+                    payload={
+                        "companyName": f"{symbol} Limited",
+                        "stockDetailsReusableData": {"marketCap": "100000"},
+                        "financials": [
+                            {
+                                "EndDate": f"{year}-03-31",
+                                "Type": "Annual",
+                                "FiscalYear": str(year),
+                                "stockFinancialMap": {
+                                    "INC": [{"key": "TotalRevenue", "value": 1000 + year}],
+                                },
+                            }
+                            for year in (2024, 2025, 2026)
+                        ],
+                    },
+                    fetched_at=now,
+                    raw_payload_id=None,
+                )
+
+        settings = IndiaDataSettings(
+            indian_api_enabled=True,
+            indian_api_base_url="https://dev.indianapi.in",
+            indian_api_key="test-key",
+        )
+        coordinator = IndiaIngestionCoordinator(
+            engine=self.engine,
+            client=Client(),
+            settings=settings,
+        )
+        report = coordinator.ensure_coverage(
+            ["CESC.NS", "GAIL.NS"],
+            now,
+            "long_term",
+            {"fundamentals"},
+            True,
+            core_fundamentals_only=True,
+        )
+
+        self.assertEqual(calls, [("stock", "CESC"), ("stock", "GAIL")])
+        self.assertEqual(report.provider_calls, 1)
+        self.assertEqual(coordinator.pending_company_refreshes(["CESC.NS", "GAIL.NS"]), 1)
+        self.assertEqual(
+            report.quality_flags["budget"],
+            ("IndianAPI daily budget exhausted: used 1/1",),
+        )
+        self.assertIn("completed records and watermarks were preserved", report.skipped_reason)
+        self.assertIsNotNone(
+            CompanyRepository(self.engine).latest_snapshot(
+                "CESC", known_by=now + timedelta(seconds=1),
+            )
+        )
+        self.assertIsNone(
+            CompanyRepository(self.engine).latest_snapshot(
+                "GAIL", known_by=now + timedelta(seconds=1),
+            )
+        )
+
     def test_repository_adapters_feed_existing_agent_contracts(self) -> None:
         stock = {
             "companyProfile": {"mgIndustry": "Oil & Gas"},
@@ -472,6 +660,75 @@ class NormalizedIngestionTests(unittest.TestCase):
         ))
         self.assertEqual(len(signals), 1)
         self.assertEqual(signals[0].content_type, ContentType.CORPORATE_TRANSCRIPT.value)
+
+    def test_fundamental_adapter_keeps_interim_rows_out_of_annual_series(self) -> None:
+        stock = {
+            "companyProfile": {"mgSector": "Information Technology"},
+            "stockDetailsReusableData": {"marketCap": "100000"},
+            "financials": [
+                {
+                    "EndDate": f"{year}-03-31", "Type": "Annual", "FiscalYear": str(year),
+                    "stockFinancialMap": {
+                        "INC": [
+                            {"key": "TotalRevenue", "value": revenue},
+                            {"key": "NetIncome", "value": revenue / 10},
+                        ],
+                        "BAL": [
+                            {"key": "TotalEquity", "value": 500},
+                            {"key": "Cash", "value": 100},
+                        ],
+                        "CAS": [
+                            {"key": "CashfromOperatingActivities", "value": ocf},
+                            {"key": "CapitalExpenditures", "value": capex},
+                        ],
+                    },
+                }
+                for year, revenue, ocf, capex in (
+                    (2024, 1000, 120, 20),
+                    (2025, 1100, 140, -25),
+                    (2026, 1200, 160, 30),
+                )
+            ] + [
+                {
+                    "EndDate": "2026-06-30", "Type": "Interim", "FiscalYear": "2027",
+                    "stockFinancialMap": {
+                        "INC": [{"key": "TotalRevenue", "value": 9999}],
+                        "CAS": [
+                            {"key": "CashfromOperatingActivities", "value": 999},
+                            {"key": "CapitalExpenditures", "value": 1},
+                        ],
+                    },
+                }
+            ],
+        }
+        bundle = parse_company(stock, symbol="RELIANCE", fetched_at=self.now)
+        repository = CompanyRepository(self.engine)
+        repository.upsert_snapshots(bundle.snapshots)
+        repository.upsert_financial_periods(bundle.financial_periods)
+
+        snapshot = IndiaFundamentalAdapter(repository).snapshot(
+            "RELIANCE.NS", known_by=self.now + timedelta(seconds=1),
+        )
+
+        self.assertEqual(
+            sorted(snapshot.derived_metrics["annual_revenue"]),
+            ["2024-03-31", "2025-03-31", "2026-03-31"],
+        )
+        self.assertNotIn("2026-06-30", snapshot.derived_metrics["annual_revenue"])
+        self.assertIn("2026-06-30", snapshot.raw_statements["quarterly_income"])
+        self.assertEqual(
+            snapshot.derived_metrics["annual_free_cash_flow"],
+            {"2026-03-31": 130.0, "2025-03-31": 115.0, "2024-03-31": 100.0},
+        )
+        self.assertEqual(snapshot.derived_metrics["latest_free_cash_flow"], 130.0)
+        self.assertEqual(
+            snapshot.field_provenance["latest_free_cash_flow"]["source"],
+            "derived:annual_operating_cash_flow_less_abs_capex",
+        )
+        self.assertEqual(
+            snapshot.source_freshness["derived_annual_free_cash_flow_periods"],
+            ["2024-03-31", "2025-03-31", "2026-03-31"],
+        )
 
     def test_sqlite_backup_and_raw_retention_are_recoverable_and_scoped(self) -> None:
         client_settings = IndiaDataSettings(

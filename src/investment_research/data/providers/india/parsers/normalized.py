@@ -145,6 +145,32 @@ def _date(value: Any, *, fallback: date | None = None) -> date:
     return _datetime(value, fallback=datetime.combine(fallback or utc_now().date(), datetime.min.time(), tzinfo=timezone.utc)).date()
 
 
+_ANALYST_AGE_DAYS = {
+    "current": 0,
+    "today": 0,
+    "oneweekago": 7,
+    "sevendaysago": 7,
+    "thirtydaysago": 30,
+    "sixtydaysago": 60,
+    "ninetydaysago": 90,
+}
+
+
+def _analyst_snapshot_date(row: Mapping[str, Any], fetched_at: datetime) -> date:
+    """Resolve dated or provider-relative analyst snapshots without collapsing ages."""
+
+    direct = _first(row, "date", "snapshotDate", "asOf")
+    if direct is not None:
+        return _date(direct, fallback=fetched_at.date())
+    age = str(_first(row, "age") or "").strip()
+    normalized_age = _norm(age)
+    days = _ANALYST_AGE_DAYS.get(normalized_age)
+    if days is None:
+        match = re.fullmatch(r"(\d+)daysago", normalized_age)
+        days = int(match.group(1)) if match else 0
+    return fetched_at.date() - timedelta(days=days)
+
+
 def _period_date(value: object) -> date | None:
     text = str(value or "").strip()
     if not text or text.upper() == "TTM":
@@ -321,7 +347,14 @@ def _stock_evidence(data: Mapping[str, Any], symbol: str, fetched_at: datetime, 
                     "value": _number(row.get("value")), "ratio": _first(row, "ratio", "percentage"),
                     "currency": "INR", **dict(row),
                 },
-                **_provenance(fetched_at, raw_payload_id, _first(row, "tickerId")),
+                # tickerId identifies the company, not this action. Using it
+                # here collapses legitimate final/special dividends that share
+                # an ex-date under the repository's natural uniqueness key.
+                **_provenance(
+                    fetched_at,
+                    raw_payload_id,
+                    _first(row, "id", "actionId", "corporateActionId") or identifier,
+                ),
             ))
     return evidence
 
@@ -521,11 +554,12 @@ def parse_evidence(payload: Any, *, symbol: str, kind: str, fetched_at: datetime
                 "ratio": _first(row, "ratio", "percentage"),
                 "currency": str(_first(row, "currency") or "INR"),
             })
+        provider_record_id = _first(row, "id", "documentId")
         records.append(EvidenceRecord(
             id=identifier, symbol=symbol, kind=kind, category=category, published_at=published,
             first_seen_at=fetched_at, title=title or f"{kind.replace('_', ' ').title()} — {symbol}",
             body=body, canonical_url=resolved_url, call_date=call_date, details=details,
-            **_provenance(fetched_at, raw_payload_id, _first(row, "id", "documentId") or index),
+            **_provenance(fetched_at, raw_payload_id, provider_record_id or identifier),
         ))
     if not records and payload is not None: warnings.append(f"{kind}: payload contained no records")
     return ParseResult(tuple(records), tuple(warnings))
@@ -577,17 +611,34 @@ def parse_movers(payload: Any, *, list_kind: str, fetched_at: datetime, raw_payl
 
 def parse_analyst(payload: Any, *, symbol: str, measure: str, fetched_at: datetime, raw_payload_id: str | None = None) -> ParseResult:
     records: list[AnalystRecord] = []
-    for index, row in enumerate(_collection_rows(payload)):
+    skipped = 0
+    for row in _collection_rows(payload):
         value = _number(_first(row, "value", "target", "targetPrice", "estimate", "mean", "price"))
-        snapshot_date = _date(_first(row, "date", "snapshotDate", "asOf"), fallback=fetched_at.date())
-        identifier = _stable_id(symbol, measure, snapshot_date, index)
+        if value is None:
+            skipped += 1
+            continue
+        provider_age = str(_first(row, "age") or "") or None
+        snapshot_date = _analyst_snapshot_date(row, fetched_at)
+        parsed_measure = str(_first(row, "measure", "name", "period") or measure)
+        provider_id = _first(row, "id", "snapshotId", "estimateId")
+        identifier = _stable_id(
+            symbol,
+            parsed_measure,
+            snapshot_date,
+            provider_age,
+            provider_id,
+        )
         records.append(AnalystRecord(
-            id=identifier, symbol=symbol, measure=str(_first(row, "measure", "name", "period") or measure),
+            id=identifier, symbol=symbol, measure=parsed_measure,
             snapshot_date=snapshot_date, value=value, unit=str(_first(row, "unit") or "INR"),
-            provider_age=str(_first(row, "age") or "") or None, details=dict(row),
-            **_provenance(fetched_at, raw_payload_id, _first(row, "id") or index),
+            provider_age=provider_age, details=dict(row),
+            **_provenance(fetched_at, raw_payload_id, provider_id or identifier),
         ))
-    return ParseResult(tuple(records), () if records else (f"{measure}: no analyst records",))
+    return ParseResult(
+        tuple(records),
+        () if records else (f"{measure}: no usable analyst values",),
+        skipped,
+    )
 
 
 __all__ = [

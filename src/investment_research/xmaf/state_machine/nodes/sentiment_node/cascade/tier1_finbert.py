@@ -136,6 +136,7 @@ def _get_finbert():
             truncation=True,
             max_length=512,
             device=-1,  # CPU
+            local_files_only=True,
         )
         logger.info("FinBERT pipeline loaded: %s", FINBERT_MODEL_ID)
     except Exception as exc:
@@ -152,7 +153,10 @@ def _get_embedder():
     if not _SBERT_OK:
         return None
     try:
-        _embedder = SentenceTransformer(EMBEDDING_MODEL_ID)
+        _embedder = SentenceTransformer(
+            EMBEDDING_MODEL_ID,
+            local_files_only=True,
+        )
         logger.info("Sentence embedder loaded: %s", EMBEDDING_MODEL_ID)
     except Exception as exc:
         logger.warning("SentenceTransformer load failed (%s) — dedup disabled.", exc)

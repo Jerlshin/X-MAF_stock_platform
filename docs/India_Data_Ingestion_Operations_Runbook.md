@@ -64,6 +64,25 @@ PYTHONPATH=src investment-research-india-ops status
 
 ## Scheduled jobs
 
+Refresh and validate the Nifty 500 fundamental peer cache before enabling external reports. The
+default command is cache-only and exits non-zero until the coverage gates pass:
+
+```bash
+PYTHONPATH=src investment-research-india-ops peer-refresh
+```
+
+After configuring the provider key and a finite request budget, explicitly acknowledge the live
+fundamental backfill. The command refreshes the supported Nifty 500 universe, materializes the
+legacy `FundamentalSnapshot` cache used by scoring, and emits sector/snapshot/freshness/peer-quality
+gates. This peer-cache workflow uses one core company call per stale ticker; it does not invoke the
+optional historical/forecast endpoints. Re-runs use endpoint watermarks and are idempotent. If the
+budget is exhausted, completed records are materialized before exit and the JSON result reports
+`planned_provider_calls`, `remaining_provider_calls`, and `checkpointed` for the next run.
+
+```bash
+PYTHONPATH=src investment-research-india-ops peer-refresh --execute-live
+```
+
 Refresh an explicit screener/watchlist batch during market hours:
 
 ```bash

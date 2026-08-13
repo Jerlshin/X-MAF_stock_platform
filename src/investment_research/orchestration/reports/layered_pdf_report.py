@@ -10,6 +10,7 @@ import html
 import io
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from investment_research.orchestration.reports.retail_view import (
     build_retail_report_view,
@@ -53,6 +54,51 @@ def _number(value: Any) -> float | None:
 
 def _escape(value: Any) -> str:
     return html.escape(str(value or ""), quote=True)
+
+
+def _clip_text(value: Any, limit: int = 240) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) <= limit:
+        return text
+    return text[: max(1, limit - 1)].rstrip() + "…"
+
+
+def _is_http_url(value: Any) -> bool:
+    parsed = urlparse(str(value or "").strip())
+    return parsed.scheme.lower() in {"http", "https"} and bool(parsed.netloc)
+
+
+def _display_scalar(value: Any) -> str:
+    number = _number(value)
+    if number is not None:
+        return f"{number:.4f}".rstrip("0").rstrip(".")
+    return str(value or "Not available")
+
+
+def _display_evidence_value(metric_name: Any, value: Any) -> str:
+    term = term_for(str(metric_name or ""))
+    return format_metric_value(term, value) if term else _display_scalar(value)
+
+
+def _display_percent(value: Any) -> str:
+    number = _number(value)
+    return "Not available" if number is None else f"{number * 100:+.1f}%"
+
+
+def _display_amount(value: Any, currency: str = "") -> str:
+    number = _number(value)
+    if number is None:
+        return "Not available"
+    magnitude = abs(number)
+    if magnitude >= 1_000_000_000_000:
+        rendered = f"{number / 1_000_000_000_000:.2f}tn"
+    elif magnitude >= 1_000_000_000:
+        rendered = f"{number / 1_000_000_000:.2f}bn"
+    elif magnitude >= 1_000_000:
+        rendered = f"{number / 1_000_000:.2f}m"
+    else:
+        rendered = f"{number:,.2f}"
+    return f"{currency} {rendered}".strip()
 
 
 def _sentiment_gauge(score: float | None, ticker: str) -> io.BytesIO | None:
@@ -265,8 +311,10 @@ def render_layered_pdf_report(
         _fetch_price_frames,
     )
 
-    view = build_retail_report_view(state)
     price_frames, window_label, price_notes = _fetch_price_frames(state, price_fetcher)
+    view_state = dict(state)
+    view_state["price_frames"] = price_frames
+    view = build_retail_report_view(view_state)
     outputs = list(state.get("fundamental_outputs", []) or [])
     outputs_by_ticker = {str(_field(item, "ticker", "")): item for item in outputs}
     snapshots = list(state.get("fundamental_snapshots", []) or [])
@@ -437,7 +485,7 @@ def render_layered_pdf_report(
             )
         story.append(
             simple_table(
-                ["Stock", "System view", "Score / 100", "How sure?", "Main point"],
+                ["Stock", "Score band", "Score / 100", "Evidence", "Main point"],
                 overview_rows,
                 [34 * mm, 28 * mm, 20 * mm, 37 * mm, 57 * mm],
             )
@@ -471,13 +519,14 @@ def render_layered_pdf_report(
 
         if chunk_index == 0:
             run_callouts: list[tuple[str, CalloutView]] = []
-            for stock in view.stocks:
-                for item in stock.callouts:
-                    run_callouts.append((stock.ticker, item))
+            if view.view_version != "retail-view-v6":
+                for stock in view.stocks:
+                    for item in stock.callouts:
+                        run_callouts.append((stock.ticker, item))
+                        if len(run_callouts) == 3:
+                            break
                     if len(run_callouts) == 3:
                         break
-                if len(run_callouts) == 3:
-                    break
             if run_callouts:
                 story.append(Paragraph("Important things to notice", h2))
                 for ticker, item in run_callouts:
@@ -485,23 +534,30 @@ def render_layered_pdf_report(
             story.append(Paragraph("How to read this report", h2))
             story.append(
                 rich(
-                    "1. <b>Score</b> is the system's 0 to 100 comparison, not a guaranteed return.<br/>"
-                    "2. <b>Confidence</b> describes data completeness and agreement, not forecast accuracy.<br/>"
-                    "3. Start with the caution boxes, then use the linked evidence to check the claims.",
+                    "1. <b>Score</b> is a relative 0 to 100 comparison, not a guaranteed return or fair-value estimate.<br/>"
+                    "2. <b>Evidence</b> describes data completeness and signal agreement, not forecast accuracy.<br/>"
+                    + (
+                        "3. <b>Valuation</b> is a separate view; section badges show what is available or missing."
+                        if view.view_version == "retail-view-v6"
+                        else "3. Start with the caution boxes, then use the linked evidence to check the claims."
+                    ),
                     body,
                 )
             )
-            story.append(
-                paragraph(
-                    f"The run contains {view.source_count} directly tracked source items. "
-                    + (
-                        "The detailed evidence appendix follows the simple report."
-                        if resolved_audience == "analyst"
-                        else "Choose the detailed analyst report to include all raw evidence and diagnostics."
-                    ),
-                    small,
+            if view.view_version != "retail-view-v6":
+                story.append(
+                    paragraph(
+                        f"The run screened {view.sources_screened} source items; "
+                        f"{view.sources_used} were used by scored sentiment modalities. "
+                        + (
+                            "The detailed evidence appendix follows the simple report."
+                            if resolved_audience == "analyst"
+                            else "Choose the detailed analyst report to include all raw evidence and diagnostics."
+                        ),
+                        small,
+                    )
                 )
-            )
+            story.append(paragraph(view.method_disclosure, definition))
 
     for stock in view.stocks:
         output = outputs_by_ticker.get(stock.ticker)
@@ -530,17 +586,382 @@ def render_layered_pdf_report(
             story.append(Spacer(1, 1.4 * mm))
             story.append(callout(item))
 
+        analysis = stock.long_term_analysis
+        if analysis is not None:
+            currency = str(_field(snapshot, "currency", "") or "")
+            thesis = analysis.thesis
+            valuation = stock.valuation
+            story.append(Paragraph("1. Research score, valuation verdict and thesis", h2))
+            story.append(Spacer(1, 1.5 * mm))
+            story.append(
+                callout(
+                    CalloutView(
+                        kind="context",
+                        icon="i",
+                        title=(
+                            f"{valuation.verdict} - separate valuation view"
+                            if valuation is not None
+                            else "Valuation unavailable"
+                        ),
+                        body=thesis.one_line_thesis,
+                    )
+                )
+            )
+
+            story.append(Paragraph("2. Business, revenue mix, price and benchmark", h2))
+            profile = stock.business_profile
+            story.append(paragraph(_clip_text(profile.description, 560), body))
+            if profile.description_source:
+                story.append(paragraph(
+                    f"Profile source: {profile.description_source}; observed {profile.description_period or 'date unavailable'}.",
+                    definition,
+                ))
+            if profile.revenue_mix:
+                story.append(simple_table(
+                    ["Segment", "Revenue", "Share", "Period and source"],
+                    [[
+                        row.segment,
+                        _display_amount(row.revenue, currency),
+                        _display_percent(row.share),
+                        f"{row.period or 'Period unavailable'} - {row.source or 'Source unavailable'}",
+                    ] for row in profile.revenue_mix[:6]],
+                    [45 * mm, 35 * mm, 25 * mm, 71 * mm],
+                    font_size=7.2,
+                ))
+            elif profile.revenue_mix_note:
+                story.append(paragraph(profile.revenue_mix_note, small))
+            facts = stock.price_facts
+            story.append(simple_table(
+                ["As of", "Last price", "52-week range", "Market cap", "5y drawdown"],
+                [[
+                    facts.as_of_date or "Not available",
+                    _display_amount(facts.last_price, currency),
+                    f"{_display_amount(facts.fifty_two_week_low)} to {_display_amount(facts.fifty_two_week_high)}",
+                    _display_amount(facts.market_cap, currency),
+                    _display_percent(facts.drawdown_from_five_year_high),
+                ]],
+                [27 * mm, 31 * mm, 48 * mm, 39 * mm, 31 * mm],
+                font_size=7.2,
+            ))
+            story.append(simple_table(
+                ["Horizon", "Company", "Nifty 50", "Excess"],
+                [["1 year", _display_percent(facts.return_1y), _display_percent(facts.benchmark_return_1y), _display_percent(facts.excess_return_1y)],
+                 ["3 years", _display_percent(facts.return_3y), _display_percent(facts.benchmark_return_3y), _display_percent(facts.excess_return_3y)],
+                 ["5 years", _display_percent(facts.return_5y), _display_percent(facts.benchmark_return_5y), _display_percent(facts.excess_return_5y)]],
+                [44 * mm, 44 * mm, 44 * mm, 44 * mm],
+                font_size=7.2,
+            ))
+            story.append(paragraph(f"Basis: {facts.return_kind}. {facts.note}".strip(), definition))
+            moat = analysis.moat_proxy
+            story.append(Paragraph("3. Industry position and quantitative moat proxy", h2))
+            if moat.components:
+                story.append(callout(CalloutView(
+                    kind="context", icon="i", title=moat.label,
+                    body=f"Proxy score: {moat.score if moat.score is not None else 'unavailable'}. {moat.note}",
+                )))
+                story.append(simple_table(
+                    ["Component", "Value", "Assessment", "Evidence"],
+                    [[
+                        component.label,
+                        (_display_percent(component.value) if component.unit == "percent" else _display_scalar(component.value)),
+                        component.assessment,
+                        f"{component.periods} annual periods; {'scored' if component.scored else 'context only'}.",
+                    ] for component in moat.components],
+                    [42 * mm, 27 * mm, 36 * mm, 71 * mm],
+                    font_size=6.8,
+                ))
+            else:
+                story.append(no_data("Moat proxy unavailable", moat.note))
+
+            story.append(Paragraph(f"{stock.ticker} - capital, financials and valuation", h1))
+            story.append(Paragraph("4. Returns on capital and reinvestment", h2))
+            capital = stock.capital_returns
+            if capital is None or capital.status in {"insufficient", "not_applicable"}:
+                story.append(no_data(
+                    "Capital-returns analysis unavailable",
+                    " ".join(capital.notes) if capital is not None else "The analysis was not enabled.",
+                ))
+            else:
+                story.append(simple_table(
+                    ["ROIC average", "Stability", "WACC range", "ROIC-WACC spread", "Reinvestment", "Sustainable growth"],
+                    [[
+                        _display_percent(capital.roic_average),
+                        f"{capital.stability_label} ({capital.roic_years} years)",
+                        f"{_display_percent(capital.wacc_low)} to {_display_percent(capital.wacc_high)}",
+                        f"{_display_percent(capital.roic_wacc_spread_low)} to {_display_percent(capital.roic_wacc_spread_high)}",
+                        _display_percent(capital.reinvestment_rate),
+                        _display_percent(capital.implied_sustainable_growth),
+                    ]],
+                    [28 * mm, 32 * mm, 31 * mm, 33 * mm, 26 * mm, 26 * mm],
+                    font_size=6.7,
+                ))
+                allocation = capital.capital_allocation
+                story.append(simple_table(
+                    ["5y capex", "Acquisitions", "Dividends", "Buybacks", "Issuance", "Debt reduction"],
+                    [[_display_amount(allocation.capex), _display_amount(allocation.acquisitions),
+                      _display_amount(allocation.dividends), _display_amount(allocation.buybacks),
+                      _display_amount(allocation.issuance), _display_amount(allocation.debt_reduction)]],
+                    [30 * mm, 29 * mm, 29 * mm, 29 * mm, 29 * mm, 30 * mm],
+                    font_size=6.7,
+                ))
+
+            story.append(Paragraph("5. Financial health and annual trends", h2))
+            if stock.metrics:
+                story.append(simple_table(
+                    ["Measure", "Company", "Peer/health context"],
+                    [[metric.plain_name, metric.value,
+                      _clip_text(" ".join(part for part in (metric.peer_text, metric.absolute_health_note, metric.plausibility_note) if part), 150)]
+                     for metric in stock.metrics[:5]],
+                    [44 * mm, 28 * mm, 104 * mm],
+                    font_size=6.8,
+                ))
+            trends = stock.financial_trends
+            if trends.rows:
+                story.append(simple_table(
+                    ["Year", "Revenue", "Op. margin", "Net income", "FCF", "Debt/equity", "ROE"],
+                    [[row.period[:4], _display_amount(row.revenue), _display_percent(row.operating_margin),
+                      _display_amount(row.net_income), _display_amount(row.free_cash_flow),
+                      _display_scalar(row.debt_to_equity), _display_percent(row.roe)]
+                     for row in trends.rows],
+                    [14 * mm, 31 * mm, 23 * mm, 29 * mm, 27 * mm, 24 * mm, 28 * mm],
+                    font_size=6.3,
+                ))
+                story.append(paragraph(
+                    f"Currency: {trends.currency or 'not recorded'}; source: {trends.source or 'stored annual statements'}. {trends.note}",
+                    definition,
+                ))
+
+            story.append(Paragraph("6. Valuation and sensitivities", h2))
+            if valuation is None or valuation.status != "available":
+                story.append(no_data(
+                    "Valuation unavailable",
+                    " ".join(valuation.notes) if valuation is not None else "Valuation was not enabled.",
+                ))
+            else:
+                story.append(callout(CalloutView(
+                    kind="context", icon="i", title=valuation.verdict,
+                    body=(
+                        f"Current price {_display_amount(valuation.current_price, currency)}; fair-value range "
+                        f"{_display_amount(valuation.fair_value_low, currency)} to "
+                        f"{_display_amount(valuation.fair_value_high, currency)} as of {valuation.as_of_date}."
+                    ),
+                )))
+                story.append(simple_table(
+                    ["Scenario", "Growth", "Discount", "Terminal", "FCF basis", "Fair value/share"],
+                    [[scenario.name.title(), _display_percent(scenario.growth_rate),
+                      _display_percent(scenario.discount_rate), _display_percent(scenario.terminal_growth_rate),
+                      f"{scenario.cash_flow_multiplier:.2f}x", _display_amount(scenario.fair_value_per_share, currency)]
+                     for scenario in valuation.scenarios],
+                    [25 * mm, 27 * mm, 30 * mm, 31 * mm, 31 * mm, 32 * mm],
+                    font_size=6.7,
+                ))
+                story.append(simple_table(
+                    [
+                        "Discount / growth",
+                        *[
+                            _display_percent(growth)
+                            for growth in sorted({point.growth_rate for point in valuation.sensitivity})
+                        ],
+                    ],
+                    [[
+                        _display_percent(discount),
+                        *[
+                            _display_amount(
+                                next(
+                                    point.fair_value_per_share
+                                    for point in valuation.sensitivity
+                                    if point.discount_rate == discount and point.growth_rate == growth
+                                ),
+                                currency,
+                            )
+                            for growth in sorted({point.growth_rate for point in valuation.sensitivity})
+                        ],
+                    ] for discount in sorted({point.discount_rate for point in valuation.sensitivity})],
+                    [44 * mm, 44 * mm, 44 * mm, 44 * mm],
+                    font_size=6.4,
+                ))
+                for note in valuation.notes:
+                    story.append(paragraph(note, definition))
+
+            story.append(Paragraph(f"{stock.ticker} - thesis, governance and evidence", h1))
+            story.append(Paragraph("7. Thesis-breaking risks and governance", h2))
+            if thesis.drivers:
+                story.append(simple_table(
+                    ["Measurable driver", "Current", "Base condition", "Bear / falsifier condition"],
+                    [[driver.label,
+                      (_display_percent(driver.current_value) if driver.unit == "percent" else _display_scalar(driver.current_value)),
+                      driver.base_condition, driver.bear_condition]
+                     for driver in thesis.drivers],
+                    [36 * mm, 25 * mm, 58 * mm, 57 * mm],
+                    font_size=6.7,
+                ))
+            story.append(Paragraph("Bull, base and bear cases", h3))
+            story.append(simple_table(
+                ["Case", "Measurable conditions", "Fair value/share"],
+                [[scenario.name.title(), _clip_text(" ".join(scenario.measurable_conditions) or "Unavailable", 260),
+                  _display_amount(scenario.fair_value_per_share, currency)]
+                 for scenario in thesis.scenarios],
+                [24 * mm, 119 * mm, 33 * mm],
+                font_size=6.6,
+            ))
+            if thesis.falsifiers:
+                story.append(Paragraph("What would prove the thesis wrong", h3))
+                for item in thesis.falsifiers:
+                    story.append(paragraph(f"- {item}", small))
+            governance = analysis.governance
+            story.append(Paragraph("Filed governance and ownership evidence", h3))
+            if governance.status == "unavailable":
+                story.append(no_data("Governance evidence unavailable", " ".join(governance.notes)))
+            else:
+                def pp(value: Any) -> str:
+                    parsed = _number(value)
+                    return "Not available" if parsed is None else f"{parsed:+.1f}%"
+                story.append(simple_table(
+                    ["Promoter holding", "QoQ change", "Promoter pledge", "Pledge change", "Pledge risk", "Filed period"],
+                    [[pp(governance.promoter_holding), pp(governance.promoter_holding_change_qoq),
+                      pp(governance.promoter_pledge), pp(governance.promoter_pledge_change_qoq),
+                      governance.pledge_risk, governance.as_of_date or "Not available"]],
+                    [29 * mm, 27 * mm, 29 * mm, 27 * mm, 27 * mm, 37 * mm],
+                    font_size=6.7,
+                ))
+                story.append(paragraph(
+                    f"Bulk/block deals (30d): {governance.bulk_deal_count_30d}; "
+                    f"filed insider transactions (90d): {governance.insider_transaction_count_90d}. "
+                    f"Related-party transactions: {governance.related_party_transactions_status}",
+                    small,
+                ))
+                for note in governance.notes:
+                    story.append(paragraph(note, definition))
+                for url in governance.source_urls:
+                    story.append(rich(
+                        f'- <link href="{_escape(url)}" color="{OKABE_ITO["blue"]}">{_escape(url)}</link>',
+                        definition,
+                    ))
+
+            story.append(Paragraph("8. Recent developments", h2))
+            story.append(paragraph(stock.recent_developments_note, definition))
+            if stock.recent_developments:
+                for item in stock.recent_developments[:2]:
+                    title = f"{item.category}: {item.headline}"
+                    story.append(
+                        rich(f'<link href="{_escape(item.url)}" color="{OKABE_ITO["blue"]}"><b>{_escape(title)}</b></link>', small)
+                        if item.url else paragraph(title, small)
+                    )
+                    story.append(paragraph(
+                        f"{_clip_text(item.summary, 180)} ({item.source}, {item.published or 'date unavailable'})",
+                        small,
+                    ))
+            else:
+                story.append(no_data("Recent developments unavailable", stock.sentiment_explanation))
+
+            story.append(Paragraph("9. Score and evidence reconciliation", h2))
+            if stock.score_steps:
+                story.append(simple_table(
+                    ["Score step", "Points", "Why included"],
+                    [[step.label, f"{step.points:+.1f}", step.explanation] for step in stock.score_steps],
+                    [48 * mm, 22 * mm, 106 * mm],
+                    font_size=6.8,
+                ))
+            story.append(simple_table(
+                ["Section", "Evidence status", "As of", "Source / limitation"],
+                [[section.title, section.status.replace("_", " ").title(), section.as_of_date or "Not available",
+                  section.source or "Not available"]
+                 for section in analysis.section_evidence],
+                [43 * mm, 28 * mm, 28 * mm, 77 * mm],
+                font_size=6.2,
+            ))
+
+            story.append(Paragraph("10. Sources and disclosures", h2))
+            story.append(paragraph(
+                f"Policy versions: {analysis.policy_version}; capital-returns-v1; valuation-v1; "
+                "fundamental-rank-v3; confidence-v2.",
+                small,
+            ))
+            story.append(paragraph(
+                "Research only - not personalised investment advice or a guarantee of returns.",
+                definition,
+            ))
+            continue
+
         story.append(Paragraph("1. What is this company and how has its price moved?", h2))
+        profile = stock.business_profile
+        if profile.availability_status == "unavailable":
+            story.append(
+                paragraph(
+                    "Business description and numeric revenue mix were not available from the stored sources.",
+                    body,
+                )
+            )
+        else:
+            story.append(paragraph(profile.description, body))
+        if profile.description_source:
+            story.append(
+                paragraph(
+                    f"Profile source: {profile.description_source}; observed {profile.description_period or 'date unavailable'}.",
+                    definition,
+                )
+            )
+        if profile.revenue_mix:
+            story.append(Paragraph("Sourced revenue mix", h3))
+            story.append(
+                simple_table(
+                    ["Segment", "Revenue", "Share", "Period and source"],
+                    [
+                        [
+                            row.segment,
+                            _display_amount(row.revenue, str(_field(snapshot, "currency", ""))),
+                            _display_percent(row.share),
+                            f"{row.period or 'Period unavailable'} - {row.source or 'Source unavailable'}",
+                        ]
+                        for row in profile.revenue_mix[:8]
+                    ],
+                    [45 * mm, 35 * mm, 25 * mm, 71 * mm],
+                    font_size=7.5,
+                )
+            )
+        elif profile.revenue_mix_note and profile.availability_status != "unavailable":
+            story.append(paragraph(profile.revenue_mix_note, small))
+
+        facts = stock.price_facts
+        story.append(Paragraph("Price and Nifty 50 facts", h3))
+        story.append(
+            simple_table(
+                ["As of", "Last price", "52-week close range", "Market cap", "Five-year drawdown"],
+                [[
+                    facts.as_of_date or "Not available",
+                    _display_amount(facts.last_price, str(_field(snapshot, "currency", ""))),
+                    (
+                        f"{_display_amount(facts.fifty_two_week_low)} to "
+                        f"{_display_amount(facts.fifty_two_week_high)}"
+                    ),
+                    _display_amount(facts.market_cap, str(_field(snapshot, "currency", ""))),
+                    _display_percent(facts.drawdown_from_five_year_high),
+                ]],
+                [27 * mm, 31 * mm, 48 * mm, 39 * mm, 31 * mm],
+                font_size=7.5,
+            )
+        )
+        story.append(
+            simple_table(
+                ["Horizon", "Company", "Nifty 50", "Excess"],
+                [
+                    ["1 year", _display_percent(facts.return_1y), _display_percent(facts.benchmark_return_1y), _display_percent(facts.excess_return_1y)],
+                    ["3 years", _display_percent(facts.return_3y), _display_percent(facts.benchmark_return_3y), _display_percent(facts.excess_return_3y)],
+                    ["5 years", _display_percent(facts.return_5y), _display_percent(facts.benchmark_return_5y), _display_percent(facts.excess_return_5y)],
+                ],
+                [44 * mm, 44 * mm, 44 * mm, 44 * mm],
+                font_size=7.5,
+            )
+        )
         story.append(
             paragraph(
-                f"The available company profile identifies the business as {stock.industry} "
-                f"within {stock.sector}. No unsourced company description has been added.",
-                body,
+                f"Basis: {facts.return_kind}. {facts.note}".strip(),
+                definition,
             )
         )
         price_chart = image_flowable(
             _chart_price_history(price_frames.get(stock.ticker), stock.ticker, window_label),
-            157,
+            50,
         )
         if price_chart is not None:
             story.append(price_chart)
@@ -573,8 +994,19 @@ def render_layered_pdf_report(
                             small,
                         ),
                         rich(f"<b>{_escape(metric.value)}</b>", body),
-                        paragraph(metric.meaning, definition),
-                        paragraph(metric.peer_text, small),
+                        paragraph(f"{metric.meaning} {metric.interpretation}", definition),
+                        paragraph(
+                            " ".join(
+                                part
+                                for part in (
+                                    metric.peer_text,
+                                    metric.absolute_health_note,
+                                    metric.plausibility_note,
+                                )
+                                if part
+                            ),
+                            small,
+                        ),
                     ]
                 )
             story.append(
@@ -595,18 +1027,226 @@ def render_layered_pdf_report(
 
         story.append(PageBreak())
         story.append(Paragraph(f"{stock.ticker} - evidence, score and uncertainty", h1))
+        story.append(Paragraph("Annual financial trends", h2))
+        trends = stock.financial_trends
+        if trends.rows:
+            story.append(
+                simple_table(
+                    ["Year", "Revenue", "Op. margin", "EBITDA margin", "Net income", "FCF", "Debt/equity", "ROE"],
+                    [
+                        [
+                            row.period[:4],
+                            _display_amount(row.revenue),
+                            _display_percent(row.operating_margin),
+                            _display_percent(row.ebitda_margin),
+                            _display_amount(row.net_income),
+                            _display_amount(row.free_cash_flow),
+                            _display_scalar(row.debt_to_equity),
+                            _display_percent(row.roe),
+                        ]
+                        for row in trends.rows
+                    ],
+                    [14 * mm, 29 * mm, 21 * mm, 23 * mm, 27 * mm, 25 * mm, 19 * mm, 18 * mm],
+                    font_size=6.5,
+                )
+            )
+            story.append(
+                paragraph(
+                    f"Currency: {trends.currency or 'not recorded'}; source: {trends.source or 'stored annual statements'}. {trends.note}",
+                    definition,
+                )
+            )
+        else:
+            story.append(no_data("Annual trends unavailable", trends.note))
+
+        capital = stock.capital_returns
+        if capital is not None:
+            story.append(Paragraph("Returns on capital and reinvestment", h2))
+            if capital.status in {"insufficient", "not_applicable"}:
+                story.append(
+                    no_data(
+                        "Capital-returns analysis unavailable",
+                        " ".join(capital.notes) or "The required annual series were incomplete.",
+                    )
+                )
+            else:
+                story.append(
+                    simple_table(
+                        ["ROIC average", "ROIC stability", "Sector WACC range", "ROIC-WACC spread", "Reinvestment", "Sustainable growth"],
+                        [[
+                            _display_percent(capital.roic_average),
+                            f"{capital.stability_label} ({capital.roic_years} years)",
+                            f"{_display_percent(capital.wacc_low)} to {_display_percent(capital.wacc_high)}",
+                            f"{_display_percent(capital.roic_wacc_spread_low)} to {_display_percent(capital.roic_wacc_spread_high)}",
+                            _display_percent(capital.reinvestment_rate),
+                            _display_percent(capital.implied_sustainable_growth),
+                        ]],
+                        [28 * mm, 32 * mm, 31 * mm, 33 * mm, 26 * mm, 26 * mm],
+                        font_size=6.8,
+                    )
+                )
+                story.append(
+                    simple_table(
+                        ["Year", "Tax", "NOPAT", "Average invested capital", "ROIC", "Reinvestment", "Status"],
+                        [
+                            [
+                                row.period[:4],
+                                f"{_display_percent(row.tax_rate)} - {row.tax_rate_source}",
+                                _display_amount(row.nopat),
+                                _display_amount(row.average_invested_capital),
+                                _display_percent(row.roic),
+                                _display_percent(row.reinvestment_rate),
+                                row.status,
+                            ]
+                            for row in capital.rows[-5:]
+                        ],
+                        [14 * mm, 51 * mm, 25 * mm, 32 * mm, 18 * mm, 20 * mm, 16 * mm],
+                        font_size=6.2,
+                    )
+                )
+                allocation = capital.capital_allocation
+                story.append(
+                    simple_table(
+                        ["5y capex", "Acquisitions", "Dividends", "Buybacks", "Issuance", "Debt reduction"],
+                        [[
+                            _display_amount(allocation.capex),
+                            _display_amount(allocation.acquisitions),
+                            _display_amount(allocation.dividends),
+                            _display_amount(allocation.buybacks),
+                            _display_amount(allocation.issuance),
+                            _display_amount(allocation.debt_reduction),
+                        ]],
+                        [30 * mm, 29 * mm, 29 * mm, 29 * mm, 29 * mm, 30 * mm],
+                        font_size=6.8,
+                    )
+                )
+                for note in capital.notes:
+                    story.append(paragraph(note, definition))
+                for source in capital.provenance:
+                    url = source.get("url", "")
+                    label = f"{source.get('name', 'Source')} ({source.get('version', '')})"
+                    if _is_http_url(url):
+                        story.append(
+                            rich(
+                                f'- <link href="{_escape(url)}" color="{OKABE_ITO["blue"]}">{_escape(label)}</link>',
+                                definition,
+                            )
+                        )
+
+        valuation = stock.valuation
+        if valuation is not None:
+            story.append(Paragraph("Valuation and margin of safety", h2))
+            if valuation.status != "available":
+                story.append(
+                    no_data(
+                        "Valuation unavailable",
+                        " ".join(valuation.notes) or "The required cash-flow evidence was unavailable.",
+                    )
+                )
+            else:
+                currency = str(_field(snapshot, "currency", "") or "")
+                story.append(
+                    callout(
+                        CalloutView(
+                            kind="context",
+                            icon="i",
+                            title=f"{valuation.verdict} - separate valuation view",
+                            body=(
+                                f"Current price {_display_amount(valuation.current_price, currency)}; "
+                                f"fair-value range {_display_amount(valuation.fair_value_low, currency)} to "
+                                f"{_display_amount(valuation.fair_value_high, currency)} as of {valuation.as_of_date}."
+                            ),
+                        )
+                    )
+                )
+                story.append(
+                    simple_table(
+                        ["Reverse-DCF implied growth", "Historical FCF growth", "Sustainable growth", "Required uncertainty discount", "Margin of safety"],
+                        [[
+                            _display_percent(valuation.reverse_dcf_implied_growth),
+                            _display_percent(valuation.historical_fcf_growth),
+                            _display_percent(valuation.sustainable_growth),
+                            _display_percent(valuation.required_uncertainty_discount),
+                            _display_percent(valuation.margin_of_safety),
+                        ]],
+                        [37 * mm, 34 * mm, 34 * mm, 39 * mm, 32 * mm],
+                        font_size=6.8,
+                    )
+                )
+                story.append(
+                    simple_table(
+                        ["Scenario", "Growth", "Discount rate", "Terminal growth", "Cash-flow basis", "Fair value/share"],
+                        [
+                            [
+                                scenario.name.title(),
+                                _display_percent(scenario.growth_rate),
+                                _display_percent(scenario.discount_rate),
+                                _display_percent(scenario.terminal_growth_rate),
+                                f"{scenario.cash_flow_multiplier:.2f}x",
+                                _display_amount(scenario.fair_value_per_share, currency),
+                            ]
+                            for scenario in valuation.scenarios
+                        ],
+                        [25 * mm, 27 * mm, 30 * mm, 31 * mm, 31 * mm, 32 * mm],
+                        font_size=6.8,
+                    )
+                )
+                story.append(Paragraph("Valuation sensitivity", h3))
+                story.append(
+                    simple_table(
+                        ["Discount rate", "Growth", "Fair value/share"],
+                        [
+                            [
+                                _display_percent(point.discount_rate),
+                                _display_percent(point.growth_rate),
+                                _display_amount(point.fair_value_per_share, currency),
+                            ]
+                            for point in valuation.sensitivity
+                        ],
+                        [55 * mm, 55 * mm, 66 * mm],
+                        font_size=6.8,
+                    )
+                )
+                for note in valuation.notes:
+                    story.append(paragraph(note, definition))
+
         story.append(Paragraph("3. What is recent news saying?", h2))
-        sentiment_chart = image_flowable(_sentiment_gauge(stock.sentiment_score, stock.ticker), 130)
+        story.append(paragraph(stock.recent_developments_note, definition))
+        if stock.recent_developments:
+            for item in stock.recent_developments[:3]:
+                title = f"{item.category}: {item.headline}"
+                if item.url:
+                    story.append(
+                        rich(
+                            f'<link href="{_escape(item.url)}" color="{OKABE_ITO["blue"]}"><b>{_escape(title)}</b></link>',
+                            small,
+                        )
+                    )
+                else:
+                    story.append(paragraph(title, small))
+                story.append(
+                    paragraph(
+                        f"{item.summary} ({item.source}, {item.published or 'date unavailable'})",
+                        small,
+                    )
+                )
+        sentiment_chart = (
+            image_flowable(_sentiment_gauge(stock.sentiment_score, stock.ticker), 110)
+            if resolved_audience == "analyst"
+            else None
+        )
         if sentiment_chart is not None:
             story.append(sentiment_chart)
             story.append(paragraph(stock.sentiment_explanation, small))
-        else:
+        elif stock.sentiment_score is None:
             story.append(
                 no_data(
                     "Not enough recent news evidence",
                     stock.sentiment_explanation,
                 )
             )
+        else:
+            story.append(paragraph(stock.sentiment_explanation, small))
         if stock.news_points:
             for point in stock.news_points:
                 story.append(paragraph(f"- {point}", body))
@@ -618,7 +1258,14 @@ def render_layered_pdf_report(
                 )
             )
 
-        story.append(Paragraph("Sources you can open", h3))
+        story.append(Paragraph("Sources used in the narrative or score", h3))
+        story.append(
+            paragraph(
+                f"Items screened: {stock.sources_screened}. Items used in scored sentiment modalities: "
+                f"{stock.sources_used}.",
+                small,
+            )
+        )
         if stock.source_links:
             for source in stock.source_links[:4]:
                 label = f"{source.title} - {source.source}"
@@ -662,28 +1309,33 @@ def render_layered_pdf_report(
         else:
             story.append(no_data("Score steps unavailable", "The final score could not be broken into printed steps."))
 
-        story.append(Paragraph("5. How sure are we, and what could change?", h2))
-        confidence = image_flowable(
-            _confidence_chart(
-                stock.evidence_sufficiency,
-                stock.signal_agreement,
-                stock.ticker,
-            ),
-            130,
+        story.append(Paragraph("5. How strong is the evidence, and what could change?", h2))
+        confidence = (
+            image_flowable(
+                _confidence_chart(
+                    stock.evidence_sufficiency,
+                    stock.signal_agreement,
+                    stock.ticker,
+                ),
+                110,
+            )
+            if resolved_audience == "analyst"
+            else None
         )
         if confidence is not None:
             story.append(confidence)
         story.append(paragraph(stock.confidence_explanation, body))
-        story.append(
-            callout(
-                CalloutView(
-                    kind="context",
-                    icon="i",
-                    title="Score category distance",
-                    body=stock.boundary_text,
+        if not any(item.body == stock.boundary_text for item in stock.callouts[:2]):
+            story.append(
+                callout(
+                    CalloutView(
+                        kind="context",
+                        icon="i",
+                        title="Score category distance",
+                        body=stock.boundary_text,
+                    )
                 )
             )
-        )
         if stock.caution_points:
             story.append(Paragraph("Other caution points", h3))
             for warning in stock.caution_points:
@@ -780,8 +1432,14 @@ def render_layered_pdf_report(
                         [
                             [
                                 _field(point, "metric", ""),
-                                str(_field(point, "value", "")),
-                                str(_field(point, "peer_median", "")),
+                                _display_evidence_value(
+                                    _field(point, "metric", ""),
+                                    _field(point, "value", ""),
+                                ),
+                                _display_evidence_value(
+                                    _field(point, "metric", ""),
+                                    _field(point, "peer_median", ""),
+                                ),
                                 _field(point, "impact", ""),
                                 _field(point, "note", ""),
                             ]
@@ -832,8 +1490,8 @@ def render_layered_pdf_report(
                         [
                         [
                             _field(item, "key") or _field(item, "label", ""),
-                            str(_field(item, "weight", "")),
-                            str(_field(item, "score", "")),
+                            _display_scalar(_field(item, "weight", "")),
+                            _display_scalar(_field(item, "score", "")),
                             _field(item, "status", ""),
                                 _field(item, "reason", ""),
                             ]
@@ -851,21 +1509,23 @@ def render_layered_pdf_report(
                 title = str(_field(payload, "title") or _field(payload, "headline") or "Untitled")
                 source = str(_field(payload, "source_name") or _field(payload, "source") or "unknown")
                 published = str(_field(payload, "published_at", "") or "")[:10]
-                if url:
+                if _is_http_url(url):
                     seen_urls.add(url)
                     linked_title = rich(
                         f'<link href="{_escape(url)}" color="{OKABE_ITO["blue"]}">{_escape(title)}</link>',
                         small,
                     )
+                    reference = url
                 else:
                     linked_title = paragraph(title, small)
-                source_rows.append([source, published, linked_title, url])
+                    reference = f"Internal reference: {url}" if url else "Internal reference not recorded"
+                source_rows.append([source, published, linked_title, reference])
             digest = (state.get("news_digest", {}) or {}).get(stock.ticker)
             for item in list(_field(digest, "items", []) or []):
                 url = str(_field(item, "url", "") or "")
                 if url and url in seen_urls:
                     continue
-                if url:
+                if _is_http_url(url):
                     seen_urls.add(url)
                 title = str(_field(item, "headline", "") or "Untitled")
                 linked_title = (
@@ -873,7 +1533,7 @@ def render_layered_pdf_report(
                         f'<link href="{_escape(url)}" color="{OKABE_ITO["blue"]}">{_escape(title)}</link>',
                         small,
                     )
-                    if url
+                    if _is_http_url(url)
                     else paragraph(title, small)
                 )
                 source_rows.append(
@@ -881,13 +1541,20 @@ def render_layered_pdf_report(
                         _field(item, "source", ""),
                         _field(item, "published_date", ""),
                         linked_title,
-                        url,
+                        (
+                            url
+                            if _is_http_url(url)
+                            else f"Internal reference: {url}"
+                            if url
+                            else "Internal reference not recorded"
+                        ),
                     ]
                 )
+            source_rows = source_rows[:12]
             if source_rows:
                 story.append(
                     simple_table(
-                        ["Source", "Published", "Title", "URL"],
+                        ["Source", "Published", "Title", "Link or internal reference"],
                         source_rows,
                         [28 * mm, 25 * mm, 77 * mm, 46 * mm],
                         font_size=7.2,
@@ -931,9 +1598,10 @@ def render_layered_pdf_report(
         story.append(Paragraph("Method and disclaimer", h2))
         story.append(
             paragraph(
-                "The combined score is the bounded sum of printed contributions. Confidence describes "
+                "The combined score is the bounded sum of printed contributions. Evidence strength describes "
                 "evidence sufficiency and signal agreement; it is not a calibrated forecast probability. "
-                "This document is generated for research and information only and is not investment advice.",
+                f"{view.method_disclosure} This document is generated for research and information only and "
+                "is not investment advice.",
                 body,
             )
         )
@@ -946,7 +1614,7 @@ def render_layered_pdf_report(
         canvas.drawRightString(
             A4[0] - 14 * mm,
             7 * mm,
-            f"{view.run_id or 'StockStartAI'}  |  Page {document.page}",
+            f"Page {document.page}",
         )
         canvas.restoreState()
 

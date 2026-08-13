@@ -34,6 +34,7 @@ class FastTriageClassifier:
                 model="ProsusAI/finbert",
                 truncation=True,
                 max_length=512,
+                local_files_only=True,
             )
             logger.info("FastTriageClassifier initialized with ProsusAI/finbert.")
         except Exception as e:

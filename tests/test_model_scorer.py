@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,38 @@ class ModelScoringServiceTests(unittest.TestCase):
         self.assertIn("lambdamart_v3_bhavcopy", str(india_config.primary_artifact_dir))
         self.assertIn("final_model_artifacts_blended", str(india_config.challenger_artifact_dir))
         self.assertIsNone(india_config.calibrator_bundle_path)
+
+    def test_relative_manifest_model_paths_do_not_depend_on_process_cwd(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            primary_dir = _write_bundle(root, "primary", version="primary-v1")
+            challenger_dir = _write_bundle(root, "challenger", version="challenger-v1")
+            summary_path = _write_summary(root)
+            unrelated_cwd = root / "unrelated_cwd"
+            unrelated_cwd.mkdir()
+
+            for artifact_dir, model_name in (
+                (primary_dir, "primary.json"),
+                (challenger_dir, "challenger.json"),
+            ):
+                manifest_path = artifact_dir / "final_model_manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["canonical_model_path"] = f"legacy/worktree/path/{model_name}"
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            previous_cwd = Path.cwd()
+            try:
+                os.chdir(unrelated_cwd)
+                service = ModelScoringService(
+                    primary_artifact_dir=primary_dir,
+                    challenger_artifact_dir=challenger_dir,
+                    ensemble_summary_path=summary_path,
+                )
+            finally:
+                os.chdir(previous_cwd)
+
+            self.assertEqual(service.primary.model_path, primary_dir / "primary.json")
+            self.assertEqual(service.challenger.model_path, challenger_dir / "challenger.json")
 
     def test_score_universe_applies_selected_weighted_ensemble(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -25,6 +25,10 @@ class OrchestratorGraphTests(unittest.TestCase):
             make_orchestrator_snapshot("MSFT", market_cap=1200.0),
             make_orchestrator_snapshot("AVGO", market_cap=1400.0),
         ]
+        peers = [
+            make_orchestrator_snapshot(f"PEER{index}", market_cap=1600.0 + index)
+            for index in range(7)
+        ]
         graph = build_graph()
 
         final_state = graph.invoke(
@@ -34,6 +38,7 @@ class OrchestratorGraphTests(unittest.TestCase):
                 "horizon": "long_term",
                 "tickers": ["AAPL", "MSFT", "AVGO"],
                 "fundamental_snapshots": snapshots,
+                "fundamental_peer_snapshots": peers,
                 "text_corpus_stream": {"AAPL": [], "MSFT": [], "AVGO": []},
                 "enable_combiner_llm_explanations": False,
                 "diagnostics": [],

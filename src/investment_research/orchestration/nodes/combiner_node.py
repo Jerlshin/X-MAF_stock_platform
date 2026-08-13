@@ -42,8 +42,22 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
         label_store = state.get("label_policy_store")
         if state.get("enable_label_stability") and label_store is None:
             label_store = LabelPolicyStore()
+        fundamental_outputs = list(state.get("fundamental_outputs", []))
+        eligible_outputs = []
+        for output in fundamental_outputs:
+            status = str(getattr(output, "eligibility_status", "") or "").upper()
+            if status == "ELIGIBLE":
+                eligible_outputs.append(output)
+                continue
+            ticker = str(getattr(output, "ticker", "UNKNOWN"))
+            reasons = list(getattr(output, "red_flags", []) or [])
+            detail = "; ".join(str(item) for item in reasons if str(item).strip())
+            errors.setdefault(ticker, []).append(
+                f"eligibility: {status or 'UNAVAILABLE'}"
+                + (f" - {detail}" if detail else "")
+            )
         outputs = engine.run(
-            fundamental_outputs=list(state.get("fundamental_outputs", [])),
+            fundamental_outputs=eligible_outputs,
             sentiment_outputs=state.get("sentiment_outputs", {}),
             regime_output=state.get("regime_output"),
             ownership_outputs=state.get("ownership_overlays", {}),

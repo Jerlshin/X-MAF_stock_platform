@@ -10,6 +10,7 @@ from investment_research.orchestration.nodes.ingestion_node import ingestion_nod
 from investment_research.orchestration.nodes.regime_node import regime_node
 from investment_research.orchestration.nodes.report_node import report_node
 from investment_research.orchestration.nodes.sentiment_node import sentiment_node
+from investment_research.orchestration.metrics import timed_node
 from investment_research.orchestration.state import StockOrchestratorState
 
 
@@ -29,20 +30,32 @@ class _SimpleCompiledGraph:
 def build_graph():
     """Build the graph with ingestion and regime context upstream of sentiment."""
 
+    nodes = {
+        "fundamental": timed_node("fundamental", fundamental_node),
+        "ingestion": timed_node("ingestion", ingestion_node),
+        "regime": timed_node("regime", regime_node),
+        "sentiment": timed_node("sentiment", sentiment_node),
+        "combiner": timed_node("combiner", combiner_node),
+        "report": timed_node("report_view", report_node),
+    }
+
     try:
         from langgraph.graph import END, StateGraph
     except ImportError:
         return _SimpleCompiledGraph(
-            [fundamental_node, ingestion_node, regime_node, sentiment_node, combiner_node, report_node]
+            [
+                nodes["fundamental"],
+                nodes["ingestion"],
+                nodes["regime"],
+                nodes["sentiment"],
+                nodes["combiner"],
+                nodes["report"],
+            ]
         )
 
     graph = StateGraph(StockOrchestratorState)
-    graph.add_node("fundamental", fundamental_node)
-    graph.add_node("ingestion", ingestion_node)
-    graph.add_node("sentiment", sentiment_node)
-    graph.add_node("regime", regime_node)
-    graph.add_node("combiner", combiner_node)
-    graph.add_node("report", report_node)
+    for name, node in nodes.items():
+        graph.add_node(name, node)
     graph.set_entry_point("fundamental")
     graph.add_edge("fundamental", "ingestion")
     graph.add_edge("ingestion", "regime")

@@ -101,6 +101,10 @@ if __package__ in (None, ""):
         sys.path.insert(0, REPO_ROOT)
 
 from investment_research.data.fundamental.sector_fallbacks import resolve_us_sector
+from investment_research.data.fundamental.india_sectors import (
+    INDIA_SECTOR_ALIASES,
+    canonicalize_india_sector,
+)
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.data.fundamental.india_bhavcopy_stores import (
@@ -287,72 +291,6 @@ IN_SECTOR_ETFS = {
     "Unknown":                "^NSEI",  # Nifty 50 fallback
 }
 
-INDIA_SECTOR_ALIASES = {
-    "technology": "Information Technology",
-    "information technology": "Information Technology",
-    "software": "Information Technology",
-    "it": "Information Technology",
-    "financial services": "Banks",
-    "financial service": "Banks",
-    "finance": "Banks",
-    "nbfc": "Banks",
-    "banks": "Banks",
-    "banking": "Banks",
-    "bank": "Banks",
-    "healthcare": "Pharmaceuticals",
-    "health care": "Pharmaceuticals",
-    "healthcare services": "Pharmaceuticals",
-    "healthcare equipment": "Pharmaceuticals",
-    "pharmaceuticals": "Pharmaceuticals",
-    "pharma": "Pharmaceuticals",
-    "consumer defensive": "FMCG",
-    "consumer staples": "FMCG",
-    "fast moving consumer goods": "FMCG",
-    "consumer goods": "FMCG",
-    "food products": "FMCG",
-    "beverages": "FMCG",
-    "fmcg": "FMCG",
-    "consumer cyclical": "Automobiles",
-    "consumer discretionary": "Automobiles",
-    "automobiles": "Automobiles",
-    "automobile and auto components": "Automobiles",
-    "auto components": "Automobiles",
-    "auto": "Automobiles",
-    "energy": "Energy",
-    "oil gas & consumable fuels": "Energy",
-    "oil gas and consumable fuels": "Energy",
-    "power": "Energy",
-    "utilities": "Energy",
-    "basic materials": "Metals",
-    "materials": "Metals",
-    "metals & mining": "Metals",
-    "metals and mining": "Metals",
-    "mining": "Metals",
-    "cement": "Metals",
-    "cement & cement products": "Metals",
-    "chemicals": "Metals",
-    "construction materials": "Metals",
-    "metals": "Metals",
-    "real estate": "Realty",
-    "realty": "Realty",
-    "construction": "Construction",
-    "construction & engineering": "Construction",
-    "capital goods": "Capital Goods",
-    "industrials": "Capital Goods",
-    "industrial manufacturing": "Capital Goods",
-    "consumer durables": "Consumer Durables",
-    "services": "Services",
-    "consumer services": "Services",
-    "telecommunication": "Telecom",
-    "telecom": "Telecom",
-    "media entertainment & publication": "Media",
-    "media entertainment and publication": "Media",
-    "media": "Media",
-    "textiles": "Textiles",
-    "chemicals": "Chemicals",
-    "diversified": "Diversified",
-}
-
 ALPHA_VANTAGE_ENV_VAR = "ALPHAVANTAGE_API_KEY"
 ALPHA_VANTAGE_ENV_VARS = ("ALPHAVANTAGE_API_KEY", "ALPHA_VANTAGE_API_KEY")
 ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
@@ -501,24 +439,6 @@ IN_TICKERS = [
     "CIPLA.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TATAMOTORS.NS", "M&M.NS",
     "MARUTI.NS", "JSWSTEEL.NS", "GRASIM.NS", "ADANIPORTS.NS", "APOLLOHOSP.NS",
 ]
-
-
-def canonicalize_india_sector(sector: Optional[str]) -> str:
-    """Map provider sector labels into the India benchmark-sector keys."""
-    if sector in (None, ""):
-        return "Unknown"
-    text = str(sector).strip()
-    if text in IN_SECTOR_ETFS:
-        return text
-    # normalize punctuation/whitespace so labels like "Oil, Gas & Consumable Fuels"
-    # match the alias "oil gas & consumable fuels".
-    lowered = " ".join(text.lower().replace(",", " ").replace("/", " ").split())
-    if lowered in INDIA_SECTOR_ALIASES:
-        return INDIA_SECTOR_ALIASES[lowered]
-    for alias, canonical in INDIA_SECTOR_ALIASES.items():
-        if alias and alias in lowered:
-            return canonical
-    return "Unknown"
 
 
 def resolve_market_sector(market: str, ticker: str, sector: Optional[str]) -> str:

@@ -22,7 +22,7 @@ def test_retail_view_removes_internal_vocabulary_and_preserves_state() -> None:
     after = canonical_scoring_payload(state)
 
     assert after == before
-    assert view.stocks[0].system_view == "Strong positive"
+    assert view.stocks[0].system_view == "Highest score band"
     assert view.stocks[0].metrics[0].value == "42.0%"
     assert find_internal_tokens(retail_narrative_text(view)) == []
     assert "fundamental_base" not in json.dumps(view.to_dict())
@@ -59,4 +59,3 @@ def test_missing_sentiment_has_explicit_no_data_copy() -> None:
 def test_retail_narrative_meets_readability_floor() -> None:
     view = build_retail_report_view(_state())
     assert flesch_reading_ease(retail_narrative_text(view)) >= 50
-

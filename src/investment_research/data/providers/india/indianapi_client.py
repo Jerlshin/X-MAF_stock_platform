@@ -34,6 +34,7 @@ from investment_research.config.storage import StorageSettings, load_storage_set
 from investment_research.data.providers.base import (
     AuthenticationError,
     BudgetExhaustedError,
+    CircuitOpenError,
     ProviderDisabledError,
     ProviderError,
     RateLimitedError,
@@ -51,6 +52,8 @@ RETRYABLE_STATUS_CODES = frozenset({408, 500, 502, 503, 504})
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_BACKOFF_SECONDS = 0.5
 DEFAULT_BACKOFF_CAP_SECONDS = 8.0
+DEFAULT_CIRCUIT_FAILURE_THRESHOLD = 3
+DEFAULT_CIRCUIT_COOLDOWN_SECONDS = 60.0
 
 #: Header names that must never reach a log, hash, or stored fixture.
 _SECRET_HEADERS = frozenset({"x-api-key", "authorization", "apikey", "api-key"})
@@ -175,6 +178,9 @@ class IndianApiClient:
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
         raw_payload_repository: RawPayloadRepository | None = None,
+        circuit_failure_threshold: int = DEFAULT_CIRCUIT_FAILURE_THRESHOLD,
+        circuit_cooldown_seconds: float = DEFAULT_CIRCUIT_COOLDOWN_SECONDS,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.settings = settings or load_india_data_settings()
         self.storage = storage or load_storage_settings()
@@ -185,6 +191,46 @@ class IndianApiClient:
         self._sleep = sleep
         self._jitter = jitter
         self.raw_payload_repository = raw_payload_repository
+        self.circuit_failure_threshold = max(1, int(circuit_failure_threshold))
+        self.circuit_cooldown_seconds = max(0.1, float(circuit_cooldown_seconds))
+        self._monotonic = monotonic
+        self._consecutive_failures = 0
+        self._circuit_open_until = 0.0
+        self._circuit_reason = ""
+
+    @property
+    def circuit_diagnostics(self) -> dict[str, Any]:
+        remaining = max(0.0, self._circuit_open_until - self._monotonic())
+        return {
+            "state": "open" if remaining > 0 else "closed",
+            "consecutive_failures": self._consecutive_failures,
+            "failure_threshold": self.circuit_failure_threshold,
+            "cooldown_remaining_seconds": round(remaining, 3),
+            "reason": self._circuit_reason,
+        }
+
+    def _require_circuit_closed(self) -> None:
+        remaining = self._circuit_open_until - self._monotonic()
+        if remaining > 0:
+            raise CircuitOpenError(
+                "IndianAPI circuit is open for "
+                f"{remaining:.1f}s after {self._circuit_reason or 'provider failures'}"
+            )
+        if self._circuit_open_until:
+            self._circuit_open_until = 0.0
+            self._consecutive_failures = 0
+            self._circuit_reason = ""
+
+    def _record_failure(self, reason: str, *, force_open: bool = False) -> None:
+        self._consecutive_failures += 1
+        self._circuit_reason = " ".join(str(reason).split())[:160]
+        if force_open or self._consecutive_failures >= self.circuit_failure_threshold:
+            self._circuit_open_until = self._monotonic() + self.circuit_cooldown_seconds
+
+    def _record_success(self) -> None:
+        self._consecutive_failures = 0
+        self._circuit_open_until = 0.0
+        self._circuit_reason = ""
 
     # -- availability ----------------------------------------------------
 
@@ -250,6 +296,7 @@ class IndianApiClient:
         """Perform one accounted, retried, persisted call."""
 
         self._require_available()
+        self._require_circuit_closed()
         self.budget.check(cost)
 
         clean_params = {key: value for key, value in (params or {}).items() if value is not None}
@@ -280,11 +327,13 @@ class IndianApiClient:
             headers = getattr(response, "headers", {}) or {}
 
             if status_code in {401, 403}:
+                self._record_failure(f"HTTP {status_code} authentication failure", force_open=True)
                 raise AuthenticationError(
                     f"IndianAPI rejected the key for {endpoint} (HTTP {status_code}). "
                     "Confirm INDIAN_API_BASE_URL matches the subscribed plan."
                 )
             if status_code == 429:
+                self._record_failure("HTTP 429 rate limit", force_open=True)
                 raise RateLimitedError(
                     f"IndianAPI rate limit or credit ceiling reached on {endpoint} (HTTP 429)"
                 )
@@ -295,11 +344,13 @@ class IndianApiClient:
                 self._sleep(self._backoff_seconds(attempt))
                 continue
             if status_code >= 400:
+                self._record_failure(f"HTTP {status_code}")
                 raise ProviderError(f"HTTP {status_code} from {endpoint}")
 
             try:
                 payload = response.json()
             except Exception as exc:
+                self._record_failure("non-JSON response")
                 raise ProviderError(f"{endpoint} returned a non-JSON body") from exc
 
             self.budget.charge(cost)
@@ -323,6 +374,7 @@ class IndianApiClient:
             fetched_at = utc_now()
             raw_path = self._persist(endpoint, body_hash, payload)
             raw_payload_id = None
+            self._record_success()
             if raw_path is not None and self.raw_payload_repository is not None:
                 raw_payload_id = self.raw_payload_repository.record(
                     provider=PROVIDER_NAME,
@@ -350,6 +402,7 @@ class IndianApiClient:
                 raw_payload_id=raw_payload_id,
             )
 
+        self._record_failure(str(last_error or "request failed"))
         raise ProviderError(
             f"{endpoint} failed after {self.max_attempts} attempts: {last_error}"
         ) from last_error

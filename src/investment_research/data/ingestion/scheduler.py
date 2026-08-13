@@ -26,7 +26,7 @@ from investment_research.data.store.engine import build_engine, session_scope
 from investment_research.data.store.models import PriceBar, RawPayload, Symbol
 from investment_research.data.store.repositories import OperationsRepository, RawPayloadRepository
 from investment_research.environment import load_project_environment
-from investment_research.paths import CACHE_ROOT
+from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT
 
 
 SCHEDULED_BASE_REQUIREMENTS = frozenset({
@@ -260,6 +260,75 @@ def _cmd_regime_refresh(_args: argparse.Namespace) -> int:
         engine.dispose()
 
 
+def _cmd_peer_refresh(args: argparse.Namespace) -> int:
+    """Refresh and materialize the supported Nifty 500 peer universe."""
+
+    from investment_research.agents.fundamental.peer_universe import (
+        _india_membership_tickers,
+        materialize_india_peer_snapshots,
+    )
+    from investment_research.orchestration.live_runner import DEFAULT_DB_PATH
+
+    as_of_date = date.fromisoformat(args.as_of_date)
+    today = datetime.now(IST).date()
+    if args.execute_live and as_of_date != today:
+        raise ValueError("live peer refresh is allowed only for today's decision boundary")
+    tickers = _india_membership_tickers(
+        args.membership_path,
+        as_of_date=as_of_date.isoformat(),
+    )
+    if args.limit is not None:
+        tickers = tickers[: args.limit]
+
+    refresh_payload: dict[str, Any] = {
+        "executed": False,
+        "provider_calls": 0,
+        "reason": "cache-only validation; pass --execute-live to refresh fundamentals",
+    }
+    if args.execute_live:
+        engine = build_engine(load_storage_settings())
+        try:
+            ensure_database_schema(engine)
+            coordinator = _coordinator(engine)
+            planned_provider_calls = coordinator.pending_company_refreshes(tickers)
+            report = coordinator.ensure_coverage(
+                tickers,
+                datetime.now(timezone.utc),
+                "long_term",
+                {"fundamentals"},
+                True,
+                core_fundamentals_only=True,
+            )
+            remaining_provider_calls = coordinator.pending_company_refreshes(tickers)
+            refresh_payload = {
+                "executed": True,
+                "provider_calls": report.provider_calls,
+                "planned_provider_calls": planned_provider_calls,
+                "remaining_provider_calls": remaining_provider_calls,
+                "refresh_permitted": report.refresh_permitted,
+                "skipped_reason": report.skipped_reason,
+                "complete": report.complete,
+                "checkpointed": bool(report.quality_flags.get("budget")),
+                "records_preserved": True,
+                "budget": list(report.quality_flags.get("budget", ())),
+                "warnings": list(report.quality_flags.get("parser_warnings", ())),
+            }
+        finally:
+            engine.dispose()
+
+    coverage = materialize_india_peer_snapshots(
+        db_path=args.snapshot_db or DEFAULT_DB_PATH,
+        as_of_date=as_of_date.isoformat(),
+        tickers=tickers,
+        membership_path=args.membership_path,
+    )
+    coverage_payload = coverage.to_dict()
+    if not args.include_ticker_status:
+        coverage_payload.pop("ticker_status", None)
+    _emit({"refresh": refresh_payload, "coverage": coverage_payload})
+    return 0 if coverage.passed else 1
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     engine = build_engine(load_storage_settings())
     try:
@@ -343,6 +412,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Refresh official NSE NIFTY/VIX history and RBI/DBIE macro data only",
     )
     regime_refresh.set_defaults(handler=_cmd_regime_refresh)
+    peer_refresh = sub.add_parser(
+        "peer-refresh",
+        help="Refresh and materialize the current Nifty 500 fundamental peer cache",
+    )
+    peer_refresh.add_argument("--as-of-date", default=date.today().isoformat())
+    peer_refresh.add_argument(
+        "--membership-path",
+        default=str(INDIA_DATASETS_ROOT / "bhavcopy_stores" / "pit_membership.parquet"),
+    )
+    peer_refresh.add_argument("--snapshot-db")
+    peer_refresh.add_argument("--limit", type=int)
+    peer_refresh.add_argument(
+        "--execute-live",
+        action="store_true",
+        help="Acknowledge provider calls for the supported peer universe",
+    )
+    peer_refresh.add_argument("--include-ticker-status", action="store_true")
+    peer_refresh.set_defaults(handler=_cmd_peer_refresh)
     backup = sub.add_parser("backup")
     backup.add_argument("--destination")
     backup.set_defaults(handler=_cmd_backup)

@@ -1,460 +1,609 @@
-# Investment Research System
+# StockStartAI Investment Research System
 
-This is the general StockStartAI development worktree. It physically contains
-the current fundamental research code, orchestrator/combiner/regime code, and
-the complete X-MAF source tree. It is not a wrapper around the old folders and
-it is not restricted to long-term analysis.
+StockStartAI is a cache-first, point-in-time-aware investment research pipeline for India and the
+United States. It combines peer-relative fundamental analysis, market-regime classification,
+recent-news sentiment, ownership evidence, deterministic score reconciliation, replayable run
+manifests, and typed Markdown/PDF/API reports in one Python package.
 
-The original folders remain outside this directory only as a temporary
-reference/rollback copy. New implementation work should happen here.
+This README is the current codebase handbook as of **2026-08-13**. The detailed phase history is in
+[the long-term implementation plan](docs/implementation_plan_long_term_report.md), while the
+[release policy](docs/long_term_report_release_policy.md) is authoritative for launch status,
+limitations, and marketing constraints.
 
-## Source layout
+> **Important:** the output is research-only, non-personalised information. The relative research
+> score is not fair value, forecast probability, or an instruction to buy, hold, or sell a security.
 
-```text
-src/investment_research/
-├── agents/
-│   ├── fundamental/       # Complete current fundamental agent
-│   ├── chart_analysis/    # Reserved for chart/technical analysis
-│   ├── macro/             # Reserved for future macro agents
-│   ├── portfolio/         # Reserved for portfolio/suitability agents
-│   └── risk/              # Reserved for future risk agents
-├── config/                # Component configuration
-├── data/fundamental/      # Fundamental providers and dataset builders
-├── data/ownership/        # PIT ownership schemas, official connectors, store, overlays
-├── data/web_search/       # Bounded EXA discovery client (not a factor parser)
-├── models/fundamental/    # LambdaMART training/evaluation/runtime code
-├── orchestration/         # Graph, nodes, regime, combiner, reports
-├── output/fundamental/    # Ranked fundamental output
-├── xmaf/                  # Complete X-MAF source, directly importable
-└── paths.py               # Canonical worktree paths
-ui/                        # Browser UI: HTML, CSS, and JavaScript
-main.py                    # FastAPI/UI development entry point
+## Contents
+
+- [Current status](#current-status)
+- [Available features](#available-features)
+- [System architecture](#system-architecture)
+- [Agents and graph-node functions](#agents-and-graph-node-functions)
+- [Long-term report](#long-term-report)
+- [Markets, universes, and horizons](#markets-universes-and-horizons)
+- [Quick start](#quick-start)
+- [CLI and library usage](#cli-and-library-usage)
+- [Web UI and API](#web-ui-and-api)
+- [India data operations](#india-data-operations)
+- [Ownership, news, and authorised imports](#ownership-news-and-authorised-imports)
+- [Models, training, and promotion safety](#models-training-and-promotion-safety)
+- [Storage and data contracts](#storage-and-data-contracts)
+- [Configuration](#configuration)
+- [Codebase map](#codebase-map)
+- [Testing and validation](#testing-and-validation)
+- [Documentation and utility scripts](#documentation-and-utility-scripts)
+- [Known limitations](#known-limitations)
+- [Development rules](#development-rules)
+
+## Current status
+
+### India long-term pipeline
+
+The technical implementation and validation work in Phases 0–8 is complete. Current-date India
+reports support the Nifty 500 universe:
+
+| Coverage measure | Current result |
+|---|---:|
+| Supported names | 500 |
+| Canonical sector classified | 500/500 |
+| Eligible fresh fundamental snapshots | 462/500 (92.4%) |
+| Robust sector peer groups | 417 |
+| Thin sector peer groups | 42 |
+| Broad-market fallback | 3 |
+| Insufficient comparative evidence | 38 |
+
+The fresh 462-snapshot population has been backfilled and stored. The subsequent annual/interim
+period-semantics revalidation also completed. It found a material public-band change rate, so the
+manual Phase 3 promotion-review trigger remains active.
+
+Technical acceptance passed the representative Phase 8 set, zero-provider-call cache runs, PDF
+content/layout gates, manifest replay, backup/restore, and the initial two-concurrent-report service
+contract. The latest full regression result recorded by the implementation plan is **709 passed,
+3 skipped, and 31 subtests passed**.
+
+### Release state
+
+| State | Status |
+|---|---|
+| Closed/internal technical use | Available |
+| Relative research scorecard | Technically complete |
+| Full ten-section long-term report | Technically complete behind `--enable-phase8-analysis` |
+| Public marketing/launch | **Not yet authorised** |
+
+Public launch still requires:
+
+1. model/product-owner sign-off on the Phase 3 post-backfill promotion review; and
+2. final data-licensing/source-display-rights, disclosure, product, and compliance approval.
+
+Do not treat technical completion as marketing approval. See
+[the release policy](docs/long_term_report_release_policy.md) for the exact permitted claims.
+
+### United States track
+
+The US data path, deterministic fundamental score, regime inputs, sentiment connectors, ownership
+support, reports, and training tools are present. The saved US LambdaMART v2 artifact is deliberately
+**quarantined** by [the model-safety policy](config/model_safety.json) because its historical
+point-in-time metadata and survivorship lineage have not passed the current promotion standard.
+US reports therefore fail closed on unsafe learned-model output and retain deterministic fallbacks.
+
+## Available features
+
+| Area | Available behavior |
+|---|---|
+| Fundamental research | Annual/interim statement normalisation, TTM overlay, quality/growth/safety/valuation/investment factors, peer-relative ranks, missing-data suppression, source provenance |
+| Peer universe | Nifty 500 scheduled materialisation, canonical India sector taxonomy, robust/thin/market-fallback/insufficient states, deterministic tie-aware midranks |
+| Learned ranking | Optional two-model LambdaMART ensemble, strict feature contract, artifact freshness and lineage safety gates, deterministic fallback |
+| Market regime | Equity trend, volatility, rates, macro growth, and overall risk classification with market-native inputs and explicit `UNKNOWN` fallbacks |
+| News and sentiment | Yahoo, EXA, Reddit, Alpaca, FMP, and stored India evidence adapters; entity filtering; Tier 0 triage, optional FinBERT Tier 1, optional local-LLM Tier 2, contradiction-aware fusion |
+| Ownership/governance | Point-in-time promoter/shareholding, pledge, NSE deal/insider, SEC Form 4 and mapped 13F evidence; bounded overlay and visible availability |
+| Score combiner | Bounded fundamental/news/regime/ownership contributions, exact attribution ledger, evidence sufficiency, signal agreement, long-term label hysteresis |
+| Research scorecard | Price and benchmark facts, sourced company profile/revenue mix, annual trend tables, recent developments, relative score and evidence reconciliation |
+| Capital returns | Display-only NOPAT, invested capital, ROIC history/stability, WACC range, ROIC spread, reinvestment, sustainable growth, capital allocation |
+| Valuation | Display-only reverse DCF, bear/base/bull values, 3x3 sensitivity grid, implied growth, uncertainty-aware range, independent valuation verdict |
+| Long-term analysis | Quantitative moat proxy, governance evidence, measurable thesis drivers, bull/base/bear scenarios, falsifiers, ten-section evidence ledger |
+| Outputs | Retail and analyst typed views, Markdown, PDF, JSON, API payloads, source statuses, diagnostics, run metrics, immutable manifests |
+| Reproducibility | Historical/as-of gates, zero-live-call manifest replay, canonical scoring digests, versioned scoring/presentation policies |
+| Operations | Official NSE history pipeline, provider refresh scheduler, peer refresh, status/budget APIs, backup/restore, retention and price-quality repair |
+| Screener | Read-only India screener APIs and browser UI with filters, sorting, point-in-time history, OHLC and volume views |
+
+## System architecture
+
+The public entry points all converge on `run_live_pipeline()`. It assembles cache/provider inputs,
+builds one shared state object, invokes the six-node graph, then constructs the typed report view,
+manifest, Markdown, PDF, source status, and run metrics.
+
+```mermaid
+flowchart LR
+    CLI["CLI"] --> Runner["run_live_pipeline"]
+    API["FastAPI worker"] --> Runner
+    Library["Python library"] --> Runner
+
+    Cache["PIT caches and canonical India store"] --> Runner
+    Providers["Optional live providers"] --> Runner
+    Manifest["Replay manifest"] --> Runner
+
+    subgraph Graph["Sequential research graph"]
+        F["1. Fundamental"] --> I["2. Evidence ingestion"]
+        I --> R["3. Market regime"]
+        R --> S["4. X-MAF sentiment"]
+        S --> C["5. Combiner"]
+        C --> V["6. Report trace"]
+    end
+
+    Runner --> F
+    V --> View["Typed retail/analyst view"]
+    View --> MD["Markdown"]
+    View --> PDF["PDF"]
+    View --> JSON["API/JSON"]
+    Runner --> OutManifest["Versioned run manifest"]
+    Runner --> Metrics["Stage/call/cache/evidence metrics"]
 ```
 
-All internal imports use the single `investment_research` namespace. The old
-`sys.path` bridge for X-MAF is gone.
+The graph uses LangGraph when installed. `orchestration/graph.py` contains a local sequential
+fallback with the same node order, which keeps the core pipeline operable without changing node
+contracts.
 
-## Dataset and artifact layout
+### Execution contracts
 
-Do not put large files inside `src/`. Move datasets and trained artifacts into
-the reserved paths described in [data/datasets/README.md](data/datasets/README.md)
-and [artifacts/README.md](artifacts/README.md).
+- **Cache-first by default.** CLI, API, and library calls do not refresh providers unless explicitly
+  requested. Scheduled jobs own expensive universe refresh and enrichment work.
+- **Point-in-time safe.** Historical runs only consume evidence whose availability/filing date is on
+  or before the decision date. A historical `--as-of-date` forcibly disables current live refresh.
+- **Fail closed.** Missing or invalid evidence remains unavailable; it does not become zero. Unsafe
+  model artifacts, unstable FCF, financial-sector industrial DCF/ROIC, and insufficient peer groups
+  are withheld with a reason.
+- **Per-ticker isolation.** A missing article, snapshot, price series, or report section does not
+  abort otherwise valid tickers.
+- **Presentation/scoring separation.** Phase 6–8 analysis is display-only. Enabling it cannot modify
+  the canonical combined score, published internal label, or scoring digest.
+- **Replayable.** A saved manifest captures scoring inputs, component hashes, policy versions, and
+  published-label state. Replay verifies the expected digest and performs zero live calls.
+- **One typed view.** Retail, analyst, API, PDF, and future presentation layers consume the same
+  report view models. Audience changes detail, not the score.
 
-The runtime code resolves these locations from `investment_research.paths`, so
-it does not depend on the shell's current directory. Runtime caches, logs, and
-generated reports stay under `runtime/`.
+## Agents and graph-node functions
 
-## Run
+“Agent” in this repository means a bounded analytical subsystem with a typed input/output contract.
+Only the components listed as active below run in the unified graph.
 
-From this directory:
+| Order | Agent/node | Main function | Responsibility | Primary output |
+|---:|---|---|---|---|
+| 1 | Fundamental agent | `agents.fundamental.runner.run_fundamental_agent()` | Build factors for the full requested+peer universe, score deterministic dimensions, optionally merge safe LambdaMART output, and generate traceable drivers/cautions | `FundamentalAgentOutput[]` |
+| 2 | Ingestion node | `orchestration.nodes.ingestion_node.ingestion_node()` | Load one normalised evidence stream per ticker, preserve caller-provided streams, record feeder status, and retry an empty 7-day search once with a bounded window up to 30 days | `text_corpus_stream`, `ingestion_status` |
+| 3 | Regime agent | `orchestration.nodes.regime_node.regime_node()` | Classify equity trend, volatility, rates, macro growth, overall regime, confidence, and drivers | `RegimeNodeOutput` |
+| 4 | X-MAF sentiment agent | `orchestration.nodes.sentiment_node.sentiment_node()` | Map the market regime into X-MAF weights, run the sentiment cascade for entity-relevant evidence, and produce a bounded factor | `SentimentAlphaFactor` by ticker |
+| 5 | Combiner agent | `orchestration.nodes.combiner_node.combiner_node()` | Filter ineligible fundamentals, combine bounded signals, assess evidence, apply long-term label stability, preserve exact attribution, and optionally explain through Ollama | combined recommendation by ticker |
+| 6 | Report node | `orchestration.nodes.report_node.report_node()` | Render the graph-level Markdown research trace; the runner then builds shared typed views and final PDF/Markdown artifacts | `report_markdown` and report artifacts |
+
+### Fundamental agent
+
+The active production entry point is
+`src/investment_research/agents/fundamental/runner.py`. Its stages are:
+
+1. `feature_builder.py` derives validated factor rows from `FundamentalSnapshot` records.
+2. `score_engine.py` forms comparison groups, calculates tie-aware peer ranks, suppresses invalid
+   dimensions, and reweights the remaining dimensions to exactly 1.00.
+3. `model_scorer.py` optionally scores a schema-compatible frame with an allowed LambdaMART bundle.
+4. `explanation_engine.py` converts ranks and provenance into structured drivers, cautions, flags,
+   peer descriptions, and attribution.
+5. `llm_explanation.py` may add a non-scoring explanation; deterministic output remains available.
+
+The deterministic dimension weights are:
+
+| Dimension | Base weight |
+|---|---:|
+| Quality | 0.25 |
+| Growth | 0.20 |
+| Safety | 0.20 |
+| Valuation | 0.15 |
+| Investment | 0.20 |
+
+Revenue acceleration is currently display-only because the point-in-time validation panel contains
+only 37 labelled observations. Thin/fallback peer groups suppress valuation ranks, and fewer than
+10 usable market references produce no comparative score.
+
+### X-MAF sentiment pipeline
+
+The unified graph currently uses the X-MAF connectors and sentiment state-machine under
+`src/investment_research/xmaf/`:
+
+1. `connectors/aggregator.py` normalises source records into `IngestedSignal` objects.
+2. Tier 0 performs deterministic relevance/salience triage.
+3. Tier 1 uses FinBERT when the optional ML dependencies/model are locally available.
+4. Tier 2 may use a configured local LLM for difficult cases.
+5. Fusion applies credibility, conviction, regime weights, duplicate control, and contradiction
+   handling.
+6. The narrative layer creates grounded explanation anchors.
+
+Heavy sentiment dependencies are optional. If an offline model is missing, the pipeline records the
+fallback and keeps sentiment neutral/bounded; it does not download a model during a cache-only run.
+
+The X-MAF computational-engine and backtesting packages remain importable, but the unified graph
+does not currently call the experimental TFT/GNN engine or post-trade audit path.
+
+### Ownership as a supporting subsystem
+
+Ownership is not a separate graph node. `run_live_pipeline()` loads a point-in-time ownership
+overlay before graph execution, and the combiner/report consume it. Filing date is distinct from
+the ownership quarter date, and every decision-date lookup applies `filing_date <= decision_date`.
+Promoter pledge can reduce score/evidence; promoter-holding direction and deal direction are shown
+as evidence but are deliberately unscored.
+
+### Optional explanation providers
+
+- Fundamental explanations can use OpenAI-compatible, Anthropic, or Ollama providers through
+  `agents/fundamental/llm_provider.py`.
+- The combiner can use a local Ollama-compatible endpoint through
+  `orchestration/combiner/llm_provider.py`.
+- Provider explanations are narrative-only. A timeout or provider failure returns the deterministic
+  explanation and a diagnostic.
+
+### Reserved agent packages
+
+The following packages are placeholders and are **not active scoring nodes**:
+
+| Package | Current state |
+|---|---|
+| `agents/chart_analysis/` | Reserved for a future chart/technical agent. The screener can display stored OHLC charts, but no chart agent contributes to the research score. |
+| `agents/macro/` | Reserved. Current macro/regime logic lives under `orchestration/regime/`. |
+| `agents/risk/` | Reserved for a future standalone risk agent. |
+| `agents/portfolio/` | Reserved for future portfolio construction/suitability work. |
+
+The architecture proposals in `docs/MVP_Full_Architecture_Plan.md` and
+`docs/US_Track_And_Chart_Agent_Guide.md` describe future work, not current runtime features.
+
+## Long-term report
+
+### Base research scorecard
+
+The default view (`retail-view-v3`) contains the relative research score, neutral score band,
+evidence status, peer comparisons, price facts, company profile, annual financial trends, relevant
+recent developments, source status, and disclosures. It intentionally does not claim to estimate
+fair value.
+
+### Feature flags
+
+| Flag | View version | Adds | Score effect |
+|---|---|---|---|
+| none | `retail-view-v3` | Base relative scorecard | None beyond the versioned core score |
+| `--enable-capital-returns` | `retail-view-v4` | ROIC, WACC range, spread, reinvestment, sustainable growth, capital allocation | None; display-only |
+| `--enable-valuation` | `retail-view-v5` | Capital returns plus reverse DCF, scenarios, sensitivity and separate valuation verdict | None; display-only |
+| `--enable-phase8-analysis` | `retail-view-v6` | Capital returns, valuation, moat proxy, governance, thesis/scenarios/falsifiers, ten-section evidence ledger | None; display-only |
+
+`--enable-valuation` automatically computes the capital-return inputs it needs.
+`--enable-phase8-analysis` automatically enables both capital returns and valuation in the report
+view, so the other two flags are not required with it.
+
+### Ten-section Phase 8 structure
+
+1. Relative research score, separate valuation verdict, and one-line thesis.
+2. Business profile, revenue mix, price facts, and benchmark performance.
+3. Industry position and quantitative moat proxy.
+4. Returns on capital and reinvestment.
+5. Financial health and numeric annual trends.
+6. Valuation, scenarios, reverse-DCF expectations, and sensitivities.
+7. Thesis-breaking risks and filed governance evidence.
+8. Entity-relevant recent developments.
+9. Score, evidence, and attribution reconciliation.
+10. Sources, availability ledger, methodology, and disclosures.
+
+Every analytical section has its own availability/evidence state. Thin news cannot make a well-
+sourced financial section look unavailable, and missing facts remain explicitly unavailable.
+
+### Retail and analyst audiences
+
+- `--report-audience retail` produces the concise report.
+- `--report-audience analyst` adds the detailed evidence, confidence, provenance, reference, and
+  diagnostics appendix.
+
+The two audiences must have identical scores and internal labels. User-facing wording uses neutral
+score bands rather than internal compatibility labels such as BUY/HOLD/AVOID.
+
+## Markets, universes, and horizons
+
+| Dimension | India | United States |
+|---|---|---|
+| Current launch universe | Current Nifty 500 | Configured/default ticker set; no public launch universe declared here |
+| Fundamental cache | Canonical India store projected to the fundamental cache | Fundamental snapshot cache/provider ladder |
+| Benchmark/regime | Nifty 50, India VIX, optional RBI/DBIE rate/macro | S&P 500/SPY, VIX, FRED |
+| Learned-model state | Conditional, max-age and lineage gated | Quarantined |
+| Ownership | NSE shareholding, promoter pledge, bulk/block and insider filings | SEC Form 4 and mapped 13F support |
+
+The CLI accepts `long_term`, `short_term`, and `intraday`. The same six-node graph applies horizon-
+specific combiner/regime policy, but the complete scorecard/capital-return/valuation/thesis work is
+designed and validated for `long_term`. There is not yet a production chart agent, risk agent, or
+portfolio agent providing feature parity for dedicated short-term/intraday products.
+
+## Quick start
+
+Python 3.10 or newer is required. From the repository root:
 
 ```bash
-PYTHONPATH=src python -m investment_research \
+python3 -m venv ../venv
+../venv/bin/python -m pip install --upgrade pip
+../venv/bin/python -m pip install -e ".[api,dev]"
+```
+
+Optional integrations can be installed together:
+
+```bash
+../venv/bin/python -m pip install -e ".[api,dev,sentiment-providers,sentiment-ml,screener-xlsx]"
+```
+
+Base dependencies include pandas, NumPy, Pydantic, yfinance, XGBoost, LangGraph, ReportLab,
+Matplotlib, SQLAlchemy, Alembic, and PyArrow. `pyproject.toml` is the dependency and console-script
+source of truth.
+
+### Run a cache-first India report
+
+```bash
+PYTHONPATH=src ../venv/bin/python -m investment_research \
+  --market INDIA \
+  --tickers TCS.NS RELIANCE.NS CESC.NS \
+  --horizon long_term \
+  --enable-phase8-analysis
+```
+
+### Run a cache-first US scorecard
+
+```bash
+PYTHONPATH=src ../venv/bin/python -m investment_research \
+  --market US \
   --tickers AAPL MSFT GOOGL \
   --horizon long_term
 ```
 
-Reports default to the plain-language retail layout. Request the same retail
-pages plus the full evidence, reference, confidence, and diagnostics appendix
-with:
+Reports default to `runtime/reports/orchestrator/`; manifests default to `runtime/manifests/`.
+When PDF dependencies are unavailable, the pipeline retains a Markdown fallback.
+
+## CLI and library usage
+
+### Core CLI controls
 
 ```bash
-PYTHONPATH=src python -m investment_research \
-  --tickers AAPL MSFT GOOGL \
-  --horizon long_term \
-  --report-audience analyst
+PYTHONPATH=src ../venv/bin/python -m investment_research --help
 ```
 
-The audience choice changes presentation only. It does not change scores,
-labels, replay manifests, evidence digests, or label-history decisions. The web
-UI exposes the same choice as **Simple report** or **Detailed analyst report**.
+Important arguments:
 
-The existing horizons remain supported:
+| Argument | Purpose |
+|---|---|
+| `--tickers` | Space- or comma-separated ticker selection |
+| `--market` | `US` or `INDIA` normalisation context |
+| `--horizon` | `long_term`, `short_term`, or `intraday` |
+| `--as-of-date YYYY-MM-DD` | Historical decision boundary; disables current live refresh |
+| `--refresh-data` | Explicitly allow a current-date live refresh |
+| `--cache-only` | Deprecated explicit spelling of the default behavior |
+| `--no-cache-fallback` | Fail missing data instead of reading a stale-but-labelled cache |
+| `--model-feature-panel` | Supply a prepared LambdaMART feature parquet |
+| `--no-live-model-features` | Use the prepared panel rather than building current features |
+| `--sentiment-lookback-days 1-30` | Set the initial evidence lookback |
+| `--llm-explanations` | Enable optional combiner/Ollama narrative |
+| `--replay-manifest` | Reproduce an immutable run with zero live calls |
+| `--no-label-stability` | Publish the raw internal label without long-term hysteresis |
+| `--report-audience` | `retail` or `analyst` |
+| `--enable-capital-returns` | Enable the Phase 6 display contract |
+| `--enable-valuation` | Enable the Phase 7 display contract and its capital inputs |
+| `--enable-phase8-analysis` | Enable the full Phase 8 ten-section display contract |
+| `--json` | Print a compact machine-readable run summary |
+
+Live refresh is an explicit, potentially provider-billed operation:
 
 ```bash
-PYTHONPATH=src python -m investment_research \
-  --tickers AAPL MSFT \
-  --horizon short_term
+PYTHONPATH=src ../venv/bin/python -m investment_research \
+  --market INDIA --tickers TCS.NS --refresh-data
 ```
 
-Future investment types should add their own agents/nodes and horizon policy;
-they should not create another source tree.
+### Manifest replay
 
-## Run the web UI
+```bash
+PYTHONPATH=src ../venv/bin/python -m investment_research \
+  --replay-manifest runtime/manifests/RUN.manifest.json \
+  --enable-phase8-analysis
+```
 
-Install the API dependencies once if they are not already available:
+Replay reads the manifest’s precomputed fundamentals, regime, sentiment, ownership context,
+component hashes, evidence digests, and label-policy state. It verifies the expected canonical
+scoring digest and must make zero provider calls.
+
+### Python API
+
+```python
+from investment_research.orchestration.live_runner import run_live_pipeline
+
+result = run_live_pipeline(
+    ["TCS.NS", "RELIANCE.NS"],
+    market="INDIA",
+    horizon="long_term",
+    refresh_data=False,
+    report_audience="analyst",
+    enable_phase8_analysis=True,
+)
+
+print(result.report_pdf_path)
+print(result.manifest_path)
+print(result.final_state["run_metrics"])
+```
+
+Use only `investment_research.*` imports. The root can be overridden with
+`INVESTMENT_RESEARCH_ROOT`; otherwise paths are resolved from the installed source file, not the
+shell working directory.
+
+## Web UI and API
+
+Install the API extra, then start the local application:
 
 ```bash
 ../venv/bin/python -m pip install -e ".[api]"
-```
-
-Then launch the application from this directory:
-
-```bash
 ../venv/bin/python main.py
 ```
 
-Open `http://127.0.0.1:8000`. The FastAPI routes live in
-`src/investment_research/api.py`; the editable browser assets are
-`ui/index.html`, `ui/styles.css`, and `ui/app.js`. API documentation is exposed
-at `http://127.0.0.1:8000/docs`.
+Open `http://127.0.0.1:8000`; interactive OpenAPI documentation is at
+`http://127.0.0.1:8000/docs`.
 
-### Native model runtime
+The browser UI supports:
 
-The application defaults OpenMP and numerical libraries to one native thread.
-This prevents a macOS OpenMP process abort while the two LambdaMART models are
-loaded. API report jobs also run in a spawned worker process, so an unexpected
-native-library failure returns an HTTP error without terminating the localhost
-server.
+- US/India market and ticker selection, including index/sector selection and up to 25 report names;
+- long-term, short-term, and intraday horizon selection;
+- simple retail or detailed analyst output;
+- refresh, macro, and local-Ollama controls;
+- report overview, company details, source/diagnostic trace, and PDF download;
+- an India screener with filters/sorts and stored OHLC/volume history for 1m, 3m, 6m, 1y, 3y,
+  and maximum periods.
 
-After validating a different local Python/XGBoost build, the limit can be
-changed explicitly:
+The current browser form does **not** expose the Phase 6–8 report flags. Use the CLI or POST
+`/api/report` to request the full long-term report.
 
-```bash
-INVESTMENT_RESEARCH_NATIVE_THREADS=2 ../venv/bin/python main.py
-```
+### API endpoints
 
-Report workers have a 900-second default timeout. Override it with
-`INVESTMENT_RESEARCH_REPORT_TIMEOUT_SECONDS` when a large live-data run needs
-more time.
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/` | Browser application |
+| GET | `/api/tickers` | Available tickers by market |
+| GET | `/api/india/screener/meta` | Legacy India screener metadata |
+| GET | `/api/india/screener` | Legacy India screener query |
+| GET | `/api/india/stocks/{symbol}/history` | Stored OHLC/volume history |
+| GET | `/api/screener/metadata` | Rich screener filter metadata |
+| GET | `/api/screener` | Read-only materialised screener query with rate limiting |
+| GET | `/api/screener/{symbol}` | One materialised screener record |
+| GET | `/api/india/ingestion/status` | Local ingestion state |
+| GET | `/api/india/ingestion/budget` | Provider request-budget status |
+| POST | `/api/report` | Run a report for at most 25 tickers |
+| GET | `/api/report/{run_id}/download` | Download the completed PDF or Markdown artifact |
 
-## Phase 0 model-data safety
-
-Live LambdaMART scoring fails closed when its saved artifact or feature data is
-not safe for the requested decision date. The policy is defined in
-`config/model_safety.json` and is independent of the feature-column contract.
-
-The current baseline intentionally:
-
-- quarantines the US v2 artifacts until the point-in-time market-cap,
-  valuation, universe-membership, and sector-history defects are rebuilt and
-  revalidated;
-- permits the India artifacts only conditionally and now prefers a fresh live
-  price/technical frame; both live and prepared-panel fallback rows must pass
-  the 120-day limit and `price_as_of_date <= rebalance_date` enforcement;
-- selects prepared-panel rows only on or before the requested decision date;
-- records the safety decision and findings in `source_status` and runtime
-  diagnostics.
-
-Audit a full panel before training or promotion:
+Example full-report request:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.model_integrity \
-  --market US \
-  --panel data/datasets/us/lambdamart/v2_sector_regime/lambdamart_raw_US.parquet \
-  --decision-date 2026-07-20
+curl -X POST http://127.0.0.1:8000/api/report \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "market": "INDIA",
+    "tickers": ["TCS.NS", "RELIANCE.NS", "CESC.NS"],
+    "horizon": "long_term",
+    "refresh_data": false,
+    "report_audience": "analyst",
+    "enable_phase8_analysis": true
+  }'
 ```
 
-For India:
+API reports run in spawned worker processes to contain native XGBoost/OpenMP failures. The default
+worker timeout is 900 seconds. Numerical libraries default to one native thread on macOS; both are
+configurable through environment variables documented below.
+
+## India data operations
+
+The canonical India data layer is SQLAlchemy/Alembic backed and defaults to
+`runtime/cache/india_ingestion.sqlite`. On-demand reports read it cache-first; scheduled/operator
+commands perform refresh and maintenance.
+
+### Official NSE historical bootstrap
+
+The checkpointed pipeline downloads, parses, verifies, and imports official daily data:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.model_integrity \
-  --market INDIA \
-  --panel data/datasets/india/lambdamart/v3_bhavcopy/training_inputs/lambdamart_raw_IN_prepared.parquet \
-  --decision-date 2026-07-20
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+  --lookback-years 10 \
+  --workers 4
 ```
 
-Use `--json` for CI or machine-readable output. The command exits non-zero when
-it finds a blocking issue. Artifact promotion should update the safety policy
-only after the repaired panel passes this audit and its walk-forward validation.
-Training-panel lineage requirements explicitly separate economic period dates
-from information-availability dates, including `fundamental_available_at`,
-`membership_available_at`, and sector/price as-of fields.
-
-### India live model features
-
-India live scoring no longer depends on the March 2025 prepared panel for its
-feature values. It downloads cached adjusted daily prices for the requested
-tickers and a deterministic set of same-sector peers, then calls the same
-rolling-feature implementation used by the bhavcopy training builder. Sector
-percentiles/z-scores are calculated before narrowing back to requested tickers.
-
-The live source populates 52 of the 54 trained features. NSE deliverable
-quantity and deliverable percentage are deliberately left missing because
-yfinance does not supply them. The score is withheld if row coverage drops
-below 75%, a sector has too few usable peers, a requested ticker has no price
-row, price data is over 10 calendar days old, or the saved-artifact safety gate
-fails. Reports show whether the recommendation was model-assisted or
-deterministic-only and include the precise rejection reason.
-
-### Market-native regime inputs
-
-US runs use SPY, VIX, and FRED. India runs use Nifty 50 (`^NSEI`), India VIX
-(`^INDIAVIX`), and never substitute US rates. To enable the optional India
-rate/macro classification, point the runtime at an RBI/DBIE CSV:
+Stages are `database`, `download`, `parse`, `finalize`, `benchmark`, `membership`,
+`database_import`, `final_verification`, and `cleanup`. Useful controls include:
 
 ```bash
-export INVESTMENT_RESEARCH_INDIA_MACRO_PATH=/absolute/path/to/rbi_macro.csv
+# Inspect the calculated checkpoint without running work.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline --status
+
+# Resume from a chosen stage or stop after one for inspection.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+  --restart-stage database_import
+
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+  --stop-after final_verification
 ```
 
-The CSV requires `date` and `repo_rate`. Optional `ten_year_yield` and
-`two_year_yield` columns enable the yield-curve slope. Without that file, the
-India rate and macro sub-regimes remain explicitly `UNKNOWN`; equity and
-volatility classification still run with India-native market data.
+The pipeline applies database migrations, validates fingerprints/counts/coverage, supports bounded
+retries, and refuses broad cleanup roots. See the
+[India operations runbook](docs/India_Data_Ingestion_Operations_Runbook.md) before a production
+bootstrap, restore, or retention run.
 
-Recommendation confidence now reflects evidence availability as well as the
-base fundamental score. Missing/quarantined model output, market-wide peer
-fallbacks, small peer groups, stale annual statements, missing or low-conviction
-sentiment, missing ownership evidence, and weak regime confidence can only
-reduce confidence. Each component is listed in the report.
-
-### FMP Stable live fallback
-
-Live fundamentals and price history use this provider ladder:
-
-1. yfinance remains primary;
-2. Financial Modeling Prep Stable fills only missing fields, or becomes the
-   live source when yfinance fails completely;
-3. an authorized Screener import remains the final operator-controlled
-   fundamentals fallback.
-
-Configure either supported environment variable (the value is never written to
-logs or source-status strings):
+### Scheduled operations
 
 ```bash
-export FMP_API_KEY="..."
-# FINANCIAL_MODELING_PREP_API_KEY is also accepted.
+# Local health/run status; no refresh.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler status
+
+# Official/current refresh paths.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler intraday --symbol TCS
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler post-close
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler regime-refresh
+
+# Build the current Nifty 500 peer cache. Provider calls require explicit acknowledgement.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler peer-refresh \
+  --as-of-date 2026-08-13 --execute-live
+
+# Database operations.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler backup
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler retention --dry-run
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler repair-price-quality --dry-run
 ```
 
-For India, the resolver tries the original NSE/BSE symbol first and records the
-actual FMP symbol in snapshot provenance. Annual and quarterly income,
-balance-sheet, and cash-flow records go through the same normalization, interim
-TTM overlay, quality scoring, and factor formulas as yfinance. FMP price history
-uses its own cache namespace, so a fallback is visible as `fmp_fallback` or
-`fmp_cache`.
+`restore` requires an explicit source and supports a guarded `--force`; follow the runbook rather
+than treating it as a routine report command.
 
-## Factor and ownership Phases 1–3
-
-Phase 1 adds one shared implementation of these statement-derived factors:
-
-- total-asset growth, capex intensity, and accruals;
-- shares-outstanding change, dividend yield, and net buyback yield;
-- strict nine-component Piotroski F-score and standard public-company Altman Z.
-
-The formulas live in
-`src/investment_research/data/fundamental/factor_definitions.py` and are called
-by both live `FundamentalSnapshot` feature construction and the historical SEC
-builder. Missing components produce missing factors—there is no partial-score
-imputation. Piotroski and Altman are suppressed for financial-sector balance
-sheets. Historical US market cap is now `PIT adjusted close × filed shares`;
-the automatic historical fallback to current yfinance fundamentals is disabled.
-
-The new factors participate in the deterministic peer score. They are emitted
-into future training panels, but the existing US LambdaMART artifact remains
-quarantined: it must be rebuilt, pass the parity harness, and improve
-walk-forward IC/NDCG before `config/model_safety.json` is changed.
-
-Phase 2 adds a separate ownership store under `data/ownership/`. The schema
-keeps ownership quarter-end `as_of_date` distinct from public `filing_date`.
-Every runtime lookup filters on `filing_date <= decision_date`. Supported
-records are quarterly ownership snapshots, NSE bulk/block deals, SEC Form 4
-transactions, and CUSIP-mapped 13F holdings. Parsers reject malformed dates,
-percentages, unknown deal sides, and unmapped 13F identifiers.
-
-Phase 3 loads the cached ownership store into the combiner as a bounded runtime
-overlay and adds an ownership section to reports. Promoter pledge can reduce
-score/confidence; promoter-holding changes and bulk/block/insider direction are
-surfaced as evidence. Promoter-holding direction is deliberately not scored
-because the proposal identifies its empirical sign as unresolved.
-
-## Factor parity Phases 4–6
-
-Phase 4 is implemented as a versioned candidate feature path; it does not
-rewrite the feature lists in the currently promoted artifacts. US historical
-rows now receive the same 1–12 month momentum, volatility, drawdown, moving
-average, 52-week, and volume factors used by India. Training and live US
-inference call the same rolling implementation. India bhavcopy rows can join a
-normalized fundamental history only when every record has both
-`fundamental_period_end` and the later public `fundamental_available_at` date.
-The join always uses `fundamental_available_at <= rebalance_date`.
-
-The normalized India fundamental input may be CSV or parquet and must contain
-`ticker` (or `symbol`), `fundamental_period_end` (or `period_end`), and
-`fundamental_available_at` (or `filing_date`). Factor fields use the canonical
-names emitted by the dataset builder. A filing date before its fiscal period
-end is rejected. Example:
+### IndianAPI provider control
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.fundamental.datasetBuilder \
-  --market IN --price-provider bhavcopy \
-  --bhavcopy-price-store /path/to/prices.parquet \
-  --india-membership-history /path/to/membership.parquet \
-  --benchmark-store /path/to/nifty500.parquet \
-  --india-fundamental-history /path/to/pit_fundamentals.parquet \
-  --output-dir data/datasets/india/lambdamart/phase4_candidate
+# Local coverage only; no provider calls.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli status
+
+# Explicit provider operations.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli ping
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli usage
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli symbols
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli \
+  acceptance --execute-live --batch-symbol TCS --batch-symbol RELIANCE
 ```
 
-`--require-pit-fundamentals` is available for a controlled complete-case
-experiment, but it is not the default: dropping companies with missing history
-can add a new survivorship/coverage bias. The build report records fundamental
-availability and fails its configured-source gate when a supplied store joins
-no records.
+Provider calls are budgeted and logged. Raw payload lineage, watermarks, leases, fetch logs, quality
+audits, and circuit-open diagnostics are stored separately from normalised domain records.
 
-Phase 5 derives raw, unsigned ownership inputs from the existing SQLite store:
-promoter/pledge/FII/DII/MF/public/institutional levels and quarter changes,
-30-day signed deals, 90-day Form 4 purchases/sales, and filing-gated 13F
-changes. Amendments replace the same manager/CUSIP/quarter position rather than
-being double counted. No sign is imposed on promoter holding change.
-
-Prepare a narrow candidate panel before using the existing walk-forward and
-final trainers:
-
-```bash
-# Phase 4 (repeat separately for US and India)
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.prepare_phase_panel \
-  --phase 4 --market INDIA \
-  --input-panel /path/to/lambdamart_raw_IN.parquet \
-  --output-panel /path/to/lambdamart_phase4_IN.parquet
-
-# Phase 5 always rebuilds ownership from the filing-dated store.
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.prepare_phase_panel \
-  --phase 5 --market INDIA \
-  --input-panel /path/to/lambdamart_raw_IN.parquet \
-  --ownership-store runtime/cache/ownership_live.sqlite \
-  --output-panel /path/to/lambdamart_phase5_IN.parquet
-```
-
-The preparer rejects missing feature families, future availability timestamps,
-duplicate query/ticker rows, zero ownership evidence, and ownership evidence
-without availability lineage. It writes the exact feature whitelist and a
-validation report beside the panel. Those outputs are candidates only: both
-markets still require full walk-forward IC/NDCG comparison and historical/live
-parity before artifact or safety-policy promotion. Phase 5 additionally
-requires Phase 3 signal evidence. A Phase 5 live contract fails closed when its
-PIT ownership store or requested-ticker evidence is absent.
-
-Phase 6 replaces literal cross-market column parity with a common semantic
-factor core. Both markets target size, profitability/quality, growth,
-investment, balance-sheet safety, valuation, earnings quality/distress,
-shareholder yield, momentum, volatility/drawdown, trend, liquidity, and
-peer-relative families. The columns inside a family may differ where the
-underlying disclosure regime differs. India retains delivery liquidity; the US
-retains its market-regime inputs.
-
-Ownership is excluded from the Phase 6 core by default. Candidate mode adds a
-shared institutional-ownership family and preserves market extensions: India
-promoter/pledge/FII/DII/MF/public/bulk-deal fields, and US insider/13F fields.
-The other market's disclosure columns are rejected rather than filled with
-artificial zeros.
-
-```bash
-# Common core plus market extensions, without ownership.
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.prepare_phase_panel \
-  --phase 6 --market INDIA --ownership-mode exclude \
-  --input-panel /path/to/lambdamart_raw_IN.parquet \
-  --output-panel /path/to/lambdamart_phase6_core_IN.parquet
-
-# Build the ownership candidate used for a like-for-like walk-forward run.
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.prepare_phase_panel \
-  --phase 6 --market INDIA --ownership-mode candidate \
-  --input-panel /path/to/lambdamart_raw_IN.parquet \
-  --ownership-store runtime/cache/ownership_live.sqlite \
-  --output-panel /path/to/lambdamart_phase6_ownership_candidate_IN.parquet
-```
-
-Ownership promotion requires a separate baseline and ownership-candidate
-walk-forward run with identical folds, label, query unit, relevance bins, and
-query count. The evidence command defaults to at least three years and 12
-queries of PIT ownership history, 50% evidence coverage, five folds,
-non-negative rank-IC and NDCG@10 deltas, and positive rank IC in at least half
-of candidate folds:
-
-```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.ownership_promotion \
-  --market INDIA \
-  --candidate-panel /path/to/lambdamart_phase6_ownership_candidate_IN.parquet \
-  --baseline-summary /path/to/core/walk_forward_summary.json \
-  --candidate-summary /path/to/ownership/walk_forward_summary.json \
-  --output /path/to/ownership_promotion_evidence.json
-
-# This mode is rejected unless the evidence file passed and matches the market.
-PYTHONPATH=src ../venv/bin/python -m investment_research.models.fundamental.prepare_phase_panel \
-  --phase 6 --market INDIA --ownership-mode promoted \
-  --input-panel /path/to/lambdamart_raw_IN.parquet \
-  --ownership-store runtime/cache/ownership_live.sqlite \
-  --ownership-promotion-evidence /path/to/ownership_promotion_evidence.json \
-  --output-panel /path/to/lambdamart_phase6_promoted_IN.parquet
-```
-
-Final training must receive the same
-`--ownership-promotion-evidence` file whenever its selected feature set
-contains ownership. The trainer copies it into the artifact bundle as
-`ownership_promotion_evidence.json`. Both the live feature-contract loader and
-the model scorer refuse an ownership artifact when that file is absent,
-failed, market-mismatched, internally inconsistent, or does not approve every
-selected ownership field. No existing production artifact or model-safety
-policy is changed by the Phase 6 candidate workflow.
+## Ownership, news, and authorised imports
 
 ### Ownership ingestion
 
-The default database is `runtime/cache/ownership_live.sqlite`.
+The default ownership database is `runtime/cache/ownership_live.sqlite`.
 
 ```bash
-# SEC requires a descriptive application/contact header; it is not an API key.
-export SEC_USER_AGENT="StockStartAI research contact@example.com"
-
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
-  sec-form4 --ticker AAPL --cik 320193 --since 2026-01-01
-
+# India filed evidence.
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
   nse-shareholding --ticker RELIANCE
-
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
   nse-deals --ticker RELIANCE
-
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
   nse-insider --ticker RELIANCE --since 2026-04-27 --until 2026-07-26
 
-# Read-only coverage check for the exact decision date.
+# US Form 4 evidence; SEC_USER_AGENT must identify the application/contact.
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
-  status --as-of 2026-07-21 --tickers RELIANCE.NS,TCS.NS
+  sec-form4 --ticker AAPL --cik 320193 --since 2026-01-01
+
+# Read-only PIT coverage.
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+  status --as-of 2026-08-13 --tickers RELIANCE.NS,TCS.NS
 ```
 
-NSE web endpoints are undocumented and cookie/rate-limit sensitive. Ingestion
-failures do not escape into live scoring; the previous cache remains usable and
-the source status reports ownership as unavailable when no filed evidence is
-present.
+The bounded `locate` command can use EXA to find an official filing, but search snippets are never
+parsed directly into ownership fields or model factors. A dedicated official-document parser must
+normalise any located document.
 
-For a current-date India run with live refresh enabled, the orchestration
-retrieval stage refreshes NSE shareholding, market-wide bulk/block deals, and
-Regulation 7(2) insider disclosures before the scoring graph begins. Historical
-or replay dates never receive current NSE data. Retrieval failures are
-non-blocking and leave the previous point-in-time cache usable. The commands
-above remain useful for a manual refresh and `status` verification. The report
-lists every requested ticker, evidence counts or the exact unavailable reason,
-and states when ownership made no score adjustment.
+### News/EXA operations
 
-### EXA search boundaries
-
-EXA is enabled automatically when a valid key is present. Keep the key in the
-process environment or the worktree `.env` file:
+The news cache defaults to `runtime/cache/news_live.sqlite`. EXA uses a bounded deterministic query
+plan, exact-timestamp and entity gates, duplicate/coverage checkpoints, and a default UTC-day budget
+of USD 1.00.
 
 ```bash
-export EXA_API_KEY="..."
-# Optional comma-separated source restriction for news:
-export EXA_NEWS_INCLUDE_DOMAINS="reuters.com,nseindia.com,bseindia.com"
-```
-
-Set `INVESTMENT_RESEARCH_ENABLE_EXA=false` to explicitly disable paid EXA
-calls. An explicit `true` remains supported but is no longer required. The web
-app, unified CLI, X-MAF CLI, and ownership CLI all load the worktree `.env`
-without overriding values already exported by the process. Use
-`INVESTMENT_RESEARCH_ENV_FILE` when a deployment mounts it elsewhere.
-
-The news feeder uses `runtime/cache/news_live.sqlite` as a read-through cache.
-Each UTC day it runs a core earnings query plus one deterministic rotating
-secondary query, with at most 10 results per query. Successful empty searches
-create coverage checkpoints, so repeating the same scan on the same day makes
-no paid calls. The default UTC-day budget is `$1.00`; configure it with
-`EXA_DAILY_BUDGET_USD`. Invalid or negative values disable paid calls.
-
-```bash
-# Build canonical names from the NSE constituent loader, project US names,
-# and the shipped operator aliases for non-constituent coverage.
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli \
-  aliases build \
-  --nse-csv ../data/raw/nse/current/ind_nifty500list.csv \
-  --operator-csv config/company_aliases.csv
+  aliases build --operator-csv config/company_aliases.csv
 
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli \
   fetch AARTIPHARM.NS RELIANCE.NS --lookback-days 30
@@ -463,65 +612,20 @@ PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli status
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli costs
 ```
 
-To inspect exactly what EXA pulls for one stock and then pass the returned
-signals through the sentiment pipeline, use the separate inspection database:
+`config/news_domain_policy.json` controls official/high/low-credibility and blocked domains. News
+and web search are narrative/evidence sources; they are not generic quantitative-factor parsers.
+
+For one-stock diagnostics without changing the production cache:
 
 ```bash
-../venv/bin/python scripts/inspect_exa_news_pipeline.py SUZLON.NS
-
-# Show feeder/query/article data without loading FinBERT or calling Tier 2.
-../venv/bin/python scripts/inspect_exa_news_pipeline.py \
-  SUZLON.NS --fetch-only
-
-# Machine-readable output for comparisons or test evidence.
-../venv/bin/python scripts/inspect_exa_news_pipeline.py \
-  SUZLON.NS --json
+../venv/bin/python scripts/inspect_exa_news_pipeline.py SUZLON.NS --fetch-only
+../venv/bin/python scripts/inspect_exa_news_pipeline.py SUZLON.NS --json
 ```
 
-The script defaults to `runtime/cache/news_inspection.sqlite` and a `$0.05`
-UTC-day budget. Repeating the same request on the same day uses its persisted
-coverage checkpoints, so it should make zero additional paid calls. It prints
-generated queries, entity aliases, acceptance/discard counts, cost, article
-metadata and excerpts, Tier-0/Tier-1 survivors, and the final sentiment output.
-At the end it asks the configured local Ollama model for a grounded, cited news
-summary and writes a timestamped Markdown report under
-`runtime/reports/news_inspection/`. The report always includes deterministic
-query diagnostics and a source appendix; if Ollama is unavailable, those
-sections are still written with a deterministic summary and a visible fallback
-reason. If the first LLM draft omits or misnumbers `[N]` source citations, the
-script performs one bounded citation-repair pass using the same source payload
-and accepts the result only after validating it again. Use
-`--summary-model MODEL`, `--summary-output /path/report.md`, or
-`--no-markdown-summary` to control this step. It never prints API keys or request
-headers.
+### Authorised Screener import
 
-`config/news_domain_policy.json` controls official/high/low credibility and
-blocked domains. The shipped blocklist is empty. Set
-`EXA_NEWS_QUERY_MODE=legacy` to roll back to the former single generic query.
-
-Local Ollama explanations use a 30-second request timeout by default. Set
-`COMBINER_OLLAMA_TIMEOUT_SECONDS` to a positive number to tune it for the local
-model and hardware. If Ollama is unavailable or still times out, the combiner
-continues with its deterministic explanation.
-
-The client caps result/content sizes, uses connect/read timeouts, caches exact
-duplicate requests, and drops results without an exact publication timestamp.
-Filing discovery is restricted to `sec.gov`,
-`nseindia.com`, `nsearchives.nseindia.com`, and `bseindia.com`:
-
-```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
-  locate --ticker RELIANCE.NS --market INDIA --filing-type "shareholding pattern"
-```
-
-Search output is only a document locator or narrative source. Search snippets
-are never parsed into ownership fields or model factors; a dedicated official-
-document parser must normalize the located filing.
-
-### Authorized runtime fundamentals import
-
-Screener pages are not scraped. Authorized operator-provided CSV or XLSX files
-can be imported into `runtime/cache/screener_import.sqlite`:
+The system does not scrape Screener pages. Operators may import licensed/authorised CSV or XLSX
+exports into `runtime/cache/screener_import.sqlite`:
 
 ```bash
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli \
@@ -530,58 +634,414 @@ PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cl
 PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli \
   import /path/to/shareholding.csv --kind shareholding
 
-# XLSX uses sheets named fundamentals and/or shareholding. Install the optional
-# dependency with: pip install -e '.[screener-xlsx]'
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli \
-  import /path/to/authorized-export.xlsx
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli status
 ```
 
-Yfinance remains primary. Imported statement values fill missing runtime fields
-only; direct ratios are last-resort fallbacks, and disagreements above 10% are
-reported without changing populated yfinance values. Imported ownership is used
-only when no official NSE ownership snapshot is available. Availability is the
-actual import date, regardless of any timestamp column in the source file. None
-of these imported values enter a training panel.
+Imported values fill missing runtime fields only, retain the actual import availability date, and
+do not enter training panels. Material disagreements with populated primary-provider values are
+reported rather than silently overwritten.
 
-### Sentiment and explanation degradation
+## Models, training, and promotion safety
 
-Sentiment ingestion records a status and reason for every feeder. India symbols
-skip the US-only Alpaca and FMP calls while retaining Yahoo, EXA, and Reddit.
-When a search returns no matching evidence, the orchestrator retries once with
-a wider but still bounded lookback (maximum 30 days). The report shows both
-attempted windows and feeder-level loaded/empty/unavailable/error states.
+### Runtime safety
 
-Missing transcript evidence is rendered as `N/A (no transcript)`—it is not
-described as low deception risk. Sentiment changes to the recommendation are
-scaled by the sentiment engine's conviction, so thin evidence has bounded
-impact.
+`config/model_safety.json` is independent of the feature-column contract. It currently:
 
-Ollama explanations are optional. If enabled and the local request fails, the
-deterministic explanation remains the output and the report records the chosen
-model, exception type, and concise fallback reason.
+- quarantines US artifacts until point-in-time market-cap, membership, sector, and survivorship
+  defects are rebuilt and revalidated; and
+- permits India artifacts conditionally, with a 120-day panel/runtime freshness ceiling and
+  required price/membership/sector lineage.
 
-## Test
+Audit a panel before training or promotion:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest -q
+PYTHONPATH=src ../venv/bin/python -m investment_research.data.model_integrity \
+  --market INDIA \
+  --panel data/datasets/india/lambdamart/v3_bhavcopy/training_inputs/lambdamart_raw_IN_prepared.parquet \
+  --decision-date 2026-08-13
 ```
 
-The focused provider test script is offline by default:
+Use `--json` for machine-readable CI output. A blocking finding returns a non-zero status. Changing
+the artifact or its policy requires audit, historical/live feature parity, walk-forward validation,
+and explicit promotion evidence; a successful training process does not auto-promote a model.
+
+### Training/evaluation modules
+
+| File | Role |
+|---|---|
+| `models/fundamental/validate_lambdamart_dataset.py` | Panel/schema/lineage validation |
+| `models/fundamental/eda_lambdamart_dataset.py` | Dataset diagnostics and coverage analysis |
+| `models/fundamental/train_lambdamart.py` | Base training workflow |
+| `models/fundamental/train_lambdamart_walk_forward.py` | Point-in-time walk-forward evaluation |
+| `models/fundamental/train_lambdamart_final.py` | Final artifact bundle construction |
+| `models/fundamental/test_lambdamart_final_model.py` | Saved-bundle evaluation |
+| `models/fundamental/compare_lambdamart_final_models.py` | Candidate/baseline comparison |
+| `models/fundamental/prepare_phase_panel.py` | Phase 4–6 candidate feature panels |
+| `models/fundamental/ownership_promotion.py` | Ownership-feature promotion evidence |
+| `agents/fundamental/lambdamart_parity_harness.py` | Historical/live feature parity |
+
+The Phase 4–6 candidate workflow supports shared technical/fundamental families and PIT ownership
+features without modifying currently promoted artifacts. Use each module’s `--help` for its dataset-
+specific options, and retain feature whitelists plus validation/promotion reports beside artifacts.
+
+### Live model features
+
+India live features use stored/cached adjusted prices for requested names and a deterministic set of
+same-sector peers, then call the same rolling calculations as the training builder. They provide 52
+of 54 trained features; NSE deliverable quantity/percentage remain unavailable through yfinance.
+Learned output is withheld when feature coverage is below 75%, peers are insufficient, price data
+is missing or older than 10 calendar days, or the artifact-safety gate fails.
+
+## Storage and data contracts
+
+### Filesystem layout
+
+Paths are defined centrally in `src/investment_research/paths.py`:
+
+```text
+investment_research_system/
+├── src/investment_research/       Python source
+├── config/                        Versioned non-secret policies and templates
+├── data/datasets/                 Large user-managed datasets (ignored by Git)
+│   ├── us/
+│   ├── india/
+│   ├── sentiment/
+│   ├── alternative/
+│   └── shared/
+├── artifacts/
+│   ├── models/{us,india}/         Versioned model bundles
+│   ├── backtests/                 Model/backtest evidence
+│   └── reports/                   Persistent artifact reports
+├── runtime/
+│   ├── cache/                     Mutable databases and provider caches
+│   ├── checkpoints/               Resumable ingestion state
+│   ├── manifests/                 Immutable run snapshots
+│   ├── reports/                   Generated report artifacts
+│   ├── logs/                      Operational logs
+│   └── decision_history.sqlite    Label-stability history
+├── output/pdf/                    Curated acceptance/release PDFs
+├── scripts/                       Operator and release validators
+├── tests/                         Unit, integration, replay, report, and release tests
+├── ui/                            Browser assets
+├── main.py                        Local FastAPI/UVicorn entry point
+└── pyproject.toml                 Package/dependency/console-script definition
+```
+
+Large datasets, provider payloads, licensed exports, credentials, and generated runtime databases
+must not be committed. See [dataset locations](data/datasets/README.md) and
+[artifact locations](artifacts/README.md).
+
+### Runtime databases
+
+| Default path | Purpose |
+|---|---|
+| `runtime/cache/india_ingestion.sqlite` | Canonical India symbols, prices, financials, evidence, screener, regime data, provenance, and operations |
+| `runtime/cache/fundamental_agent_live.sqlite` | Fundamental snapshots and scheduled peer materialisation |
+| `runtime/cache/ownership_live.sqlite` | PIT ownership/deal/insider records |
+| `runtime/cache/news_live.sqlite` | Normalised news records, coverage checkpoints, and EXA cost accounting |
+| `runtime/cache/screener_import.sqlite` | Authorised operator-provided fundamentals/shareholding fallback |
+| `runtime/cache/tier2_verdicts.sqlite` | Cached optional Tier 2 sentiment verdicts |
+| `runtime/decision_history.sqlite` | Versioned long-term label observations and hysteresis state |
+
+### Canonical India relational model
+
+The SQLAlchemy schema is split into:
+
+- **Core market records:** `Symbol`, `PriceBar`, `LiveQuote`, and `HistoricalSeriesPoint`.
+- **Domain records:** `IndexLevel`, `IndexBar`, `MacroObservation`, `CompanySnapshot`,
+  `FinancialPeriod`, `ShareholdingPattern`, `CorporateAction`, `Announcement`, `CreditRating`,
+  `CompanyDocument`, `Transcript`, `AnalystSnapshot`, `MarketMover`, and `ScreenerSnapshot`.
+- **Operations/lineage:** `RawPayload`, `FetchWatermark`, `FetchLog`, `ProviderUsage`,
+  `IngestionRun`, `IngestionLease`, `QualityAudit`, and `SchemaVersion`.
+
+Provenance mixins and repositories preserve source, raw-payload lineage, period/effective dates,
+availability dates, quality state, and deterministic uniqueness keys. Annual and interim financial
+periods are stored separately.
+
+### Orchestrator state and manifests
+
+`StockOrchestratorState` in `orchestration/state.py` is the shared graph contract. It carries raw
+snapshots/frames/evidence, precomputed replay inputs, agent outputs, component hashes, evidence
+digests, ownership overlays, diagnostics, errors, run metrics, report flags, and artifact paths.
+
+Current policy versions are:
+
+| Contract | Version |
+|---|---|
+| Manifest/scoring-input schema | `2.0` (legacy `1.0` remains readable) |
+| Fundamental relative rank | `fundamental-rank-v3` |
+| Combined score | `combiner-v3` |
+| Evidence assessment | `confidence-v2` |
+| Label stability | `label-stability-v1` |
+| Capital returns | `capital-returns-v1` |
+| India sector WACC ranges | `india-sector-wacc-range-v1-2026` |
+| Valuation | `valuation-v1` |
+| Long-term narrative | `long-term-analysis-v1` |
+| Base/capital/valuation/Phase 8 report views | `retail-view-v3/v4/v5/v6` |
+
+A scoring, confidence, or label-policy semantic change requires the relevant version bump and new
+promotion/replay evidence. A serialized view change requires a report-view version bump.
+
+## Configuration
+
+Executable entry points call `load_project_environment()`, which reads the repository `.env` or the
+file named by `INVESTMENT_RESEARCH_ENV_FILE` without overriding variables already exported by the
+process. Keep secrets out of source, logs, manifests, and diagnostics. `.env.example` is the local
+template; never commit the populated `.env`.
+
+### Core/storage settings
+
+| Variable | Meaning/default behavior |
+|---|---|
+| `INVESTMENT_RESEARCH_ROOT` | Override the resolved worktree root |
+| `INVESTMENT_RESEARCH_ENV_FILE` | Load a dotenv file from another deployment path |
+| `STOCKSTART_DB_URL` | Full SQLAlchemy database URL; absolute path required for SQLite |
+| `INDIA_DATA_DB_PATH` | SQLite path when `STOCKSTART_DB_URL` is unset |
+| `INDIA_RAW_PAYLOAD_ROOT` | Raw provider-payload storage root |
+| `INDIA_SQLITE_BUSY_TIMEOUT_MS` | SQLite busy timeout; default 5000 ms |
+
+### Provider/data settings
+
+| Variable group | Purpose |
+|---|---|
+| `INVESTMENT_RESEARCH_ENABLE_INDIANAPI`, `INDIAN_API_KEY`, `INDIAN_API_BASE_URL` | IndianAPI enablement, credentials, and HTTPS endpoint |
+| `INDIAN_API_BATCH_SIZE`, `INDIAN_API_DAILY_REQUEST_BUDGET`, `INDIAN_API_TIMEOUT_SECONDS` | Provider batching, budget, and timeout |
+| `INDIA_RAW_PAYLOAD_TTL_DAYS`, `INDIA_POST_CLOSE_BUFFER_MINUTES` | Payload retention and post-close guard |
+| `INDIA_RBI_MACRO_URL`, `INVESTMENT_RESEARCH_INDIA_MACRO_PATH` | RBI/DBIE macro source or operator CSV |
+| `FMP_API_KEY` or `FINANCIAL_MODELING_PREP_API_KEY` | Financial Modeling Prep fallback |
+| `EXA_API_KEY`, `INVESTMENT_RESEARCH_ENABLE_EXA`, `EXA_DAILY_BUDGET_USD` | EXA key, enable/disable, and daily budget |
+| `EXA_NEWS_INCLUDE_DOMAINS`, `EXA_NEWS_EXCLUDE_DOMAINS`, `EXA_NEWS_QUERY_MODE` | News source/query policy overrides |
+| `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | Optional Alpaca news provider |
+| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, related Reddit credentials | Optional Reddit provider |
+| `SEC_USER_AGENT` | Descriptive SEC application/contact header; not an API key |
+
+### Model/runtime settings
+
+| Variable | Purpose |
+|---|---|
+| `INVESTMENT_RESEARCH_NATIVE_THREADS` | OpenMP/numerical thread cap; defaults to 1 |
+| `INVESTMENT_RESEARCH_REPORT_TIMEOUT_SECONDS` | Spawned API report timeout; defaults to 900 seconds |
+| `LLM_PROVIDER`, `LLM_MODEL` | Optional fundamental explanation provider/model |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional hosted explanation credentials |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `COMBINER_OLLAMA_MODEL` | Local explanation endpoint/model |
+| `SENTIMENT_LLM_URL`, `SENTIMENT_LLM_MODEL` | Optional X-MAF Tier 2 endpoint/model |
+| `FINBERT_MODEL_ID`, `SPACY_MODEL` | Optional local sentiment model identifiers |
+
+Advanced X-MAF thresholds and timeouts are versioned/defaulted in
+`xmaf/state_machine/nodes/sentiment_node/config.py`; change them only with targeted sentiment and
+combiner validation.
+
+## Codebase map
+
+### Top-level files and directories
+
+| Path | Responsibility |
+|---|---|
+| `README.md` | Current codebase handbook |
+| `main.py` | Loads the project environment and starts FastAPI/UVicorn on localhost |
+| `pyproject.toml` | Package metadata, dependencies, pytest settings, and installed commands |
+| `alembic.ini` | Canonical India schema migration configuration |
+| `config/` | Model safety, news-domain policy, aliases, import templates, X-MAF configuration |
+| `data/datasets/` | Canonical large dataset locations |
+| `artifacts/` | Versioned model/backtest/report bundles |
+| `runtime/` | Mutable caches, logs, checkpoints, manifests, reports, backups |
+| `docs/` | Implementation plans, audits, release policy, runbook, and future guides |
+| `scripts/` | Diagnostics, data export, phase validators, release/concurrency validators |
+| `tests/` | Test suite and deterministic release fixtures |
+| `ui/` | `index.html`, `styles.css`, `app.js`, and `screener.js` |
+
+### Python package
+
+```text
+src/investment_research/
+├── __main__.py                     python -m entry point
+├── cli.py                          unified report CLI
+├── api.py                          FastAPI routes and isolated report worker
+├── environment.py                  non-overriding dotenv loader
+├── native_runtime.py               native thread containment
+├── paths.py                        canonical path resolution
+├── agents/
+│   ├── fundamental/                active fundamental feature/rank/model/explanation agent
+│   ├── chart_analysis/             reserved
+│   ├── macro/                      reserved
+│   ├── risk/                       reserved
+│   └── portfolio/                  reserved
+├── config/                         typed fundamental, India provider, and storage settings
+├── data/
+│   ├── adapters/                   canonical India → graph/report adapters
+│   ├── fundamental/                providers, PIT stores, factors, dataset builders
+│   ├── ingestion/                  India pipeline, scheduler, quality, coordinator
+│   ├── news/                       aliases, query planning, policy, cost/cache store, CLI
+│   ├── ownership/                  PIT schemas, India/US connectors, signals, store, CLI
+│   ├── providers/india/            IndianAPI, NSE index, RBI/DBIE, yfinance adapters/parsers
+│   ├── screener_import/            authorised CSV/XLSX import
+│   ├── store/                      SQLAlchemy models, repositories, records, Alembic migrations
+│   ├── web_search/                 bounded EXA discovery client
+│   ├── market_screener.py          read-only materialised screener/history queries
+│   └── model_integrity.py          panel/artifact safety audit
+├── models/fundamental/             LambdaMART prep, train, walk-forward, compare, promote
+├── orchestration/
+│   ├── graph.py                    six-node graph/fallback
+│   ├── live_runner.py              cache/provider assembly and artifact lifecycle
+│   ├── state.py                    shared graph state contract
+│   ├── run_manifest.py             schema, hashes, policy versions, replay
+│   ├── metrics.py                  per-stage and resource counters
+│   ├── nodes/                      node wrappers and failure isolation
+│   ├── regime/                     market-regime features/rules/engine
+│   ├── combiner/                   scoring, confidence, label policy, explanations
+│   └── reports/                    views, evidence, PDF, capital returns, valuation, thesis
+├── output/fundamental/             ranked fundamental output formatter
+└── xmaf/                           evidence connectors and sentiment state machine
+```
+
+### Report modules
+
+| File | Responsibility |
+|---|---|
+| `reports/view_models.py` | Shared serialized retail/analyst/API/PDF contracts |
+| `reports/retail_view.py` | Converts graph state into the typed report view |
+| `reports/report_evidence.py` | Price/profile/trend/development evidence extraction |
+| `reports/health_bands.py` | Presentation-only absolute-health context |
+| `reports/capital_returns.py` | Phase 6 calculations and provenance |
+| `reports/valuation.py` | Phase 7 reverse DCF/scenarios/sensitivity/verdict |
+| `reports/long_term_analysis.py` | Phase 8 moat/governance/thesis/scenarios/evidence ledger |
+| `reports/layered_pdf_report.py` | Retail/analyst PDF layout |
+| `reports/pdf_report.py` | Lower-level PDF primitives and charts |
+| `reports/terminology.py` | Non-actionable public wording |
+| `reports/news_digest.py` | Entity-relevant recent-development summary |
+| `reports/quality.py` | Report-quality checks |
+
+### Test organisation
+
+Tests are grouped by behavior rather than mirroring every source file:
+
+- fundamental factors, scoring, model safety, live feature parity, and LambdaMART tools;
+- graph nodes, state, live runner, replay manifests, attribution, and label hysteresis;
+- regime features/rules and market-native sources;
+- X-MAF ingestion, sentiment, EXA, FMP, and degradation behavior;
+- India schema, providers, pipeline, operations, screener, quality, and PIT semantics;
+- ownership ingestion/overlays/promotion contracts;
+- report wording, typed views, PDF layout, golden fixtures, and Phases 1–8 acceptance gates.
+
+## Testing and validation
+
+Run the complete suite from the repository root:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest tests -q
+```
+
+The supported path resolution is independent of the current shell directory. Model/report tests
+also cover arbitrary-working-directory execution.
+
+Useful focused gates:
+
+```bash
+# Long-term scoring/report phases.
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest \
+  tests/test_phase3_scoring_policy.py \
+  tests/test_phase4_operational_reliability.py \
+  tests/test_phase5_research_scorecard.py \
+  tests/test_phase6_capital_returns.py \
+  tests/test_phase7_valuation.py \
+  tests/test_phase8_long_term_analysis.py -q
+
+# Golden typed-view and PDF contracts.
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest \
+  tests/test_report_golden.py tests/test_pdf_report.py -q
+```
+
+Release validation artifacts are stored under `tests/fixtures/` and include baseline, coverage,
+score delta, period semantics, walk-forward, SLO, backup/restore, scorecard, capital-return,
+valuation, concurrency, and final acceptance evidence. The representative final PDF is
+`output/pdf/phase8_release_acceptance_2026-08-13.pdf`.
+
+Tests that require paid/live provider access must be explicit opt-ins. The FMP diagnostic is offline
+by default:
 
 ```bash
 ../venv/bin/python scripts/test_fmp_pipeline.py
-
-# Opt-in authenticated smoke checks:
 ../venv/bin/python scripts/test_fmp_pipeline.py --live
-../venv/bin/python scripts/test_fmp_pipeline.py --live --include-nse
 ```
 
-X-MAF tests are under `tests/xmaf/`. Heavy ML dependencies are optional; the
-current sentiment engine retains its deterministic fallbacks when they are not
-installed.
+## Documentation and utility scripts
 
-## Development rule
+### Current operational/release documents
 
-Import only from `investment_research.*`. Do not add new imports from
-`ai_stock_research`, `ai_stock_orchestrator`, or the old top-level `src`
-package. This keeps this directory independently movable and testable.
+| Document | Use |
+|---|---|
+| [Long-term implementation plan](docs/implementation_plan_long_term_report.md) | Audited Phases 0–8, validation evidence, remaining gates, risk register |
+| [Long-term release policy](docs/long_term_report_release_policy.md) | Supported universe, policy versions, limitations, performance contract, marketing rules |
+| [India operations runbook](docs/India_Data_Ingestion_Operations_Runbook.md) | Bootstrap, schedules, checks, backups/restores, incident recovery |
+| [Report quality review](docs/report_quality_review_2026-08-12.md) | Original report/scoring critique that drove the phased work |
+| [India ingestion implementation plan](docs/India_Data_Ingestion_Layer_Implementation_Plan.md) | Canonical data-layer design and implementation history |
+| [India ingestion gap audit](docs/India_Data_Ingestion_Critical_Gap_Audit.md) | Earlier data-layer risk/gap analysis |
+
+The EXA/factor proposal, MVP architecture plan, and US chart-agent guide are useful design history
+or future plans; they are not a declaration that every proposed feature is active.
+
+### Utility and release scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/export_indian_api_ohlc.py` | Export/inspect IndianAPI historical OHLC responses |
+| `scripts/inspect_exa_news_pipeline.py` | Isolated one-stock EXA/entity/sentiment/narrative inspection |
+| `scripts/probe_indianapi_indices.py` | Explicit India index endpoint probe |
+| `scripts/test_fmp_pipeline.py` | Offline fixtures and optional live FMP smoke checks |
+| `scripts/revalidate_phase3_period_semantics.py` | Fresh-backfill annual/interim semantics and score-delta audit |
+| `scripts/validate_phase3_scoring_policy.py` | Supported-universe score/policy validation |
+| `scripts/validate_phase4_operational_slo.py` | Cache/replay performance and zero-provider-call validation |
+| `scripts/validate_phase8_launch_concurrency.py` | Initial launch concurrency contract |
+| `scripts/validate_phase8_release.py` | Representative Phase 8 content/release acceptance |
+
+Release validators write machine-readable evidence; they do not themselves grant product,
+compliance, data-rights, or marketing approval.
+
+## Known limitations
+
+- Public launch remains blocked by the two organisational approvals described in
+  [Current status](#current-status).
+- Nifty 50 benchmark storage currently supports the one-year comparison; three- and five-year
+  benchmark/excess returns remain unavailable rather than inferred.
+- Related-party transaction analysis is unavailable pending a validated point-in-time source and
+  parser.
+- Promoter-holding direction is disclosed but unscored.
+- Market-share evidence appears only when sourced. The moat output is a quantitative proxy, not a
+  human analyst’s competitive-advantage judgement.
+- CESC is the utility-business acceptance proxy, while the current canonical taxonomy maps it to
+  `Energy`; acceptance evidence discloses this limitation.
+- Industrial invested-capital and free-cash-flow DCF methods are not applied to financial-sector
+  balance sheets. A separate validated financial-sector valuation method has not been implemented.
+- Negative, insufficient, or structurally unstable FCF causes valuation to fail closed.
+- Offline FinBERT/LLM artifacts may be absent on a host. The pipeline records a deterministic or
+  neutral fallback instead of making an unrequested network call.
+- The web UI does not yet expose Phase 6–8 switches even though the API and CLI do.
+- Chart-analysis, standalone macro, risk, and portfolio agents are placeholders. Short-term and
+  intraday horizons do not yet have those specialised agents.
+- The saved US LambdaMART artifact is quarantined; deterministic research output remains available.
+- Provider/source terms and display rights must be reviewed before externally distributing reports
+  or source content.
+
+## Development rules
+
+1. Import only from `investment_research.*`; do not reintroduce imports from old sibling source
+   trees such as `ai_stock_research` or `ai_stock_orchestrator`.
+2. Keep large datasets and generated artifacts outside `src/` in the canonical paths.
+3. Preserve point-in-time boundaries: economic period, public availability/filing date, membership
+   period, sector availability, and price as-of date are distinct concepts.
+4. Do not convert missing evidence to zero or silently use current data in historical runs.
+5. New analytical factors start display-only and off for scoring until coverage, unit, parity, and
+   walk-forward gates pass.
+6. Presentation-only changes must leave combined scores, labels, scoring payloads, and replay
+   digests unchanged.
+7. Bump the owning policy/view/schema version whenever its public or serialized semantics change.
+8. Keep user-facing language non-actionable and retain the research-only/non-personalised-advice
+   disclosure.
+9. Add tests for both the success path and unavailable/fail-closed path. PDF changes require render
+   inspection in addition to text assertions.
+10. Provider calls, paid searches, model downloads, and live refreshes must be explicit and bounded;
+    ordinary report and test paths remain cache/offline first.
+
+Before merging a scoring, data, model, or report change, run the relevant focused phase tests and
+the complete suite, update deterministic fixtures intentionally, and record any promotion or release
+decision separately from the technical test result.

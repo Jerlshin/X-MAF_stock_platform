@@ -35,6 +35,8 @@ FMP_MATERIAL_METRICS = (
     "annual_net_income",
     "annual_ebitda",
     "annual_gross_profit",
+    "annual_pretax_income",
+    "annual_tax_provision",
     "annual_free_cash_flow",
     "annual_operating_cash_flow",
     "annual_total_debt",
@@ -50,6 +52,7 @@ FMP_MATERIAL_METRICS = (
     "annual_dividends_paid",
     "annual_stock_repurchases",
     "annual_stock_issuance",
+    "annual_acquisitions",
     "market_cap",
     "shares_outstanding",
     "pe_ratio_fallback",
@@ -162,6 +165,8 @@ INCOME_FIELD_MAP = {
     "Net Income": ("netIncome",),
     "EBITDA": ("ebitda",),
     "Gross Profit": ("grossProfit",),
+    "Pretax Income": ("incomeBeforeTax",),
+    "Tax Provision": ("incomeTaxExpense",),
 }
 
 BALANCE_FIELD_MAP = {
@@ -200,6 +205,7 @@ CASH_FIELD_MAP = {
     "Cash Dividends Paid": ("dividendsPaid", "commonDividendsPaid"),
     "Repurchase Of Capital Stock": ("commonStockRepurchased", "stockRepurchased"),
     "Issuance Of Capital Stock": ("commonStockIssued", "stockIssued"),
+    "Acquisitions Net": ("acquisitionsNet", "acquisitions"),
 }
 
 

@@ -73,6 +73,17 @@ def _print_summary(result) -> None:
             f"findings={','.join(finding_codes) or 'none'}"
         )
 
+    run_metrics = state.get("run_metrics", {}) or {}
+    if run_metrics:
+        print("\n=== Run Metrics ===")
+        print(
+            f"total_ms={run_metrics.get('total_duration_ms')}, "
+            f"provider_calls={run_metrics.get('provider_calls')}, "
+            f"cache_hits={run_metrics.get('cache_hits')}, "
+            f"stale_reads={run_metrics.get('stale_reads')}, "
+            f"rejected_evidence={run_metrics.get('rejected_evidence')}"
+        )
+
     print("\n=== Diagnostics ===")
     for item in state.get("diagnostics", []):
         print(f"- {item}")
@@ -122,7 +133,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--as-of-date", default=None, help="Optional YYYY-MM-DD report date.")
     parser.add_argument("--db-path", default=DEFAULT_DB_PATH, help="SQLite fundamental snapshot cache.")
     parser.add_argument("--report-dir", default=DEFAULT_REPORT_DIR, help="Directory for generated PDF reports (Markdown fallback).")
-    parser.add_argument("--cache-only", action="store_true", help="Use cached data only; do not request live refresh.")
+    refresh = parser.add_mutually_exclusive_group()
+    refresh.add_argument(
+        "--refresh-data",
+        action="store_true",
+        help="Explicitly allow live refresh for today's run; scheduled jobs remain preferred.",
+    )
+    refresh.add_argument(
+        "--cache-only",
+        action="store_true",
+        help="Deprecated explicit form of the default cache-only behavior.",
+    )
     parser.add_argument("--no-cache-fallback", action="store_true", help="Fail missing data instead of falling back to cache.")
     parser.add_argument("--no-macro", action="store_true", help="Skip FRED macro regime inputs.")
     parser.add_argument("--model-feature-panel", default="", help="Optional LambdaMART feature parquet.")
@@ -172,6 +193,21 @@ def parse_args() -> argparse.Namespace:
         default="retail",
         help="Simple retail report (default) or retail report plus detailed evidence appendix.",
     )
+    parser.add_argument(
+        "--enable-capital-returns",
+        action="store_true",
+        help="Show display-only ROIC, WACC-range, reinvestment, and capital-allocation analysis.",
+    )
+    parser.add_argument(
+        "--enable-valuation",
+        action="store_true",
+        help="Show display-only reverse DCF, scenarios, sensitivities, and valuation verdict.",
+    )
+    parser.add_argument(
+        "--enable-phase8-analysis",
+        action="store_true",
+        help="Show the display-only moat proxy, governance evidence, measurable thesis, and section evidence ledger.",
+    )
     parser.add_argument("--json", action="store_true", help="Print a compact JSON payload instead of text.")
     return parser.parse_args()
 
@@ -188,7 +224,7 @@ def main() -> None:
         as_of_date=args.as_of_date,
         db_path=args.db_path,
         report_dir=args.report_dir,
-        refresh_data=not args.cache_only,
+        refresh_data=bool(args.refresh_data and not args.cache_only),
         allow_cache_fallback=not args.no_cache_fallback,
         include_macro=not args.no_macro,
         model_feature_panel=args.model_feature_panel or None,
@@ -202,6 +238,9 @@ def main() -> None:
         enable_label_stability=not args.no_label_stability,
         label_history_db_path=args.label_history_db or None,
         report_audience=args.report_audience,
+        enable_capital_returns=args.enable_capital_returns,
+        enable_valuation=args.enable_valuation,
+        enable_phase8_analysis=args.enable_phase8_analysis,
     )
 
     if args.json:
