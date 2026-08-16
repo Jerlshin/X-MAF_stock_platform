@@ -965,8 +965,8 @@ Tests that require paid/live provider access must be explicit opt-ins. The FMP d
 by default:
 
 ```bash
-../venv/bin/python scripts/test_fmp_pipeline.py
-../venv/bin/python scripts/test_fmp_pipeline.py --live
+../venv/bin/python scripts/fmp_smoke_check.py
+../venv/bin/python scripts/fmp_smoke_check.py --live
 ```
 
 ## Documentation and utility scripts
@@ -992,12 +992,12 @@ or future plans; they are not a declaration that every proposed feature is activ
 | `scripts/export_indian_api_ohlc.py` | Export/inspect IndianAPI historical OHLC responses |
 | `scripts/inspect_exa_news_pipeline.py` | Isolated one-stock EXA/entity/sentiment/narrative inspection |
 | `scripts/probe_indianapi_indices.py` | Explicit India index endpoint probe |
-| `scripts/test_fmp_pipeline.py` | Offline fixtures and optional live FMP smoke checks |
-| `scripts/revalidate_phase3_period_semantics.py` | Fresh-backfill annual/interim semantics and score-delta audit |
-| `scripts/validate_phase3_scoring_policy.py` | Supported-universe score/policy validation |
-| `scripts/validate_phase4_operational_slo.py` | Cache/replay performance and zero-provider-call validation |
-| `scripts/validate_phase8_launch_concurrency.py` | Initial launch concurrency contract |
-| `scripts/validate_phase8_release.py` | Representative Phase 8 content/release acceptance |
+| `scripts/fmp_smoke_check.py` | Offline fixtures and optional live FMP smoke checks |
+| `tests/release/revalidate_phase3_period_semantics.py` | Fresh-backfill annual/interim semantics and score-delta audit |
+| `tests/release/validate_phase3_scoring_policy.py` | Supported-universe score/policy validation |
+| `tests/release/validate_phase4_operational_slo.py` | Cache/replay performance and zero-provider-call validation |
+| `tests/release/validate_phase8_launch_concurrency.py` | Initial launch concurrency contract |
+| `tests/release/validate_phase8_release.py` | Representative Phase 8 content/release acceptance |
 
 Release validators write machine-readable evidence; they do not themselves grant product,
 compliance, data-rights, or marketing approval.

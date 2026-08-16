@@ -22,7 +22,7 @@ from investment_research.data.news.aliases import (
     make_alias,
     normalize_entity_text,
 )
-from investment_research.data.news.cli import main as news_cli_main
+from investment_research.interfaces.cli.news import main as news_cli_main
 from investment_research.data.evidence.domain_policy import DomainPolicy
 from investment_research.data.evidence.planner import NewsQueryPlanner, QUERY_VERSION
 from investment_research.data.evidence.store import (

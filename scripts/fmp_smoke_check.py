@@ -4,13 +4,13 @@
 Examples
 --------
 Offline unit tests (default, no credentials or network):
-    python scripts/test_fmp_pipeline.py
+    python scripts/fmp_smoke_check.py
 
 Live provider smoke check:
-    python scripts/test_fmp_pipeline.py --live
+    python scripts/fmp_smoke_check.py --live
 
 Live FMP plus official NSE ownership endpoints:
-    python scripts/test_fmp_pipeline.py --live --include-nse
+    python scripts/fmp_smoke_check.py --live --include-nse
 """
 
 from __future__ import annotations

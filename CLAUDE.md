@@ -152,7 +152,7 @@ When changing scoring, data, models, or reports: add both a success-path and an
 unavailable/fail-closed test; run the focused phase tests plus the full suite; update golden
 fixtures deliberately, never to make a diff pass. PDF changes need render inspection in addition to
 text assertions. Live-provider tests must be explicit opt-ins (e.g.
-`scripts/test_fmp_pipeline.py --live`).
+`scripts/fmp_smoke_check.py --live`).
 
 ## Release status caveat
 

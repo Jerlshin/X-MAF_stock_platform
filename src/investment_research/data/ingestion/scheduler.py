@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -25,7 +24,6 @@ from investment_research.data.acquisition.india.indianapi_client import IndianAp
 from investment_research.data.store.engine import build_engine, session_scope
 from investment_research.data.store.models import PriceBar, RawPayload, Symbol
 from investment_research.data.store.repositories import OperationsRepository, RawPayloadRepository
-from investment_research.platform.environment import load_project_environment
 from investment_research.platform.paths import CACHE_ROOT, INDIA_DATASETS_ROOT
 
 
@@ -446,13 +444,3 @@ def build_arg_parser() -> argparse.ArgumentParser:
     repair.add_argument("--dry-run", action="store_true")
     repair.set_defaults(handler=_cmd_repair_price_quality)
     return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    load_project_environment()
-    args = build_arg_parser().parse_args(argv)
-    return int(args.handler(args))
-
-
-if __name__ == "__main__":
-    sys.exit(main())

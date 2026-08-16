@@ -851,20 +851,3 @@ def run_pipeline(args: argparse.Namespace) -> dict[str, Any]:
 
     print(f"Checkpoint: {checkpoint_path}", flush=True)
     return checkpoint.state
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = build_arg_parser().parse_args(argv)
-    try:
-        run_pipeline(args)
-    except KeyboardInterrupt:
-        print("Pipeline stopped safely. Run the same command to resume.", flush=True)
-        return 130
-    except Exception as exc:
-        print(f"Pipeline failed: {type(exc).__name__}: {exc}", flush=True)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

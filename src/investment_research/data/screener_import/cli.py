@@ -1,59 +1,26 @@
-"""CLI for authorized Screener-format CSV/XLSX imports."""
+"""Backward-compatible import path for `investment_research.interfaces.cli.imports`.
 
-from __future__ import annotations
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.data.screener_import.cli`
+remains outside this file.
 
-import argparse
-import json
-from pathlib import Path
-from typing import Sequence
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
+"""
 
-from investment_research.data.imports.store import (
-    DEFAULT_SCREENER_IMPORT_DB_PATH,
-    ScreenerImportStore,
-)
+from typing import Any
 
+from investment_research import interfaces as _new_root  # noqa: F401
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="investment-research-screener-import",
-        description="Import authorized operator-provided data. HTML scraping is not supported.",
-    )
-    parser.add_argument("--db", default=str(DEFAULT_SCREENER_IMPORT_DB_PATH))
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    importer = subparsers.add_parser("import")
-    importer.add_argument("path")
-    importer.add_argument(
-        "--kind",
-        choices=("fundamentals", "shareholding"),
-        help="Required for CSV; XLSX uses canonical sheet names.",
-    )
-    subparsers.add_parser("status")
-    return parser
+import importlib as _importlib
+
+_target = _importlib.import_module("investment_research.interfaces.cli.imports")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
-    try:
-        store = ScreenerImportStore(args.db)
-        if args.command == "status":
-            payload = store.status()
-        else:
-            path = Path(args.path).expanduser()
-            suffix = path.suffix.lower()
-            if suffix == ".csv":
-                if not args.kind:
-                    raise ValueError("--kind is required for CSV imports")
-                payload = store.import_csv(path, kind=args.kind)
-            elif suffix in {".xlsx", ".xlsm"}:
-                payload = store.import_xlsx(path)
-            else:
-                raise ValueError("import path must be CSV or XLSX")
-        print(json.dumps({"status": "ok", "result": payload}, indent=2, sort_keys=True))
-        return 0
-    except Exception as exc:
-        print(json.dumps({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, indent=2, sort_keys=True))
-        return 1
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def __dir__() -> list[str]:
+    return dir(_target)

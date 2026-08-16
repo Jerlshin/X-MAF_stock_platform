@@ -11,7 +11,8 @@ pytest.importorskip("sqlalchemy")
 
 from fastapi.testclient import TestClient
 
-from investment_research import api as api_module
+from investment_research.interfaces.http import app as app_module
+from investment_research.interfaces.http.routers import screener as screener_router
 from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.store.repositories.market_screener import screen_stocks, screener_metadata, stock_history
 from investment_research.data.store.engine import build_engine, create_schema
@@ -107,8 +108,10 @@ def test_screener_queries_latest_rows_and_period_history(tmp_path: Path) -> None
 
 def test_screener_api_uses_configured_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     engine = _engine(tmp_path)
-    monkeypatch.setattr(api_module, "get_engine", lambda: engine)
-    client = TestClient(api_module.app)
+    # The engine is resolved inside the screener router, so that is where it
+    # must be patched; patching the legacy api shim would bind nothing.
+    monkeypatch.setattr(screener_router, "get_engine", lambda: engine)
+    client = TestClient(app_module.app)
 
     listing = client.get("/api/india/screener?q=RELIANCE&limit=10")
     assert listing.status_code == 200

@@ -8,12 +8,11 @@ or its values were not available at the decision timestamp.
 
 from __future__ import annotations
 
-import argparse
 import json
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import pandas as pd
 
@@ -563,36 +562,3 @@ def audit_model_panel_path(
         panel_path=path,
         decision_date=decision_date,
     )
-
-
-def _format_findings(findings: Iterable[IntegrityFinding]) -> list[str]:
-    return [f"[{finding.severity.upper()}] {finding.code}: {finding.message}" for finding in findings]
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audit a LambdaMART feature panel for PIT and freshness safety.")
-    parser.add_argument("--market", required=True, choices=("US", "INDIA"))
-    parser.add_argument("--panel", required=True)
-    parser.add_argument("--decision-date", default=None, help="Optional live decision date for freshness checks.")
-    parser.add_argument("--json", action="store_true", help="Print the structured report as JSON.")
-    args = parser.parse_args(argv)
-
-    report = audit_model_panel_path(
-        args.panel,
-        market=args.market,
-        decision_date=args.decision_date,
-    )
-    if args.json:
-        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
-    else:
-        print(
-            f"market={report.market} rows={report.row_count} tickers={report.ticker_count} "
-            f"dates={report.earliest_rebalance_date}..{report.latest_rebalance_date}"
-        )
-        for line in _format_findings(report.findings):
-            print(line)
-    return 1 if report.blocking else 0
-
-
-if __name__ == "__main__":  # pragma: no cover
-    raise SystemExit(main())

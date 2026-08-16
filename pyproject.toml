@@ -48,16 +48,25 @@ langgraph = ["langgraph>=0.2"]
 screener-xlsx = ["openpyxl>=3.1"]
 
 [project.scripts]
-investment-research = "investment_research.cli:main"
-investment-research-audit-panel = "investment_research.data.model_integrity:main"
-investment-research-ownership = "investment_research.data.ownership.cli:main"
-investment-research-news = "investment_research.data.news.cli:main"
-investment-research-screener-import = "investment_research.data.screener_import.cli:main"
-investment-research-prepare-phase-panel = "investment_research.models.fundamental.prepare_phase_panel:main"
-investment-research-ownership-promotion = "investment_research.models.fundamental.ownership_promotion:main"
-investment-research-india-data = "investment_research.data.ingestion.india_pipeline:main"
-investment-research-india-provider = "investment_research.data.ingestion.india_provider_cli:main"
-investment-research-india-ops = "investment_research.data.ingestion.scheduler:main"
+# Script NAMES are a frozen contract; only their module targets moved when the
+# entry points were collected under interfaces/cli (plan §14.1).
+investment-research = "investment_research.interfaces.cli.report:main"
+investment-research-audit-panel = "investment_research.interfaces.cli.model_audit:main"
+investment-research-ownership = "investment_research.interfaces.cli.ownership:main"
+investment-research-news = "investment_research.interfaces.cli.news:main"
+investment-research-screener-import = "investment_research.interfaces.cli.imports:main"
+investment-research-india-data = "investment_research.interfaces.cli.india_data:main"
+investment-research-india-provider = "investment_research.interfaces.cli.india_provider:main"
+investment-research-india-ops = "investment_research.interfaces.cli.ops:main"
+investment-research-regime = "investment_research.interfaces.cli.regime:main"
+
+# Offline research tooling. These point at research/ directly rather than at a
+# wrapper under interfaces/, because a wrapper would put the training stack
+# back on the delivery layer's import path — the one thing the research
+# boundary exists to prevent. A console script is packaging metadata, not an
+# import edge, so registering them here costs the runtime nothing.
+investment-research-prepare-phase-panel = "investment_research.research.panels.prepare_phase_panel:main"
+investment-research-ownership-promotion = "investment_research.research.panels.ownership_promotion:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
