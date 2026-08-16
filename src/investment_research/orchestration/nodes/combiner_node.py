@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from investment_research.orchestration.combiner.engine import CombinerEngine
-from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
+from investment_research.analysis.narration.combiner_client import (
+    build_default_ollama_client,
+    choose_ollama_model,
+)
+from investment_research.scoring.engine import CombinerEngine
+from investment_research.scoring.label_policy import LabelPolicyStore
 from investment_research.orchestration.run_manifest import (
     component_hashes_for_ticker,
     content_digest,
@@ -23,10 +27,16 @@ def combiner_node(state: StockOrchestratorState) -> StockOrchestratorState:
     outputs = []
     engine = state.get("combiner_engine")
     if engine is None:
+        # The pipeline supplies the concrete narration client; the scoring
+        # layer only knows the protocol. Model selection is environment-driven,
+        # so it is resolved here rather than inside the scoring engine.
         engine = CombinerEngine(
             enable_llm_explanations=bool(state.get("enable_combiner_llm_explanations", True)),
             explanation_client=state.get("combiner_explanation_client"),
-            ollama_model=state.get("combiner_ollama_model"),
+            ollama_model=choose_ollama_model(
+                requested_model=state.get("combiner_ollama_model")
+            ),
+            client_factory=lambda model: build_default_ollama_client(model=model),
         )
 
     try:

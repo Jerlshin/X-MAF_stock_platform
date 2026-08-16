@@ -7,7 +7,7 @@ from typing import Any
 
 from investment_research.orchestration.state import StockOrchestratorState
 from investment_research.contracts.evidence import IngestedSignal
-from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
+from investment_research.analysis.sentiment.engine import SentimentNode
 from investment_research.contracts.sentiment import SentimentAlphaFactor
 
 

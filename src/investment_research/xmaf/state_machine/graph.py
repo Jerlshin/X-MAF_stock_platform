@@ -47,7 +47,7 @@ except ImportError:
         "Install with: pip install langgraph"
     )
 
-from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
+from investment_research.analysis.sentiment.engine import SentimentNode
 from investment_research.xmaf.state_machine.state import GraphState
 
 

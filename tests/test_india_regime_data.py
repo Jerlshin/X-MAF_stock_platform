@@ -23,7 +23,7 @@ from investment_research.data.store.engine import create_schema
 from investment_research.data.store.records import IndexBarRecord, MacroObservationRecord
 from investment_research.data.store.repositories.market import MarketRepository
 from investment_research.orchestration.live_runner import load_regime_market_data
-from investment_research.orchestration.regime.engine import RegimeClassifierEngine
+from investment_research.analysis.regime.engine import RegimeClassifierEngine
 
 
 def test_indianapi_index_contract_normalizes_names_exchange_and_ist_timestamp() -> None:

@@ -71,7 +71,7 @@ def main() -> None:
     # warnings emitted at module import time (FinBERT/spaCy/etc.) land in the log file.
     from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
     from investment_research.contracts.evidence import IngestionRequest
-    from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
+    from investment_research.analysis.sentiment.engine import SentimentNode
 
     ticker = args.ticker.upper()
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

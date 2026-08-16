@@ -1,10 +1,10 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from investment_research.orchestration.combiner.llm_provider import (
+from investment_research.analysis.narration.combiner_client import (
     OllamaExplanationClient,
 )
-from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade import (
+from investment_research.analysis.sentiment.cascade import (
     tier2_llm,
 )
 

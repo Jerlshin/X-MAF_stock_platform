@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
 
 def _iso_date(value: str | date | datetime, field_name: str) -> str:
@@ -228,3 +228,43 @@ class InstitutionalHolding:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+class OwnershipEvidenceReader(Protocol):
+    """Point-in-time read surface the ownership analysis depends on.
+
+    The analysis layer needs to *read* ownership evidence as of a decision
+    date; it must not know how that evidence is stored. Declaring the three
+    methods it actually uses lets the concrete store stay in the data plane
+    while the signal computation stays market- and storage-neutral.
+
+    Every method applies the decision date as an availability gate, so a
+    filing that was not public on that date is never returned.
+    """
+
+    def ownership_history(
+        self,
+        ticker: str,
+        decision_date: str | date | datetime,
+        *,
+        limit: int = 8,
+    ) -> list[OwnershipSnapshot]:
+        """Snapshots available on or before the decision date, newest first."""
+
+    def recent_deals(
+        self,
+        ticker: str,
+        decision_date: str | date | datetime,
+        *,
+        lookback_days: int = 30,
+    ) -> list[DealEvent]:
+        """Bulk/block deals disclosed within the lookback window."""
+
+    def recent_insider_transactions(
+        self,
+        ticker: str,
+        decision_date: str | date | datetime,
+        *,
+        lookback_days: int = 90,
+    ) -> list[InsiderTransaction]:
+        """Insider transactions disclosed within the lookback window."""

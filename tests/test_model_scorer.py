@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from investment_research.agents.fundamental.model_scorer import (
+from investment_research.analysis.fundamental.model_scorer import (
     ModelScoringService,
     get_market_model_config,
     normalize_model_market,
@@ -115,7 +115,7 @@ class ModelScoringServiceTests(unittest.TestCase):
                 challenger_artifact_dir=challenger_dir,
                 ensemble_summary_path=summary_path,
             )
-            with patch("investment_research.agents.fundamental.model_scorer._score_frame", side_effect=fake_score):
+            with patch("investment_research.analysis.fundamental.model_scorer._score_frame", side_effect=fake_score):
                 scored = service.score_universe(frame)
 
         by_ticker = {row.ticker: row for row in scored.itertuples(index=False)}
@@ -153,7 +153,7 @@ class ModelScoringServiceTests(unittest.TestCase):
                 ensemble_summary_path=summary_path,
                 calibrator_bundle_path=calibrator_path,
             )
-            with patch("investment_research.agents.fundamental.model_scorer._score_frame", side_effect=fake_score):
+            with patch("investment_research.analysis.fundamental.model_scorer._score_frame", side_effect=fake_score):
                 scored = service.score_universe(frame)
 
         self.assertEqual(scored["model_regime_gate_pass"].tolist(), [False, False])
@@ -203,7 +203,7 @@ class ModelScoringServiceTests(unittest.TestCase):
                 challenger_artifact_dir=challenger_dir,
                 ensemble_summary_path=summary_path,
             )
-            with patch("investment_research.agents.fundamental.model_scorer._score_frame", side_effect=fake_score):
+            with patch("investment_research.analysis.fundamental.model_scorer._score_frame", side_effect=fake_score):
                 with self.assertRaisesRegex(ValueError, "not_a_real_method"):
                     service.score_universe(frame)
 

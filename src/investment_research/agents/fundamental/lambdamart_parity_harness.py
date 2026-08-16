@@ -13,7 +13,7 @@ import pandas as pd
 
 from investment_research.platform.paths import US_DATASETS_ROOT
 
-from investment_research.agents.fundamental.lambdamart_feature_contract import (
+from investment_research.analysis.fundamental.feature_contract import (
     LambdamartFeatureContract,
     load_default_lambdamart_feature_contract,
 )

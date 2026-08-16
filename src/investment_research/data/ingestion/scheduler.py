@@ -263,7 +263,7 @@ def _cmd_regime_refresh(_args: argparse.Namespace) -> int:
 def _cmd_peer_refresh(args: argparse.Namespace) -> int:
     """Refresh and materialize the supported Nifty 500 peer universe."""
 
-    from investment_research.agents.fundamental.peer_universe import (
+    from investment_research.analysis.fundamental.peer_universe import (
         _india_membership_tickers,
         materialize_india_peer_snapshots,
     )

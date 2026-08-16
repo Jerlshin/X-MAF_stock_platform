@@ -15,7 +15,7 @@ from datetime import date, datetime, time, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from investment_research.config.fundamental import (
+from investment_research.scoring.dimensions import (
     CORE_FIELDS,
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,
@@ -26,7 +26,7 @@ from investment_research.data.fundamental.interim_overlay import (
     TIER_OPERATOR_IMPORT,
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.data.ownership.signals import OwnershipRiskOverlay
+from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
 from investment_research.platform.paths import CACHE_ROOT
 
 

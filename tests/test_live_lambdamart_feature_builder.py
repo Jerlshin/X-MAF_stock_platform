@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.agents.fundamental.lambdamart_feature_contract import (
+from investment_research.analysis.fundamental.feature_contract import (
     DEFAULT_LAMBDAMART_FEATURE_COUNT,
     LambdamartFeatureContract,
     LambdamartFeatureContractError,
 )
-from investment_research.agents.fundamental.live_lambdamart_feature_builder import (
+from investment_research.analysis.fundamental.live_feature_builder import (
     build_live_lambdamart_feature_frame,
 )
 from investment_research.agents.fundamental.lambdamart_parity_harness import (

@@ -14,11 +14,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from investment_research.agents.fundamental.feature_builder import build_feature_row
+from investment_research.analysis.fundamental.feature_builder import build_feature_row
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.contracts.ownership import OwnershipSnapshot
-from investment_research.data.ownership.signals import OwnershipRiskOverlay
+from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.screener_import.cli import main as screener_cli_main
 from investment_research.data.screener_import.store import (

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from investment_research.agents.fundamental.llm_provider import (
+from investment_research.analysis.narration.provider import (
     AnthropicTextClient,
     OpenAICompatibleTextClient,
     build_text_client,

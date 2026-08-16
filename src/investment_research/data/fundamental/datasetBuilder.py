@@ -115,7 +115,7 @@ from investment_research.data.fundamental.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
 )
 from investment_research.data.fundamental.pit_fundamentals import PITFundamentalStore
-from investment_research.data.ownership.model_features import build_ownership_model_features
+from investment_research.analysis.ownership.model_features import build_ownership_model_features
 from investment_research.data.ownership.store import OwnershipStore
 
 warnings.filterwarnings("ignore")

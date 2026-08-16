@@ -251,13 +251,13 @@ def _sentiment_payload(
 ) -> dict[str, Any]:
     # Keep --fetch-only lightweight: importing the sentiment stack can load
     # optional torch/transformers modules even before inference begins.
-    from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier0_gate import (
+    from investment_research.analysis.sentiment.cascade.tier0_gate import (
         apply_tier0_gate,
     )
-    from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import (
+    from investment_research.analysis.sentiment.cascade.tier1_finbert import (
         apply_tier1_finbert,
     )
-    from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
+    from investment_research.analysis.sentiment.engine import SentimentNode
 
     tier0_survivors, tier0_dropped = apply_tier0_gate(signals)
     tier1_survivors = apply_tier1_finbert(tier0_survivors, modality="news")
@@ -494,7 +494,7 @@ def _generate_news_summary(
         "to source_index and must stay within that range:\n" + _summary_context(payload)
     )
     try:
-        from investment_research.orchestration.combiner.llm_provider import (
+        from investment_research.analysis.narration.combiner_client import (
             build_default_ollama_client,
         )
 

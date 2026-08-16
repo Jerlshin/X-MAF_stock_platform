@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from investment_research.agents.fundamental.lambdamart_feature_contract import (
+from investment_research.analysis.fundamental.feature_contract import (
     MIN_LIVE_FEATURE_COVERAGE,
     LambdamartFeatureContract,
     LambdamartFeatureContractError,
@@ -18,13 +18,13 @@ from investment_research.agents.fundamental.lambdamart_feature_contract import (
     load_lambdamart_feature_contract,
     normalize_contract_market,
 )
-from investment_research.agents.fundamental.live_india_feature_builder import (
+from investment_research.analysis.fundamental.live_india_feature_builder import (
     build_live_india_model_frame,
 )
-from investment_research.agents.fundamental.live_lambdamart_feature_builder import (
+from investment_research.analysis.fundamental.live_feature_builder import (
     build_live_model_frame,
 )
-from investment_research.agents.fundamental.peer_universe import (
+from investment_research.analysis.fundamental.peer_universe import (
     DEFAULT_PEER_SNAPSHOT_MAX_AGE_DAYS,
     PeerUniverseUnsupported,
     load_cached_market_snapshots,

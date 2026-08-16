@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping
 import pandas as pd
 import requests
 
-from investment_research.config.fundamental import (
+from investment_research.scoring.dimensions import (
     CORE_FIELDS,
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,

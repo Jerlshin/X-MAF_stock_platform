@@ -13,7 +13,7 @@ from typing import Any, Mapping, Sequence
 
 import pandas as pd
 
-from investment_research.data.ownership.model_features import (
+from investment_research.analysis.ownership.model_features import (
     COMMON_OWNERSHIP_MODEL_FEATURES,
     INDIA_OWNERSHIP_MODEL_FEATURES,
     US_OWNERSHIP_MODEL_FEATURES,

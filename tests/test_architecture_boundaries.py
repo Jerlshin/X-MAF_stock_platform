@@ -36,7 +36,12 @@ BASELINE_PATH = Path(__file__).resolve().parent / "fixtures" / "architecture_bas
 # Layers migrated to their target boundary. These admit zero exceptions: any
 # violation fails immediately, whether or not it is in the recorded baseline.
 # Each phase that completes a boundary adds its layer here.
-ENFORCED_LAYERS: frozenset[str] = frozenset()
+#
+# scoring/ is enforced: it imports only contracts/ and platform/. That is what
+# makes the display-only guarantee structural rather than conventional — the
+# capital-returns, valuation, and long-term engines are simply unreachable from
+# the code that computes a published score.
+ENFORCED_LAYERS: frozenset[str] = frozenset({"scoring"})
 
 # Modules that may perform I/O. Everything in contracts/ and reporting/ must be
 # free of these, because a type definition or a renderer that can open a socket

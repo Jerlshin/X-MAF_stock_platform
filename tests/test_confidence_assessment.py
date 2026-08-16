@@ -1,7 +1,7 @@
 import unittest
 
 from investment_research.contracts.fundamentals import FundamentalAgentOutput
-from investment_research.orchestration.combiner.confidence import (
+from investment_research.scoring.confidence import (
     assess_confidence,
     assign_confidence_label,
 )

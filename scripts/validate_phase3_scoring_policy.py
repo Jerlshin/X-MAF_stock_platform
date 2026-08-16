@@ -11,8 +11,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from investment_research.agents.fundamental.score_engine import score_feature_rows
-from investment_research.config.fundamental import (
+from investment_research.analysis.fundamental.score_engine import score_feature_rows
+from investment_research.scoring.dimensions import (
     DIMENSION_METRICS,
     DIMENSION_WEIGHTS,
     LOWER_IS_BETTER_METRICS,

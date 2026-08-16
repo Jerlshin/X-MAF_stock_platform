@@ -8,7 +8,12 @@ from math import isnan
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from investment_research.config.fundamental import CORE_FIELDS, MARKET_BENCHMARKS, MAX_CORE_MISSING_RATIO, MIN_ANNUAL_REVENUE_POINTS
+from investment_research.scoring.dimensions import (
+    CORE_FIELDS,
+    MAX_CORE_MISSING_RATIO,
+    MIN_ANNUAL_REVENUE_POINTS,
+)
+from investment_research.contracts.market import MARKET_BENCHMARKS
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.interim_overlay import (
     annual_provenance,

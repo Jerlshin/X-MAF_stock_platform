@@ -37,18 +37,18 @@ from investment_research.contracts.sentiment import (
 )
 
 # ── Narrative ───────────────────────────────────────────────────────────────
-from investment_research.xmaf.state_machine.nodes.sentiment_node.narrative.anchor_builder import (
+from investment_research.analysis.sentiment.narrative.anchor_builder import (
     build_anchor,
     build_anchors_from_indices,
     build_modality_narrative_drivers,
 )
-from investment_research.xmaf.state_machine.nodes.sentiment_node.narrative.synthesizer import (
+from investment_research.analysis.sentiment.narrative.synthesizer import (
     build_template_narrative,
     validate_narrative,
 )
 
 # ── Engine ──────────────────────────────────────────────────────────────────
-from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
+from investment_research.analysis.sentiment.engine import SentimentNode
 
 # ── Backtesting ─────────────────────────────────────────────────────────────
 from investment_research.xmaf.backtesting.weight_engine import build_weight_vector, compute_sentiment_weight
@@ -56,8 +56,8 @@ from investment_research.xmaf.backtesting.post_trade_audit import audit_sentimen
 
 # ── Connectors (for mock signal construction) ───────────────────────────────
 from investment_research.contracts.evidence import ContentType, IngestedSignal
-from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import AnnotatedSignal
-from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier2_llm import Tier2Driver, Tier2Result
+from investment_research.analysis.sentiment.cascade.tier1_finbert import AnnotatedSignal
+from investment_research.analysis.sentiment.cascade.tier2_llm import Tier2Driver, Tier2Result
 
 
 # ===========================================================================

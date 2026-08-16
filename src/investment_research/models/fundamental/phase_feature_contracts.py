@@ -11,7 +11,7 @@ from investment_research.data.fundamental.datasetBuilder import (
     INDIA_PRICE_SECTOR_FEATURES,
     RAW_FACTOR_FEATURES,
 )
-from investment_research.data.ownership.model_features import (
+from investment_research.analysis.ownership.model_features import (
     COMMON_OWNERSHIP_MODEL_FEATURES,
     INDIA_OWNERSHIP_MODEL_FEATURES,
     OWNERSHIP_MODEL_FEATURES,

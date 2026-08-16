@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.data.ownership.signals import OwnershipRiskOverlay
+from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
 from investment_research.orchestration.reports.layered_pdf_report import render_layered_pdf_report
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
 from investment_research.orchestration.run_manifest import (

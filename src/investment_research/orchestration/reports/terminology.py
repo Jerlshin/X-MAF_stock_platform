@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from investment_research.config.fundamental import METRIC_DISPLAY_NAMES
+from investment_research.orchestration.reports.metric_names import METRIC_DISPLAY_NAMES
 
 
 MetricFormat = Literal[

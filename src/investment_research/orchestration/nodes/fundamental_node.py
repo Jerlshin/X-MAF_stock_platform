@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import List
 
-from investment_research.agents.fundamental.runner import run_fundamental_agent
-from investment_research.agents.fundamental.peer_universe import merge_snapshot_universe
+from investment_research.analysis.fundamental.runner import run_fundamental_agent
+from investment_research.analysis.fundamental.peer_universe import merge_snapshot_universe
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.orchestration.state import StockOrchestratorState
 

@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from investment_research.orchestration.combiner.engine import CombinerEngine
-from investment_research.orchestration.combiner.llm_provider import (
+from investment_research.scoring.engine import CombinerEngine
+from investment_research.analysis.narration.combiner_client import (
     DEFAULT_OLLAMA_TIMEOUT_SECONDS,
     OllamaExplanationClient,
     build_default_ollama_client,
@@ -104,7 +104,7 @@ class CombinerEngineTests(unittest.TestCase):
     def test_ollama_timeout_has_actionable_error(self):
         client = OllamaExplanationClient(timeout_seconds=1)
         with patch(
-            "investment_research.orchestration.combiner.llm_provider.urllib.request.urlopen",
+            "investment_research.analysis.narration.combiner_client.urllib.request.urlopen",
             side_effect=TimeoutError,
         ):
             with self.assertRaisesRegex(RuntimeError, "timed out after 1 seconds"):

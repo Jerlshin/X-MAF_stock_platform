@@ -14,7 +14,7 @@ import pandas as pd
 
 from investment_research.orchestration.graph import build_graph
 from investment_research.orchestration.metrics import finalize_run_metrics, record_stage_duration
-from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
+from investment_research.scoring.label_policy import LabelPolicyStore
 from investment_research.orchestration.run_manifest import (
     build_manifest,
     canonical_scoring_payload,
@@ -23,11 +23,11 @@ from investment_research.orchestration.run_manifest import (
     save_manifest,
     state_from_manifest,
 )
-from investment_research.agents.fundamental.lambdamart_feature_contract import get_market_contract_config
-from investment_research.agents.fundamental.live_india_feature_builder import build_live_india_model_frame
-from investment_research.agents.fundamental.live_lambdamart_feature_builder import build_live_model_frame
-from investment_research.agents.fundamental.model_scorer import normalize_model_market
-from investment_research.agents.fundamental.peer_universe import (
+from investment_research.analysis.fundamental.feature_contract import get_market_contract_config
+from investment_research.analysis.fundamental.live_india_feature_builder import build_live_india_model_frame
+from investment_research.analysis.fundamental.live_feature_builder import build_live_model_frame
+from investment_research.analysis.fundamental.model_scorer import normalize_model_market
+from investment_research.analysis.fundamental.peer_universe import (
     load_cached_market_snapshots,
     load_cached_peer_snapshots,
     merge_snapshot_universe,
@@ -43,7 +43,7 @@ from investment_research.data.fundamental.market_data import MarketDataService, 
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
-from investment_research.data.ownership.signals import build_ownership_overlay
+from investment_research.analysis.ownership.signals import build_ownership_overlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.india.nse import NseOwnershipFetcher
 from investment_research.data.screener_import.store import (

@@ -16,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from investment_research.data.ownership.model_features import enrich_panel_with_ownership
+from investment_research.analysis.ownership.model_features import enrich_panel_with_ownership
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.models.fundamental.phase_feature_contracts import (
     phase_feature_columns,

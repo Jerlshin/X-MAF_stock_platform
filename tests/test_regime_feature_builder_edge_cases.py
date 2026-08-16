@@ -3,12 +3,12 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from investment_research.orchestration.regime.engine import RegimeClassifierEngine
-from investment_research.orchestration.regime.feature_builder import (
+from investment_research.analysis.regime.engine import RegimeClassifierEngine
+from investment_research.analysis.regime.feature_builder import (
     _filter_vix_threshold_window,
     build_regime_features,
 )
-from investment_research.orchestration.regime.rules import classify_rates, classify_volatility
+from investment_research.analysis.regime.rules import classify_rates, classify_volatility
 from investment_research.contracts.regime import RegimeFeatures
 
 

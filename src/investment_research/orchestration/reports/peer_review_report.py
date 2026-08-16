@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from investment_research.output.fundamental.ranked_view import assign_label
+from investment_research.scoring.labels import assign_label
 from investment_research.orchestration.state import StockOrchestratorState
 
 

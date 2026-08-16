@@ -1,7 +1,7 @@
 import unittest
 
 from tests.test_combiner_rules import make_fundamental, make_regime, make_sentiment
-from investment_research.orchestration.combiner.rules import combine_signals
+from investment_research.scoring.rules import combine_signals
 
 
 class ScoreAttributionTests(unittest.TestCase):

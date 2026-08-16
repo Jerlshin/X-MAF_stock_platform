@@ -163,7 +163,7 @@ class ExaNewsInspectionScriptTests(unittest.TestCase):
             "### Executive summary\n\n- Suzlon reported a new order. [1]"
         )
         with patch(
-            "investment_research.orchestration.combiner.llm_provider."
+            "investment_research.analysis.narration.combiner_client."
             "build_default_ollama_client",
             return_value=client,
         ):
@@ -189,7 +189,7 @@ class ExaNewsInspectionScriptTests(unittest.TestCase):
             ]
         )
         with patch(
-            "investment_research.orchestration.combiner.llm_provider."
+            "investment_research.analysis.narration.combiner_client."
             "build_default_ollama_client",
             return_value=client,
         ):
@@ -215,7 +215,7 @@ class ExaNewsInspectionScriptTests(unittest.TestCase):
             ]
         )
         with patch(
-            "investment_research.orchestration.combiner.llm_provider."
+            "investment_research.analysis.narration.combiner_client."
             "build_default_ollama_client",
             return_value=client,
         ):
@@ -246,7 +246,7 @@ class ExaNewsInspectionScriptTests(unittest.TestCase):
                 ]
             )
             with patch(
-                "investment_research.orchestration.combiner.llm_provider."
+                "investment_research.analysis.narration.combiner_client."
                 "build_default_ollama_client",
                 return_value=client,
             ):

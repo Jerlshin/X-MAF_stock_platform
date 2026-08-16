@@ -17,13 +17,13 @@ from investment_research.contracts.ownership import (
     InsiderTransaction,
     OwnershipSnapshot,
 )
-from investment_research.data.ownership.signals import OwnershipRiskOverlay, build_ownership_overlay
+from investment_research.analysis.ownership.signals import OwnershipRiskOverlay, build_ownership_overlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.us.sec_edgar import (
     parse_13f_information_table,
     parse_form4_xml,
 )
-from investment_research.orchestration.combiner.rules import combine_signals
+from investment_research.scoring.rules import combine_signals
 from investment_research.orchestration.reports.peer_review_report import render_report
 from investment_research.orchestration.live_runner import refresh_india_ownership_data
 

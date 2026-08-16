@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from investment_research.orchestration.regime.engine import RegimeClassifierEngine
+from investment_research.analysis.regime.engine import RegimeClassifierEngine
 from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.data.fundamental.market_data import MarketDataService
 

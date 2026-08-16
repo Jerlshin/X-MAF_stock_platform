@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from investment_research.orchestration.combiner.label_policy import (
+from investment_research.scoring.label_policy import (
     LabelPolicyStore,
     calibrate_band_half_width,
 )

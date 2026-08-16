@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from investment_research.orchestration.regime.feature_builder import _compute_adx_14
+from investment_research.analysis.regime.feature_builder import _compute_adx_14
 
 
 def make_ohlc(close_values):

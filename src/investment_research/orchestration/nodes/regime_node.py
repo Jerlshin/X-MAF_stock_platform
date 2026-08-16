@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from investment_research.orchestration.regime.engine import RegimeClassifierEngine
+from investment_research.analysis.regime.engine import RegimeClassifierEngine
 from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.orchestration.state import StockOrchestratorState
 

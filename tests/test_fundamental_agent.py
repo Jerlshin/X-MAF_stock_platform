@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from investment_research.agents.fundamental.feature_builder import build_feature_row
-from investment_research.agents.fundamental.llm_explanation import LLMExplanationService
+from investment_research.analysis.fundamental.feature_builder import build_feature_row
+from investment_research.analysis.narration.fundamental import LLMExplanationService
 from investment_research.agents.fundamental.pipeline import run_fundamental_agent
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 
@@ -270,7 +270,7 @@ class FundamentalAgentTests(unittest.TestCase):
         )
 
         with patch(
-            "investment_research.agents.fundamental.runner.ModelScoringService.for_market",
+            "investment_research.analysis.fundamental.runner.ModelScoringService.for_market",
             return_value=FakeModelScorer(),
         ) as mocked:
             outputs = run_fundamental_agent(

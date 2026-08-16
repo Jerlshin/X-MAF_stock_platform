@@ -1,6 +1,6 @@
 import unittest
 
-from investment_research.orchestration.combiner.rules import aggregate_sentiment_score, combine_signals
+from investment_research.scoring.rules import aggregate_sentiment_score, combine_signals
 from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.contracts.fundamentals import FundamentalAgentOutput
 

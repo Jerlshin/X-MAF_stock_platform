@@ -1,7 +1,7 @@
 import unittest
 
-from investment_research.orchestration.regime.engine import RegimeClassifierEngine
-from investment_research.orchestration.regime.rules import (
+from investment_research.analysis.regime.engine import RegimeClassifierEngine
+from investment_research.analysis.regime.rules import (
     classify_equity_trend,
     classify_macro_growth,
     classify_overall,

@@ -9,14 +9,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from investment_research.agents.fundamental.lambdamart_feature_contract import (
+from investment_research.analysis.fundamental.feature_contract import (
     LambdamartFeatureContract,
 )
-from investment_research.agents.fundamental.live_lambdamart_feature_builder import (
+from investment_research.analysis.fundamental.live_feature_builder import (
     build_live_lambdamart_feature_frame,
     build_live_model_frame,
 )
-from investment_research.agents.fundamental.live_india_feature_builder import (
+from investment_research.analysis.fundamental.live_india_feature_builder import (
     build_live_india_model_frame,
 )
 from investment_research.data.fundamental.datasetBuilder import (
@@ -32,7 +32,7 @@ from investment_research.data.model_integrity import (
     ModelSafetyPolicy,
     assess_runtime_model_frame,
 )
-from investment_research.data.ownership.model_features import build_ownership_model_features
+from investment_research.analysis.ownership.model_features import build_ownership_model_features
 from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,

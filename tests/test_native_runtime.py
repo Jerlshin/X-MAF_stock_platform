@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import unittest
 
-from investment_research.agents.fundamental.model_scorer import ModelScoringService
+from investment_research.analysis.fundamental.model_scorer import ModelScoringService
 from investment_research.api import _run_pipeline_isolated
 from investment_research.platform.native_runtime import NATIVE_THREAD_ENV_VARS
 from investment_research.orchestration.live_runner import (
