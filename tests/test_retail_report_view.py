@@ -11,7 +11,7 @@ from investment_research.orchestration.reports.retail_view import (
     build_retail_report_view,
     retail_narrative_text,
 )
-from investment_research.orchestration.run_manifest import canonical_scoring_payload
+from investment_research.pipeline.manifest import canonical_scoring_payload
 from tests.test_pdf_report import _state
 
 

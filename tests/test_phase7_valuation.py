@@ -11,7 +11,7 @@ from investment_research.orchestration.reports.valuation import (
     solve_implied_growth,
 )
 from investment_research.contracts.reporting import PriceFactsView
-from investment_research.orchestration.run_manifest import canonical_scoring_payload, content_digest
+from investment_research.pipeline.manifest import canonical_scoring_payload, content_digest
 from tests.report_golden_fixture import completed_golden_state
 
 

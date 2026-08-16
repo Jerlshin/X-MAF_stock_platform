@@ -15,14 +15,14 @@ import pandas as pd
 from investment_research.pipeline.graph import build_graph
 from investment_research.pipeline.metrics import finalize_run_metrics, record_stage_duration
 from investment_research.scoring.label_policy import LabelPolicyStore
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,
     content_digest,
     load_manifest,
     save_manifest,
-    state_from_manifest,
 )
+from investment_research.pipeline.replay import state_from_manifest
 from investment_research.analysis.fundamental.feature_contract import get_market_contract_config
 from investment_research.analysis.fundamental.live_india_feature_builder import build_live_india_model_frame
 from investment_research.analysis.fundamental.live_feature_builder import build_live_model_frame

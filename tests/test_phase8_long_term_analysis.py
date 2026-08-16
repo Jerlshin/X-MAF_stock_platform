@@ -9,12 +9,12 @@ import pandas as pd
 from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
 from investment_research.orchestration.reports.layered_pdf_report import render_layered_pdf_report
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,
     content_digest,
-    state_from_manifest,
 )
+from investment_research.pipeline.replay import state_from_manifest
 from tests.report_golden_fixture import completed_golden_state
 
 

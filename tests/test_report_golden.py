@@ -6,7 +6,7 @@ from pathlib import Path
 from investment_research.orchestration.live_runner import run_live_pipeline
 from investment_research.orchestration.reports.pdf_report import render_pdf_report
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,
     content_digest,

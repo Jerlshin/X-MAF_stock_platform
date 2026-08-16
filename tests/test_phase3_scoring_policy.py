@@ -12,7 +12,7 @@ from investment_research.scoring.dimensions import DIMENSION_METRICS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.scoring.confidence import assign_confidence_label
 from investment_research.scoring.rules import combine_signals
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     CONFIDENCE_POLICY_VERSION,
     FUNDAMENTAL_SCORE_POLICY_VERSION,
     SCORE_POLICY_VERSION,

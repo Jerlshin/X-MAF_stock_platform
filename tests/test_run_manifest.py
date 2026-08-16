@@ -12,7 +12,7 @@ from investment_research.contracts.fundamentals import (
 from investment_research.pipeline.graph import build_graph
 from investment_research.orchestration.live_runner import run_live_pipeline
 from investment_research.contracts.regime import RegimeNodeOutput
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     RunManifestV1,
     ScoringInputBundleV1,
     build_manifest,

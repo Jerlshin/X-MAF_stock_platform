@@ -8,7 +8,7 @@ from investment_research.orchestration.reports.capital_returns import (
     calculate_capital_returns,
 )
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
-from investment_research.orchestration.run_manifest import canonical_scoring_payload, content_digest
+from investment_research.pipeline.manifest import canonical_scoring_payload, content_digest
 from tests.report_golden_fixture import completed_golden_state
 
 

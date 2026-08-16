@@ -8,7 +8,7 @@ from investment_research.analysis.narration.combiner_client import (
 )
 from investment_research.scoring.engine import CombinerEngine
 from investment_research.scoring.label_policy import LabelPolicyStore
-from investment_research.orchestration.run_manifest import (
+from investment_research.pipeline.manifest import (
     component_hashes_for_ticker,
     content_digest,
 )
