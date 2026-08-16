@@ -1,6 +1,6 @@
 import unittest
 
-from investment_research.orchestration.nodes.combiner_node import combiner_node
+from investment_research.pipeline.nodes.combiner_node import combiner_node
 from tests.test_combiner_engine import FakeExplanationClient, FailingExplanationClient
 from tests.test_combiner_rules import make_fundamental, make_regime, make_sentiment
 

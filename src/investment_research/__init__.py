@@ -29,7 +29,7 @@ __all__ = ["build_graph", "configure_native_runtime", "run_live_pipeline"]
 # Retained for one release so `from investment_research import run_live_pipeline`
 # keeps working; remove once the deprecation window closes.
 _LAZY_EXPORTS = {
-    "build_graph": ("investment_research.orchestration.graph", "build_graph"),
+    "build_graph": ("investment_research.pipeline.graph", "build_graph"),
     "run_live_pipeline": (
         "investment_research.orchestration.live_runner",
         "run_live_pipeline",
@@ -37,7 +37,7 @@ _LAZY_EXPORTS = {
 }
 
 if TYPE_CHECKING:  # pragma: no cover - import-time typing only
-    from investment_research.orchestration.graph import build_graph
+    from investment_research.pipeline.graph import build_graph
     from investment_research.orchestration.live_runner import run_live_pipeline
 
 

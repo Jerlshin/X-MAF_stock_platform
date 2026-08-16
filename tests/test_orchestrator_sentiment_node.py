@@ -1,6 +1,6 @@
 import unittest
 
-from investment_research.orchestration.nodes.sentiment_node import sentiment_node, xmaf_regime_context
+from investment_research.pipeline.nodes.sentiment_node import sentiment_node, xmaf_regime_context
 from investment_research.contracts.regime import RegimeNodeOutput
 from tests.xmaf_fixtures import make_ingested_signal, make_sentiment_factor
 

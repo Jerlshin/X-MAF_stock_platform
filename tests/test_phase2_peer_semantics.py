@@ -10,7 +10,7 @@ from investment_research.analysis.fundamental.score_engine import score_feature_
 from investment_research.analysis.fundamental.peer_universe import materialize_india_peer_snapshots
 from investment_research.scoring.dimensions import DIMENSION_METRICS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.orchestration.nodes.combiner_node import combiner_node
+from investment_research.pipeline.nodes.combiner_node import combiner_node
 
 
 def _row(ticker: str, sector: str, value: float, *, market: str = "INDIA") -> dict:

@@ -12,8 +12,8 @@ from typing import Any, Iterable
 
 import pandas as pd
 
-from investment_research.orchestration.graph import build_graph
-from investment_research.orchestration.metrics import finalize_run_metrics, record_stage_duration
+from investment_research.pipeline.graph import build_graph
+from investment_research.pipeline.metrics import finalize_run_metrics, record_stage_duration
 from investment_research.scoring.label_policy import LabelPolicyStore
 from investment_research.orchestration.run_manifest import (
     build_manifest,

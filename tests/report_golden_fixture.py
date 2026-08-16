@@ -6,7 +6,7 @@ from investment_research.contracts.fundamentals import (
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )
-from investment_research.orchestration.graph import build_graph
+from investment_research.pipeline.graph import build_graph
 from investment_research.contracts.regime import RegimeNodeOutput
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from investment_research.scoring.labels import assign_label
-from investment_research.orchestration.state import StockOrchestratorState
+from investment_research.pipeline.state import StockOrchestratorState
 
 
 def _metric_summary(metric) -> str:

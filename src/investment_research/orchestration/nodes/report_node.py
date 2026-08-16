@@ -1,13 +1,26 @@
-"""Graph node for rendering a peer-review report."""
+"""Backward-compatible import path for `investment_research.pipeline.nodes.report_node`.
 
-from __future__ import annotations
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.orchestration.nodes.report_node`
+remains outside this file.
 
-from investment_research.orchestration.reports.peer_review_report import render_report
-from investment_research.orchestration.state import StockOrchestratorState
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
+"""
+
+from typing import Any
+
+from investment_research import pipeline as _new_root  # noqa: F401
+
+import importlib as _importlib
+
+_target = _importlib.import_module("investment_research.pipeline.nodes.report_node")
 
 
-def report_node(state: StockOrchestratorState) -> StockOrchestratorState:
-    next_state: StockOrchestratorState = dict(state)
-    next_state["report_markdown"] = render_report(next_state)
-    return next_state
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
+
+def __dir__() -> list[str]:
+    return dir(_target)

@@ -1,6 +1,6 @@
 import unittest
 
-from investment_research.orchestration.state import StockOrchestratorState
+from investment_research.pipeline.state import StockOrchestratorState
 
 
 class OrchestratorStateTests(unittest.TestCase):

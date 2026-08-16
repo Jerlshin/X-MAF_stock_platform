@@ -1,6 +1,6 @@
 import unittest
 
-from investment_research.orchestration.nodes.ingestion_node import ingestion_node
+from investment_research.pipeline.nodes.ingestion_node import ingestion_node
 from tests.xmaf_fixtures import make_ingested_signal
 
 

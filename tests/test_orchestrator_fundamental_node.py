@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from investment_research.orchestration.nodes.fundamental_node import fundamental_node
+from investment_research.pipeline.nodes.fundamental_node import fundamental_node
 from tests.test_fundamental_agent import make_snapshot
 
 
@@ -33,7 +33,7 @@ class OrchestratorFundamentalNodeTests(unittest.TestCase):
             make_orchestrator_snapshot("AVGO", market_cap=1400.0),
         ]
 
-        with patch("investment_research.orchestration.nodes.fundamental_node.run_fundamental_agent") as mocked:
+        with patch("investment_research.pipeline.nodes.fundamental_node.run_fundamental_agent") as mocked:
             mocked.return_value = ["output"]
             state = fundamental_node(
                 {
@@ -55,7 +55,7 @@ class OrchestratorFundamentalNodeTests(unittest.TestCase):
     def test_node_passes_market_to_fundamental_agent(self):
         snapshots = [make_orchestrator_snapshot("TCS.NS")]
 
-        with patch("investment_research.orchestration.nodes.fundamental_node.run_fundamental_agent") as mocked:
+        with patch("investment_research.pipeline.nodes.fundamental_node.run_fundamental_agent") as mocked:
             mocked.return_value = ["output"]
             fundamental_node(
                 {

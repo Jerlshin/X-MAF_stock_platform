@@ -63,7 +63,7 @@
     "investment_research.orchestration.regime_cli -> investment_research.analysis.regime.engine",
     "investment_research.orchestration.reports.news_digest -> investment_research.data.evidence.store",
     "investment_research.orchestration.reports.pdf_report -> investment_research.data.acquisition.us.market_data",
-    "investment_research.orchestration.reports.peer_review_report -> investment_research.orchestration.state",
+    "investment_research.orchestration.reports.peer_review_report -> investment_research.pipeline.state",
     "investment_research.orchestration.reports.peer_review_report -> investment_research.scoring.labels",
     "investment_research.orchestration.reports.ranked_table -> investment_research.scoring.labels",
     "investment_research.orchestration.reports.report_evidence -> investment_research.data.projection.india.india_price_history",
