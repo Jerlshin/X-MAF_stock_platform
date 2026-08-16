@@ -1,0 +1,84 @@
+{
+  "_comment": [
+    "Replay-invariance baseline for the seven committed run manifests.",
+    "",
+    "Each `observed_replay_digest` was MEASURED, not copied: the manifest was",
+    "loaded and replayed through the graph at commit 07997a9 (tag",
+    "`pre-restructure`), the last commit before the architecture restructure",
+    "began. Nothing here was regenerated, edited, or back-filled.",
+    "",
+    "Read `digests_agree: false` carefully. It does NOT mean replay is broken.",
+    "It means the manifest's own `recorded_expected_scoring_digest` describes a",
+    "scoring policy that no longer exists: these bundles were written under",
+    "combiner-v2 / confidence-v1 and the code is at combiner-v3 / confidence-v2.",
+    "A policy change is supposed to change the digest. What must NOT change is",
+    "the value a given manifest replays to under a given policy — that is what",
+    "this file pins, and it is the property a structural migration can break.",
+    "",
+    "See docs/ARCHITECTURE_MIGRATION_STATUS.md for the full decision record."
+  ],
+  "measured_at_commit": "07997a9",
+  "measured_at_tag": "pre-restructure",
+  "policy_versions_at_measurement": {
+    "fundamental_score": "fundamental-rank-v3",
+    "score": "combiner-v3",
+    "confidence": "confidence-v2",
+    "label": "label-stability-v1"
+  },
+  "manifests": {
+    "live-20260725T090552Z-RELIANCE.NS-TCS.NS-HDFCBANK.NS": {
+      "file_sha256": "10fe2723b8dd03d8c4f31bf776d8fe836cf33cbb55b7e55bafecbafc266e4a3a",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "cad46612cd5d9e19e1d4edda413d2e4d042092717d954338ff8dc3c1bb2cdec4",
+      "observed_replay_digest": "4d05d94b68adaf6444d48465fa08a6e78a84c6d352ef1868c1db0b6e48e0ce87",
+      "digests_agree": false
+    },
+    "live-20260725T114520Z-RELIANCE.NS-TCS.NS-HDFCBANK.NS": {
+      "file_sha256": "ea84b440424935c2b48f3e3b537385b9fd4814b243f06b6dff703af59f9a9506",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "a3a1d951e29f5a5d1169db738e5df5d86d0998934c98414112fb041aca5fd5ee",
+      "observed_replay_digest": "011924886bcb5de1ebdee483d4b97f0d5168a421bdafb106288576ae4c02aac1",
+      "digests_agree": false
+    },
+    "live-20260726T173440Z-HDFCBANK.NS-AXISBANK.NS-BANKBARODA.NS-BANDHANBNK.NS": {
+      "file_sha256": "1567e4b083eeb44597c5b4ca8b3d74a134e3fe532aa0fcbc52ddeef9efbfd4f1",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "9ed48dd0dd98aaa0acac72e971cd733bb885285e6285ff38e69d06b5e0c49aa2",
+      "observed_replay_digest": "5866cdad4d00bdb90c7dcd7f4134b3c649f7d04af730070692ec0fe41fd4339a",
+      "digests_agree": false
+    },
+    "live-20260728T163311Z-FEDERALBNK.NS-BANKBARODA.NS-BANDHANBNK.NS": {
+      "file_sha256": "540858fb41e27ba66bf6815e91812b5e172d30d1da8fa5a182aaf8d1dc9e0602",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "6c564c86d38717d8ff31f68a99124104e7e9899154a76ded65b6be7742fcfe1e",
+      "observed_replay_digest": "e8a43a1baaae97dc5563aa5bd144b2c0284988c46a55a1b6068c96d541e6e546",
+      "digests_agree": false
+    },
+    "live-20260728T183157Z-FEDERALBNK.NS-BANKBARODA.NS": {
+      "file_sha256": "6099af945fe644ac4f32219fbbf8882ca5510151b4dddb31b41c6efbe6f07265",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "d21bde833f78e435f2c7bc7ce8bb1910c760cbc096438df248c021e377005ff5",
+      "observed_replay_digest": "8e65e41b5236b77ab4163935e454237c1e5aa4011849aca15b8a4ed28f679a54",
+      "digests_agree": false
+    },
+    "live-20260729T051202Z-SUZLON.NS": {
+      "file_sha256": "ec9d26856ee7813c9ddf7fc857263a6d9cfa300f8f3622b5871418be3348bb38",
+      "loadable": true,
+      "schema_version": "1.0",
+      "recorded_expected_scoring_digest": "82543d57c20fc74e1d5149902ca03faa67fd73d6f74d367d7e7546fb6593116d",
+      "observed_replay_digest": "16319e5820ebbc919c29f53dd2665205dc65bd563f335ab5ef427d5b6e92ab62",
+      "digests_agree": false
+    },
+    "live-20260812T143430Z-CESC.NS-COALINDIA.NS-GAIL.NS": {
+      "file_sha256": "46adb47abe0eb52de81ecaa95c13c3e968b118e563ec27ede97183c1cf024582",
+      "loadable": false,
+      "reason": "ValidationError",
+      "defect": "ScoringInputBundleV2 gained price_frames, benchmark_price_frame, company_profiles and three enable_* fields in commit 07997a9 without a schema-version bump. The stored bundle_digest was computed over the narrower field set, so model_validate can never re-verify it. Recorded as an escalation, not repaired here: the fix changes the manifest schema version that new runs emit, which is release evidence rather than structure."
+    }
+  }
+}
