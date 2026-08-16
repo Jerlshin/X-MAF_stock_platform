@@ -14,6 +14,8 @@ vocabulary, not scoring policy: `MARKET_CONTRACT_CONFIGS` and
 
 from __future__ import annotations
 
+from typing import Iterable
+
 #: Index used as the market benchmark for relative performance and regime.
 MARKET_BENCHMARKS = {
     "US": "^GSPC",
@@ -55,10 +57,31 @@ def normalize_ticker_for_market(ticker: str, market: str) -> str:
     return cleaned
 
 
+def parse_tickers(values: Iterable[str] | str, *, market: str | None = "US") -> list[str]:
+    """Normalize ticker input from CLI strings, comma groups, or JSON lists."""
+
+    if isinstance(values, str):
+        raw_values: Iterable[str] = [values]
+    else:
+        raw_values = values
+
+    normalized_market = normalize_market(market)
+    tickers: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_values:
+        for part in str(raw).split(","):
+            ticker = normalize_ticker_for_market(part, normalized_market)
+            if ticker and ticker not in seen:
+                tickers.append(ticker)
+                seen.add(ticker)
+    return tickers
+
+
 __all__ = [
     "INDIA_MARKET_ALIASES",
     "MARKET_BENCHMARKS",
     "US_MARKET_ALIASES",
     "normalize_market",
     "normalize_ticker_for_market",
+    "parse_tickers",
 ]

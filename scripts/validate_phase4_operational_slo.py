@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from investment_research.pipeline.graph import build_graph
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,

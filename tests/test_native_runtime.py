@@ -8,10 +8,8 @@ import unittest
 from investment_research.analysis.fundamental.model_scorer import ModelScoringService
 from investment_research.api import _run_pipeline_isolated
 from investment_research.platform.native_runtime import NATIVE_THREAD_ENV_VARS
-from investment_research.orchestration.live_runner import (
-    DEFAULT_INDIA_MODEL_FEATURE_PANEL,
-    load_model_feature_frame,
-)
+from investment_research.pipeline.assembly.model_features import load_model_feature_frame
+from investment_research.platform.settings.runtime import DEFAULT_INDIA_MODEL_FEATURE_PANEL
 
 
 class NativeRuntimeTests(unittest.TestCase):

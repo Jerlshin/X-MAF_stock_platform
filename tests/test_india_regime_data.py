@@ -22,7 +22,7 @@ from investment_research.data.ingestion.rbi_source_discovery import (
 from investment_research.data.store.engine import create_schema
 from investment_research.data.store.records import IndexBarRecord, MacroObservationRecord
 from investment_research.data.store.repositories.market import MarketRepository
-from investment_research.orchestration.live_runner import load_regime_market_data
+from investment_research.pipeline.assembly.inputs import load_regime_market_data
 from investment_research.analysis.regime.engine import RegimeClassifierEngine
 
 
@@ -424,7 +424,7 @@ def test_india_regime_runtime_never_falls_through_to_market_data_service() -> No
         "investment_research.data.projection.india.india_regime.IndiaRegimeAdapter.load",
         return_value=None,
     ), patch(
-        "investment_research.orchestration.live_runner.MarketDataService",
+        "investment_research.pipeline.assembly.inputs.MarketDataService",
         side_effect=AssertionError("India runtime attempted a secondary network/cache provider"),
     ) as service:
         result = load_regime_market_data(

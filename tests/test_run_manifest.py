@@ -10,7 +10,7 @@ from investment_research.contracts.fundamentals import (
     FundamentalSnapshot,
 )
 from investment_research.pipeline.graph import build_graph
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.pipeline.manifest import (
     RunManifestV1,

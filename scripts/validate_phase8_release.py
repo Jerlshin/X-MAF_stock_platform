@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.orchestration.reports.retail_view import (
     build_retail_report_view,
 )

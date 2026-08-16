@@ -228,7 +228,7 @@ class FMPProviderTests(unittest.TestCase):
         self.assertEqual(merged.source_version, "yfinance+fmp_stable")
 
     def test_live_loader_automatically_uses_configured_fmp_for_yfinance_gaps(self):
-        from investment_research.orchestration.live_runner import (
+        from investment_research.pipeline.assembly.inputs import (
             load_fundamental_snapshots,
         )
 

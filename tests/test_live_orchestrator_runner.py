@@ -3,15 +3,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from investment_research.orchestration.live_runner import (
-    DEFAULT_INDIA_MODEL_FEATURE_PANEL,
+from investment_research.contracts.market import normalize_market, parse_tickers
+from investment_research.data.reference.ticker_catalog import (
     available_india_tickers,
     available_market_tickers,
-    default_model_feature_panel_for_market,
-    normalize_market,
-    parse_tickers,
-    run_live_pipeline,
 )
+from investment_research.pipeline.assembly.model_features import (
+    default_model_feature_panel_for_market,
+)
+from investment_research.pipeline.runner import run_live_pipeline
+from investment_research.platform.settings.runtime import DEFAULT_INDIA_MODEL_FEATURE_PANEL
 
 
 class LiveOrchestratorRunnerUtilityTests(unittest.TestCase):
@@ -65,10 +66,10 @@ class LiveOrchestratorRunnerUtilityTests(unittest.TestCase):
             raise RuntimeError("stop after boundary assertion")
 
         with patch(
-            "investment_research.orchestration.live_runner.prepare_india_coverage",
+            "investment_research.pipeline.runner.prepare_india_coverage",
             side_effect=preflight,
         ), patch(
-            "investment_research.orchestration.live_runner.load_fundamental_snapshots",
+            "investment_research.pipeline.runner.load_fundamental_snapshots",
             side_effect=fundamentals,
         ):
             with self.assertRaisesRegex(RuntimeError, "boundary assertion"):

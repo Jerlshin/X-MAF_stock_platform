@@ -31,14 +31,14 @@ __all__ = ["build_graph", "configure_native_runtime", "run_live_pipeline"]
 _LAZY_EXPORTS = {
     "build_graph": ("investment_research.pipeline.graph", "build_graph"),
     "run_live_pipeline": (
-        "investment_research.orchestration.live_runner",
+        "investment_research.pipeline.runner",
         "run_live_pipeline",
     ),
 }
 
 if TYPE_CHECKING:  # pragma: no cover - import-time typing only
     from investment_research.pipeline.graph import build_graph
-    from investment_research.orchestration.live_runner import run_live_pipeline
+    from investment_research.pipeline.runner import run_live_pipeline
 
 
 def __getattr__(name: str) -> Any:

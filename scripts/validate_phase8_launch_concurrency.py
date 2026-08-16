@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 
 
 TICKERS = ["TCS.NS", "RELIANCE.NS", "CESC.NS"]

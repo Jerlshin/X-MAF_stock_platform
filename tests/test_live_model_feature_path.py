@@ -34,7 +34,10 @@ from investment_research.analysis.fundamental.peer_universe import (
 )
 from investment_research.data.snapshots.store import SnapshotStore
 from investment_research.research.datasets.india_bhavcopy_stores import compute_price_feature_snapshot
-from investment_research.orchestration.live_runner import load_model_feature_frame, resolve_model_feature_frame
+from investment_research.pipeline.assembly.model_features import (
+    load_model_feature_frame,
+    resolve_model_feature_frame,
+)
 
 from tests.test_live_lambdamart_feature_builder import make_snapshot
 
@@ -461,10 +464,10 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
             ).to_parquet(panel_path)
 
             with patch(
-                "investment_research.orchestration.live_runner.default_model_feature_panel_for_market",
+                "investment_research.pipeline.assembly.model_features.default_model_feature_panel_for_market",
                 return_value=panel_path,
             ), patch(
-                "investment_research.orchestration.live_runner.build_live_india_model_frame",
+                "investment_research.pipeline.assembly.model_features.build_live_india_model_frame",
                 side_effect=RuntimeError("price provider offline"),
             ):
                 resolution = resolve_model_feature_frame(
@@ -494,7 +497,7 @@ class ResolveModelFeatureFrameTests(unittest.TestCase):
         )
 
         with tempfile.TemporaryDirectory() as tmpdir, patch(
-            "investment_research.orchestration.live_runner.build_live_india_model_frame",
+            "investment_research.pipeline.assembly.model_features.build_live_india_model_frame",
             return_value=live,
         ) as mocked_builder:
             resolution = resolve_model_feature_frame(

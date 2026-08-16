@@ -13,7 +13,7 @@ from investment_research.data.ingestion.scheduler import POST_CLOSE_REQUIREMENTS
 from investment_research.data.store.engine import build_engine, create_schema
 from investment_research.data.store.records import EvidenceRecord, SymbolRecord
 from investment_research.data.store.repositories import EvidenceRepository, SymbolRepository
-from investment_research.orchestration.live_runner import prepare_india_coverage
+from investment_research.pipeline.assembly.inputs import prepare_india_coverage
 from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,

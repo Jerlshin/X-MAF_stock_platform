@@ -12,12 +12,9 @@ import argparse
 import json
 from typing import Any
 
-from investment_research.orchestration.live_runner import (
-    DEFAULT_DB_PATH,
-    DEFAULT_REPORT_DIR,
-    DEFAULT_TICKERS,
-    run_live_pipeline,
-)
+from investment_research.data.reference.universes import DEFAULT_TICKERS
+from investment_research.pipeline.runner import run_live_pipeline
+from investment_research.platform.settings.runtime import DEFAULT_DB_PATH, DEFAULT_REPORT_DIR
 
 
 def _model_dump(value: Any) -> dict[str, Any]:

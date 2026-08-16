@@ -27,10 +27,8 @@ from investment_research.data.imports.store import (
     apply_imported_shareholding,
     merge_snapshot_with_import,
 )
-from investment_research.orchestration.live_runner import (
-    load_fundamental_snapshots,
-    load_ownership_overlays,
-)
+from investment_research.pipeline.assembly.inputs import load_fundamental_snapshots
+from investment_research.pipeline.assembly.ownership import load_ownership_overlays
 
 
 IMPORTED_AT = datetime(2026, 7, 22, 12, 30, tzinfo=timezone.utc)

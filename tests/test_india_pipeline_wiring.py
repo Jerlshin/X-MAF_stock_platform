@@ -23,7 +23,7 @@ from investment_research.data.store.repositories import (
     PriceRepository,
     SymbolRepository,
 )
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 
 
 class IndiaPipelineWiringTests(unittest.TestCase):

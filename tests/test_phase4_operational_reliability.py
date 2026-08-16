@@ -14,7 +14,7 @@ from investment_research.api import ReportRequest
 from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.contracts.coverage import CircuitOpenError, ProviderError
 from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.pipeline.metrics import finalize_run_metrics
 from investment_research.orchestration.reports.pdf_report import (
     _fetch_price_frames,

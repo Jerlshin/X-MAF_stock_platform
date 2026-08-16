@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.orchestration.reports.pdf_report import render_pdf_report
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
 from investment_research.pipeline.manifest import (

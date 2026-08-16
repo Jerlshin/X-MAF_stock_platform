@@ -34,7 +34,7 @@ CLOSURE_TARGETS = [
     f"{PACKAGE}.data.ingestion.india_pipeline",
     f"{PACKAGE}.agents.fundamental.runner",
     f"{PACKAGE}.data.news.cli",
-    f"{PACKAGE}.orchestration.live_runner",
+    f"{PACKAGE}.orchestration.live_runner",  # shim; kept for baseline comparability
     f"{PACKAGE}.pipeline.runner",
     f"{PACKAGE}.cli",
 ]
