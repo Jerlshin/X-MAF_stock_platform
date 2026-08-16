@@ -107,7 +107,7 @@ from investment_research.data.reference.india_sectors import (
 )
 from investment_research.data.snapshots.factor_definitions import derive_statement_factors
 from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
-from investment_research.data.fundamental.india_bhavcopy_stores import (
+from investment_research.research.datasets.india_bhavcopy_stores import (
     BenchmarkStore,
     BhavcopyPriceStore,
     CorporateActionStore,
@@ -3228,7 +3228,7 @@ def _rebalance_months_for_mode(mode: str) -> list[int]:
 
 def _walk_forward_gate_fold_count(df: pd.DataFrame) -> int:
     try:
-        from investment_research.models.fundamental.train_lambdamart_walk_forward import (
+        from investment_research.research.models.train_lambdamart_walk_forward import (
             build_walk_forward_folds,
             unique_query_periods,
         )
@@ -4282,7 +4282,7 @@ def main():
 
     # Run EDA after dataset creation so each build ships with diagnostics.
     if not args.skip_eda:
-        from investment_research.models.fundamental.eda_lambdamart_dataset import run_lambdamart_eda
+        from investment_research.research.models.eda_lambdamart_dataset import run_lambdamart_eda
 
         eda_dir = os.path.join(args.output_dir, "eda_report")
         eda_paths = run_lambdamart_eda(

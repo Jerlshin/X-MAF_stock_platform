@@ -12,7 +12,7 @@ from investment_research.data.ingestion.bhavcopy.download import (
     bhavcopy_filename,
     bhavcopy_urls,
 )
-from investment_research.data.fundamental.prepare_india_bhavcopy_stores import (
+from investment_research.research.datasets.prepare_india_bhavcopy_stores import (
     _normalize_bhavcopy_frame,
 )
 

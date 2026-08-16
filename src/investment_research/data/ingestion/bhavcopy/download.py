@@ -22,7 +22,7 @@ from typing import Iterable
 import pandas as pd
 import requests
 
-from investment_research.data.fundamental.prepare_india_bhavcopy_stores import run as prepare_bhavcopy_stores
+from investment_research.research.datasets.prepare_india_bhavcopy_stores import run as prepare_bhavcopy_stores
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 

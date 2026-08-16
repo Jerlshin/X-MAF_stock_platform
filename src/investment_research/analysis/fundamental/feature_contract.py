@@ -10,8 +10,8 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from investment_research.models.fundamental.compare_lambdamart_final_models import DEFAULT_PRIMARY_ARTIFACT_DIR
-from investment_research.models.fundamental.ownership_promotion import (
+from investment_research.research.models.compare_lambdamart_final_models import DEFAULT_PRIMARY_ARTIFACT_DIR
+from investment_research.research.panels.ownership_promotion import (
     validate_artifact_ownership_promotion,
 )
 from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT

@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Sequence
 import numpy as np
 import pandas as pd
 
-from investment_research.models.fundamental.compare_lambdamart_final_models import DEFAULT_OUTPUT_DIR
+from investment_research.research.models.compare_lambdamart_final_models import DEFAULT_OUTPUT_DIR
 
 
 DEFAULT_ENSEMBLE_PREDICTIONS_PATH = (

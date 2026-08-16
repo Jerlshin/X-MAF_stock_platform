@@ -23,7 +23,7 @@ from investment_research.data.fundamental.datasetBuilder import (
     PriceLoader,
     build_pit_fundamental_features,
 )
-from investment_research.data.fundamental.india_bhavcopy_stores import (
+from investment_research.research.datasets.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )
@@ -40,14 +40,14 @@ from investment_research.contracts.ownership import (
     OwnershipSnapshot,
 )
 from investment_research.data.ownership.store import OwnershipStore
-from investment_research.models.fundamental.phase_feature_contracts import (
+from investment_research.research.panels.phase_feature_contracts import (
     OWNERSHIP_MODEL_FEATURES,
     SHARED_PRICE_FEATURES,
     US_REGIME_FEATURES,
     phase_feature_columns,
     validate_phase_panel,
 )
-from investment_research.models.fundamental.prepare_phase_panel import (
+from investment_research.research.panels.prepare_phase_panel import (
     PhasePanelError,
     prepare_phase_training_panel,
 )

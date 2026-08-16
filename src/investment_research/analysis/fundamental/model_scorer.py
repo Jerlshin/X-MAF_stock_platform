@@ -11,7 +11,7 @@ import pandas as pd
 
 from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT, WORKTREE_ROOT
 
-from investment_research.models.fundamental.compare_lambdamart_final_models import (
+from investment_research.research.models.compare_lambdamart_final_models import (
     DEFAULT_CHALLENGER_ARTIFACT_DIR,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_PRIMARY_ARTIFACT_DIR,
@@ -22,13 +22,13 @@ from investment_research.analysis.fundamental.offline_calibrator import (
     DEFAULT_CALIBRATOR_BUNDLE_PATH,
     load_calibrator_bundle,
 )
-from investment_research.models.fundamental.test_lambdamart_final_model import (
+from investment_research.research.models.test_lambdamart_final_model import (
     _load_json,
     _score_frame,
     _validate_features,
 )
-from investment_research.models.fundamental.train_lambdamart_walk_forward import apply_cross_sectional_preprocessing
-from investment_research.models.fundamental.ownership_promotion import (
+from investment_research.research.models.train_lambdamart_walk_forward import apply_cross_sectional_preprocessing
+from investment_research.research.panels.ownership_promotion import (
     validate_artifact_ownership_promotion,
 )
 

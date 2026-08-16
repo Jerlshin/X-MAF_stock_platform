@@ -23,7 +23,7 @@ from investment_research.data.fundamental.datasetBuilder import (
     add_sector_relative_features,
     canonicalize_india_sector,
 )
-from investment_research.data.fundamental.india_bhavcopy_stores import (
+from investment_research.research.datasets.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )

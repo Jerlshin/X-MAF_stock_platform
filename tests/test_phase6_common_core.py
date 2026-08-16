@@ -20,7 +20,7 @@ from investment_research.analysis.ownership.model_features import (
     INDIA_OWNERSHIP_MODEL_FEATURES,
     US_OWNERSHIP_MODEL_FEATURES,
 )
-from investment_research.models.fundamental.ownership_promotion import (
+from investment_research.research.panels.ownership_promotion import (
     OWNERSHIP_PROMOTION_FILENAME,
     OwnershipPromotionError,
     OwnershipPromotionThresholds,
@@ -28,16 +28,16 @@ from investment_research.models.fundamental.ownership_promotion import (
     load_ownership_promotion_evidence,
     ownership_feature_columns_for_market,
 )
-from investment_research.models.fundamental.phase_feature_contracts import (
+from investment_research.research.panels.phase_feature_contracts import (
     PHASE6_COMMON_FACTOR_FAMILIES,
     phase6_market_contract,
     phase_feature_columns,
 )
-from investment_research.models.fundamental.prepare_phase_panel import (
+from investment_research.research.panels.prepare_phase_panel import (
     PhasePanelError,
     prepare_phase_training_panel,
 )
-from investment_research.models.fundamental.train_lambdamart_final import (
+from investment_research.research.models.train_lambdamart_final import (
     run_final_training,
 )
 
@@ -363,13 +363,13 @@ class Phase6PreparationAndArtifactTests(unittest.TestCase):
             market="US",
         )
         with patch(
-            "investment_research.models.fundamental.train_lambdamart_final._load_final_dataset",
+            "investment_research.research.models.train_lambdamart_final._load_final_dataset",
             return_value=frame,
         ), patch(
-            "investment_research.models.fundamental.train_lambdamart_final.infer_feature_columns",
+            "investment_research.research.models.train_lambdamart_final.infer_feature_columns",
             return_value=["ownership_institutional_pct"],
         ), patch(
-            "investment_research.models.fundamental.train_lambdamart_final._select_feature_columns",
+            "investment_research.research.models.train_lambdamart_final._select_feature_columns",
             return_value=(["ownership_institutional_pct"], {}),
         ):
             with self.assertRaisesRegex(OwnershipPromotionError, "no passed"):
@@ -418,19 +418,19 @@ class Phase6PreparationAndArtifactTests(unittest.TestCase):
                 "model_params": {},
             }
             with patch(
-                "investment_research.models.fundamental.train_lambdamart_final._load_final_dataset",
+                "investment_research.research.models.train_lambdamart_final._load_final_dataset",
                 return_value=frame,
             ), patch(
-                "investment_research.models.fundamental.train_lambdamart_final.infer_feature_columns",
+                "investment_research.research.models.train_lambdamart_final.infer_feature_columns",
                 return_value=["ownership_institutional_pct"],
             ), patch(
-                "investment_research.models.fundamental.train_lambdamart_final._select_feature_columns",
+                "investment_research.research.models.train_lambdamart_final._select_feature_columns",
                 return_value=(["ownership_institutional_pct"], {}),
             ), patch(
-                "investment_research.models.fundamental.train_lambdamart_final.build_xgb_params",
+                "investment_research.research.models.train_lambdamart_final.build_xgb_params",
                 return_value={},
             ), patch(
-                "investment_research.models.fundamental.train_lambdamart_final.train_final_model",
+                "investment_research.research.models.train_lambdamart_final.train_final_model",
                 return_value=(FakeModel(), metrics, pd.DataFrame()),
             ):
                 manifest = run_final_training(args)

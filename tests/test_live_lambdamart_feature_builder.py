@@ -13,7 +13,7 @@ from investment_research.analysis.fundamental.feature_contract import (
 from investment_research.analysis.fundamental.live_feature_builder import (
     build_live_lambdamart_feature_frame,
 )
-from investment_research.agents.fundamental.lambdamart_parity_harness import (
+from investment_research.research.panels.parity_harness import (
     build_live_style_frame_from_historical_query,
     run_historical_lambdamart_parity,
 )

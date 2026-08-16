@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from investment_research.data.fundamental.evaluate_india_dataset import winsorize_labels_by_query
-from investment_research.models.fundamental.train_india_lambdamart import (
+from investment_research.research.evaluation.india_dataset import winsorize_labels_by_query
+from investment_research.research.models.train_india_lambdamart import (
     _feature_exclusions,
     _normalize_stages,
 )

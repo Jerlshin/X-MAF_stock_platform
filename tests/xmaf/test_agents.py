@@ -51,8 +51,8 @@ from investment_research.analysis.sentiment.narrative.synthesizer import (
 from investment_research.analysis.sentiment.engine import SentimentNode
 
 # ── Backtesting ─────────────────────────────────────────────────────────────
-from investment_research.xmaf.backtesting.weight_engine import build_weight_vector, compute_sentiment_weight
-from investment_research.xmaf.backtesting.post_trade_audit import audit_sentiment_prediction, batch_audit
+from investment_research.research.backtesting.weight_engine import build_weight_vector, compute_sentiment_weight
+from investment_research.research.backtesting.post_trade_audit import audit_sentiment_prediction, batch_audit
 
 # ── Connectors (for mock signal construction) ───────────────────────────────
 from investment_research.contracts.evidence import ContentType, IngestedSignal

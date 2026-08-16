@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.models.fundamental.train_lambdamart_walk_forward import (
+from investment_research.research.models.train_lambdamart_walk_forward import (
     DEFAULT_LABEL_EXPERIMENTS,
     _label_output_dir,
     aggregate_oos_metrics,

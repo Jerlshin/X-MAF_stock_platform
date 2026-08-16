@@ -9,14 +9,14 @@ from unittest.mock import patch
 import pandas as pd
 
 from investment_research.data.fundamental import datasetBuilder
-from investment_research.data.fundamental.check_india_nsetools_history_coverage import (
+from investment_research.research.diagnostics.check_india_nsetools_history_coverage import (
     _detect_history_methods,
     _nsetools_symbol_from_ticker,
     _probe_bhavcopy_history,
     _probe_dates,
     _stock_code_set_from_payload,
 )
-from investment_research.data.fundamental.check_india_fmp_coverage import (
+from investment_research.research.diagnostics.check_india_fmp_coverage import (
     _build_summary as _build_fmp_summary,
     _fmp_date_bounds,
     _fmp_report_count,
@@ -24,7 +24,7 @@ from investment_research.data.fundamental.check_india_fmp_coverage import (
     _recommend as _recommend_fmp,
     _score_fmp_symbol_match,
 )
-from investment_research.data.fundamental.india_bhavcopy_stores import BhavcopyPriceStore, CorporateActionStore
+from investment_research.research.datasets.india_bhavcopy_stores import BhavcopyPriceStore, CorporateActionStore
 from investment_research.data.ingestion.bhavcopy.download import (
     bhavcopy_filename,
     bhavcopy_urls,
@@ -33,7 +33,7 @@ from investment_research.data.ingestion.bhavcopy.download import (
     index_close_urls,
     sec_bhavdata_urls,
 )
-from investment_research.data.fundamental.prepare_india_bhavcopy_stores import run as run_bhavcopy_store_prep
+from investment_research.research.datasets.prepare_india_bhavcopy_stores import run as run_bhavcopy_store_prep
 from investment_research.data.fundamental.datasetBuilder import (
     AlphaVantageClient,
     SECFundamentalLoader,
@@ -55,18 +55,18 @@ from investment_research.data.reference.sector_fallbacks import (
     resolve_us_sector,
 )
 from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
-from investment_research.models.fundamental.eda_lambdamart_dataset import (
+from investment_research.research.models.eda_lambdamart_dataset import (
     build_recommendations,
     drift_table,
     feature_quality_table,
     summarize_frame,
 )
-from investment_research.models.fundamental.lambdamart_common import (
+from investment_research.research.models.lambdamart_common import (
     infer_feature_columns,
     make_query_relevance_labels,
 )
-from investment_research.models.fundamental.lambdamart_metrics import evaluate_ranking_frame, ndcg_at_k
-from investment_research.models.fundamental.compare_lambdamart_final_models import (
+from investment_research.research.models.lambdamart_metrics import evaluate_ranking_frame, ndcg_at_k
+from investment_research.research.models.compare_lambdamart_final_models import (
     build_ensemble_predictions,
     prediction_overlap,
     rank_normalize_by_query,
@@ -74,18 +74,18 @@ from investment_research.models.fundamental.compare_lambdamart_final_models impo
     sector_exposure,
     zscore_by_query,
 )
-from investment_research.models.fundamental.train_lambdamart_final import (
+from investment_research.research.models.train_lambdamart_final import (
     DEFAULT_FIXED_ROUNDS,
     DEFAULT_MODEL_VERSION,
     DEFAULT_OUTPUT_DIR,
     build_arg_parser as build_final_arg_parser,
     train_final_model,
 )
-from investment_research.models.fundamental.test_lambdamart_final_model import (
+from investment_research.research.models.test_lambdamart_final_model import (
     _top_bottom_summary,
     _validate_features,
 )
-from investment_research.models.fundamental.validate_lambdamart_dataset import _sanitize_training_rows
+from investment_research.research.models.validate_lambdamart_dataset import _sanitize_training_rows
 
 
 class LambdaMartToolsTests(unittest.TestCase):
@@ -460,7 +460,7 @@ class LambdaMartToolsTests(unittest.TestCase):
             return None, "", "missing"
 
         with patch(
-            "investment_research.data.fundamental.check_india_nsetools_history_coverage._download_bhavcopy_frame",
+            "investment_research.research.diagnostics.check_india_nsetools_history_coverage._download_bhavcopy_frame",
             side_effect=fake_download,
         ):
             rows, summary = _probe_bhavcopy_history(
