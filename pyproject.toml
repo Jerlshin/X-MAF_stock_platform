@@ -64,3 +64,35 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+
+# Check-only linting. No formatter is configured deliberately: adopting one now
+# would produce a whole-tree diff that would drown the architecture migration.
+# Revisit once the restructure is complete.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests", "scripts"]
+extend-exclude = ["src/investment_research/xmaf/state_machine/nodes/sentiment_node/prompts"]
+
+[tool.ruff.lint]
+# F = pyflakes. F821 (undefined name) is the rule that matters most during a
+# structural migration: it catches a moved module still referencing a name that
+# no longer resolves. The gate is green today, so any new failure is a real
+# regression introduced by a change.
+#
+# Import sorting (I) and the pre-existing F401/F841/F402 findings are
+# deliberately excluded: enabling them would emit ~198 findings across the tree
+# and the resulting diff would obscure the migration. Revisit after the
+# restructure completes, together with the formatter decision.
+select = ["F"]
+ignore = [
+    # Re-export shims introduced by the migration intentionally import names
+    # they do not use; each is removed when its phase closes.
+    "F401",
+    # Pre-existing, unrelated to the restructure. Fix as separate cleanup.
+    "F841",
+    "F402",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["investment_research", "tests"]
