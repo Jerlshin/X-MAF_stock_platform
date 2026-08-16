@@ -31,7 +31,7 @@ from investment_research.data.acquisition.india.indianapi_client import PROVIDER
 from investment_research.contracts.market import normalize_market, parse_tickers
 from investment_research.data.reference.ticker_catalog import available_market_tickers
 from investment_research.pipeline.runner import run_live_pipeline
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.retail_view import build_retail_report_view
 from investment_research.platform.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT, UI_ROOT
 
 

@@ -14,9 +14,8 @@ if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
 from investment_research.data.evidence.store import NewsStore  # noqa: E402
-from investment_research.orchestration.reports.news_digest import (  # noqa: E402
-    build_news_digest,
-)
+from investment_research.pipeline.assembly.evidence import open_news_store  # noqa: E402
+from investment_research.reporting.news_digest import build_news_digest  # noqa: E402
 
 
 def _seed(store: NewsStore, now: datetime) -> None:
@@ -62,7 +61,7 @@ def test_build_news_digest_groups_and_extracts(tmp_path: Path) -> None:
     digests = build_news_digest(
         ["ACME"],
         as_of_date=now.date().isoformat(),
-        db_path=store.path,
+        store=open_news_store(store.path),
         lookback_days=45,
     )
     digest = digests["ACME"]
@@ -95,8 +94,11 @@ def test_build_news_digest_reads_readonly_without_write(tmp_path: Path) -> None:
     )
     assert len(articles) == 4
 
+    # The store the pipeline opens is read-only, and shaping works against it.
+    opened = open_news_store(tmp_path / "news.sqlite")
+    assert opened is not None and opened.read_only is True
     digests = build_news_digest(
-        ["ACME"], as_of_date=now.date().isoformat(), db_path=tmp_path / "news.sqlite"
+        ["ACME"], as_of_date=now.date().isoformat(), store=opened
     )
     assert digests["ACME"].status == "loaded"
 
@@ -107,20 +109,37 @@ def test_build_news_digest_reuses_live_store(tmp_path: Path) -> None:
     _seed(store, now)
     # Passing the live store must avoid any path resolution and just work.
     digests = build_news_digest(
-        ["ACME"], as_of_date=now.date().isoformat(), store=store, db_path=None
+        ["ACME"], as_of_date=now.date().isoformat(), store=store
     )
     assert digests["ACME"].status == "loaded"
     assert digests["ACME"].article_count == 4
 
 
+def test_open_news_store_returns_none_for_a_missing_archive(tmp_path: Path) -> None:
+    assert open_news_store(tmp_path / "does_not_exist.sqlite") is None
+
+
 def test_build_news_digest_handles_missing_store(tmp_path: Path) -> None:
+    # A missing archive must produce an explained gap, not an omitted section.
     digests = build_news_digest(
         ["ACME"],
         as_of_date="2026-07-22",
-        db_path=tmp_path / "does_not_exist.sqlite",
+        store=open_news_store(tmp_path / "does_not_exist.sqlite"),
     )
     assert digests["ACME"].status == "unavailable"
     assert digests["ACME"].has_items is False
+
+
+def test_reporting_cannot_reach_the_news_store_itself() -> None:
+    """R6: the renderer holds no path to a database, only a supplied reader."""
+
+    import inspect
+
+    from investment_research.reporting import news_digest
+
+    source = inspect.getsource(news_digest)
+    assert "investment_research.data" not in source
+    assert "db_path" not in inspect.signature(build_news_digest).parameters
 
 
 def test_news_article_exposes_summary_from_metadata(tmp_path: Path) -> None:

@@ -15,9 +15,9 @@ from investment_research.contracts.versions import (
 # BOUNDARY DEBT: these three result types are contracts, but they are defined
 # alongside the engines that compute them in orchestration/reports/. They move
 # into contracts/ when those engines move to analysis/ (plan Phase 7, H4).
-from investment_research.orchestration.reports.capital_returns import CapitalReturnsAnalysis
-from investment_research.orchestration.reports.valuation import ValuationAnalysis
-from investment_research.orchestration.reports.long_term_analysis import LongTermAnalysis
+from investment_research.analysis.capital_returns import CapitalReturnsAnalysis
+from investment_research.analysis.valuation import ValuationAnalysis
+from investment_research.analysis.long_term import LongTermAnalysis
 
 
 ReportAudience = Literal["retail", "analyst"]

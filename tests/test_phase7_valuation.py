@@ -3,9 +3,9 @@ from __future__ import annotations
 import math
 
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.orchestration.reports.capital_returns import calculate_capital_returns
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
-from investment_research.orchestration.reports.valuation import (
+from investment_research.analysis.capital_returns import calculate_capital_returns
+from investment_research.reporting.retail_view import build_retail_report_view
+from investment_research.analysis.valuation import (
     calculate_valuation,
     discounted_cash_flow,
     solve_implied_growth,

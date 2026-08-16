@@ -3,11 +3,11 @@ from __future__ import annotations
 import math
 
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.orchestration.reports.capital_returns import (
+from investment_research.analysis.capital_returns import (
     INDIA_STATUTORY_TAX_FALLBACK,
     calculate_capital_returns,
 )
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.retail_view import build_retail_report_view
 from investment_research.pipeline.manifest import canonical_scoring_payload, content_digest
 from tests.report_golden_fixture import completed_golden_state
 

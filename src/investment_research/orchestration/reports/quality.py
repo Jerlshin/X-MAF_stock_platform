@@ -1,45 +1,26 @@
-"""Automated quality checks for retail report prose."""
+"""Backward-compatible import path for `investment_research.reporting.quality`.
 
-from __future__ import annotations
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.orchestration.reports.quality`
+remains outside this file.
 
-import re
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
+"""
 
+from typing import Any
 
-INTERNAL_TOKEN_PATTERNS = (
-    re.compile(r"\b[a-z][a-z0-9_]*=[^\s,;]+"),
-    re.compile(r"\b(?:RISK_OFF|RISK_ON|HIGH_VOL|LOW_VOL|NORMAL_VOL)\b"),
-    re.compile(r"\b(?:fundamental_base|sentiment_adjustment|regime_adjustment|ownership_adjustment)\b"),
-    re.compile(r"\bquarantined:[a-z0-9_:-]+\b"),
-)
+from investment_research import reporting as _new_root  # noqa: F401
 
+import importlib as _importlib
 
-def find_internal_tokens(text: str) -> list[str]:
-    matches: list[str] = []
-    for pattern in INTERNAL_TOKEN_PATTERNS:
-        matches.extend(match.group(0) for match in pattern.finditer(text))
-    return sorted(set(matches))
+_target = _importlib.import_module("investment_research.reporting.quality")
 
 
-def _syllables(word: str) -> int:
-    cleaned = re.sub(r"[^a-z]", "", word.lower())
-    if not cleaned:
-        return 0
-    groups = re.findall(r"[aeiouy]+", cleaned)
-    count = len(groups)
-    if cleaned.endswith("e") and not cleaned.endswith(("le", "ye")) and count > 1:
-        count -= 1
-    return max(1, count)
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
 
-def flesch_reading_ease(text: str) -> float:
-    sentences = [item for item in re.split(r"[.!?]+", text) if item.strip()]
-    words = re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?", text)
-    if not sentences or not words:
-        return 0.0
-    syllables = sum(_syllables(word) for word in words)
-    return (
-        206.835
-        - 1.015 * (len(words) / len(sentences))
-        - 84.6 * (syllables / len(words))
-    )
-
+def __dir__() -> list[str]:
+    return dir(_target)

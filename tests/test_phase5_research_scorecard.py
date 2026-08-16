@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from investment_research.orchestration.reports.report_evidence import (
+from investment_research.pipeline.assembly.evidence import (
     REPORT_PRICE_LOOKBACK_DAYS,
     load_india_report_evidence,
 )
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.retail_view import build_retail_report_view
 from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,

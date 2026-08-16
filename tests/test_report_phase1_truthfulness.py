@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from investment_research.orchestration.reports.pdf_report import render_pdf_report
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.render.pdf_primitives import render_pdf_report
+from investment_research.reporting.retail_view import build_retail_report_view
 from investment_research.pipeline.manifest import canonical_scoring_payload
 from tests.test_pdf_report import _price_fetcher, _state
 

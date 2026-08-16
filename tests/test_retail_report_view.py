@@ -3,11 +3,11 @@ from __future__ import annotations
 import copy
 import json
 
-from investment_research.orchestration.reports.quality import (
+from investment_research.reporting.quality import (
     find_internal_tokens,
     flesch_reading_ease,
 )
-from investment_research.orchestration.reports.retail_view import (
+from investment_research.reporting.retail_view import (
     build_retail_report_view,
     retail_narrative_text,
 )

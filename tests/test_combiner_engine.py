@@ -8,7 +8,7 @@ from investment_research.analysis.narration.combiner_client import (
     build_default_ollama_client,
     choose_ollama_model,
 )
-from investment_research.orchestration.reports.peer_review_report import render_report
+from investment_research.reporting.render.markdown import render_report
 from tests.test_combiner_rules import make_fundamental, make_regime, make_sentiment
 
 

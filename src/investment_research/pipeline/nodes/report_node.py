@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from investment_research.orchestration.reports.peer_review_report import render_report
+from investment_research.reporting.render.markdown import render_report
 from investment_research.pipeline.state import StockOrchestratorState
 
 

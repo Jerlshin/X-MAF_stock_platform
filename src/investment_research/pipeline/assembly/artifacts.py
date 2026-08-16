@@ -64,7 +64,7 @@ def write_pdf_report(
 ) -> Path | None:
     """Render the evidence-first PDF report; fall back gracefully if deps are missing."""
 
-    from investment_research.orchestration.reports.pdf_report import (
+    from investment_research.reporting.render.pdf_primitives import (
         ReportDependencyError,
         render_pdf_report,
     )

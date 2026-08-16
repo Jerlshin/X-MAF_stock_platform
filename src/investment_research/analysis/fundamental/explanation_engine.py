@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Dict, Iterable, List, Tuple
 
 from investment_research.scoring.dimensions import LOWER_IS_BETTER_METRICS
-from investment_research.orchestration.reports.metric_names import METRIC_DISPLAY_NAMES
+from investment_research.reporting.metric_names import METRIC_DISPLAY_NAMES
 from investment_research.contracts.fundamentals import EvidencePoint, FundamentalAgentOutput
 
 MODEL_OUTPUT_FIELDS = (

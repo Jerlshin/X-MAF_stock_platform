@@ -24,7 +24,7 @@ from investment_research.contracts.fundamentals import (  # noqa: E402
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )
-from investment_research.orchestration.reports.pdf_report import (  # noqa: E402
+from investment_research.reporting.render.pdf_primitives import (  # noqa: E402
     horizon_price_window_days,
     render_pdf_report,
 )
@@ -256,7 +256,7 @@ def _pdf_page_count(path: Path) -> int | None:
 
 
 def _digest(ticker: str):
-    from investment_research.orchestration.reports.news_digest import (
+    from investment_research.reporting.news_digest import (
         DigestItem,
         TickerNewsDigest,
     )

@@ -61,7 +61,10 @@ IO_MODULES = frozenset(
     }
 )
 
-IO_FREE_LAYERS = frozenset({"contracts"})
+# reporting/ joins contracts/ here at the end of Phase 7. A renderer that can
+# open a socket or a database is not a deterministic function of the state it
+# was handed, which breaks replay and the golden-view contract alike.
+IO_FREE_LAYERS = frozenset({"contracts", "reporting"})
 
 
 def _load_baseline() -> dict:

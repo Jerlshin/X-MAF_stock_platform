@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from investment_research.orchestration.reports.terminology import (
+from investment_research.reporting.terminology import (
     TERMS,
     format_metric_value,
     term_for,

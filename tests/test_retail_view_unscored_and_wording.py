@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from investment_research.orchestration.reports.retail_view import (
+from investment_research.reporting.retail_view import (
     build_retail_report_view,
     retail_narrative_text,
 )

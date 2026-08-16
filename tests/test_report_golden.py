@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 from investment_research.pipeline.runner import run_live_pipeline
-from investment_research.orchestration.reports.pdf_report import render_pdf_report
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.render.pdf_primitives import render_pdf_report
+from investment_research.reporting.retail_view import build_retail_report_view
 from investment_research.pipeline.manifest import (
     build_manifest,
     canonical_scoring_payload,

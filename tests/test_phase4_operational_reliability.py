@@ -16,11 +16,11 @@ from investment_research.contracts.coverage import CircuitOpenError, ProviderErr
 from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
 from investment_research.pipeline.runner import run_live_pipeline
 from investment_research.pipeline.metrics import finalize_run_metrics
-from investment_research.orchestration.reports.pdf_report import (
+from investment_research.reporting.render.pdf_primitives import (
     _fetch_price_frames,
     render_pdf_report,
 )
-from investment_research.orchestration.reports.retail_view import build_retail_report_view
+from investment_research.reporting.retail_view import build_retail_report_view
 from tests.report_golden_fixture import completed_golden_state
 
 

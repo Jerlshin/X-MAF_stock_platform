@@ -24,7 +24,7 @@ from investment_research.data.ownership.us.sec_edgar import (
     parse_form4_xml,
 )
 from investment_research.scoring.rules import combine_signals
-from investment_research.orchestration.reports.peer_review_report import render_report
+from investment_research.reporting.render.markdown import render_report
 from investment_research.data.ingestion.ownership_refresh import refresh_india_ownership_data
 
 from tests.test_combiner_rules import make_fundamental

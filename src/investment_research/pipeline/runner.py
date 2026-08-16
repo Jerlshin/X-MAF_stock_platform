@@ -93,7 +93,7 @@ def _render_markdown(final_state: dict[str, Any], diagnostics: list[str]) -> Non
     """Re-render the Markdown report in place, recording failure as a diagnostic."""
 
     try:
-        from investment_research.orchestration.reports.peer_review_report import render_report
+        from investment_research.reporting.render.markdown import render_report
 
         final_state["report_markdown"] = render_report(final_state)
     except Exception as exc:
@@ -250,7 +250,7 @@ def _load_india_report_evidence(
     if not run.is_india:
         return {}, None
     try:
-        from investment_research.orchestration.reports.report_evidence import (
+        from investment_research.pipeline.assembly.evidence import (
             load_india_report_evidence,
         )
 
@@ -462,13 +462,17 @@ def _run_live(request: RunRequest, *, started: float, report_audience: str) -> L
 
     # Recent-developments digest: read the accumulated EXA news store (no API cost)
     # so the report can present richer company context than sentiment scoring uses.
+    # Opening the store is this layer's job — reporting only shapes what it is
+    # handed. The handle the feeder just wrote to is preferred, so the digest
+    # reads that file rather than opening a second connection to it.
     try:
-        from investment_research.orchestration.reports.news_digest import build_news_digest
+        from investment_research.pipeline.assembly.evidence import open_news_store
+        from investment_research.reporting.news_digest import build_news_digest
 
         final_state["news_digest"] = build_news_digest(
             run.tickers,
             as_of_date=run.as_of_date,
-            store=final_state.get("news_store"),
+            store=final_state.get("news_store") or open_news_store(),
         )
     except Exception as exc:
         final_state["news_digest"] = {}

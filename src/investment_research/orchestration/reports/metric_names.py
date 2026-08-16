@@ -1,32 +1,26 @@
-"""Human-readable metric labels.
+"""Backward-compatible import path for `investment_research.reporting.metric_names`.
 
-Presentation only: renaming an entry changes report wording, never a score.
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.orchestration.reports.metric_names`
+remains outside this file.
+
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
 """
 
-from __future__ import annotations
+from typing import Any
 
-METRIC_DISPLAY_NAMES = {
-    "roe": "ROE",
-    "operating_margin": "Operating Margin",
-    "fcf_conversion": "FCF Conversion",
-    "ocf_to_ebitda": "OCF / EBITDA",
-    "revenue_cagr_3y": "Revenue CAGR (3Y)",
-    "fcf_cagr_3y": "FCF CAGR (3Y)",
-    "revenue_acceleration": "Revenue Acceleration",
-    "debt_to_equity": "Debt / Equity",
-    "current_ratio": "Current Ratio",
-    "net_debt_to_ebitda": "Net Debt / EBITDA",
-    "price_to_fcf": "Price / FCF",
-    "pe_ratio": "P / E",
-    "pb_ratio": "P / B",
-    "total_asset_growth": "Total Asset Growth",
-    "capex_intensity": "Capital Expenditure / Revenue",
-    "accruals": "Accruals / Average Assets",
-    "shares_outstanding_change": "Shares Outstanding Change",
-    "dividend_yield": "Dividend Yield",
-    "buyback_yield": "Net Buyback Yield",
-    "piotroski_f_score": "Piotroski F-Score",
-    "altman_z": "Altman Z-Score",
-}
+from investment_research import reporting as _new_root  # noqa: F401
 
-__all__ = ["METRIC_DISPLAY_NAMES"]
+import importlib as _importlib
+
+_target = _importlib.import_module("investment_research.reporting.metric_names")
+
+
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
+
+
+def __dir__() -> list[str]:
+    return dir(_target)
