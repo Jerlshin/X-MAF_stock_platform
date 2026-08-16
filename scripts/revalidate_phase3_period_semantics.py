@@ -182,7 +182,7 @@ def main() -> None:
     parser.add_argument("--as-of-date", default=date.today().isoformat())
     parser.add_argument(
         "--prior-audit",
-        default="tests/fixtures/phase3_score_delta_2026-08-13.json",
+        default="artifacts/release-evidence/2026-08-13/phase3_score_delta_2026-08-13.json",
     )
     args = parser.parse_args()
     print(json.dumps(validate(args.as_of_date, args.prior_audit), indent=2, sort_keys=True))

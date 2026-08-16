@@ -155,12 +155,12 @@ def main() -> None:
     parser.add_argument(
         "--pdf",
         type=Path,
-        default=Path("output/pdf/phase8_release_acceptance_2026-08-13.pdf"),
+        default=Path("artifacts/release-evidence/2026-08-13/phase8_release_acceptance_2026-08-13.pdf"),
     )
     parser.add_argument(
         "--json-output",
         type=Path,
-        default=Path("tests/fixtures/phase8_release_acceptance_2026-08-13.json"),
+        default=Path("artifacts/release-evidence/2026-08-13/phase8_release_acceptance_2026-08-13.json"),
     )
     args = parser.parse_args()
     evidence = validate(args.pdf)

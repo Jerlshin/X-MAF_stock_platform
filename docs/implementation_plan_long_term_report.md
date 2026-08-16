@@ -1,10 +1,17 @@
 # Final Implementation Plan — Long-Term Research Pipeline
 
-**Companion review:** `docs/report_quality_review_2026-08-12.md`  
+**Companion review:** `docs/history/report_quality_review_2026-08-12.md`  
 **Audit date:** 2026-08-13  
 **Repository baseline:** `7e6f6bd` (`main`)  
 **Scope:** India first; US adopts the same contracts after the India release gates pass  
 **Product decision:** present the current output as a **relative research scorecard** until returns-on-capital and valuation are implemented and validated
+
+> **Path note (architecture restructure, Phase 0).** This document is an
+> implementation record and its file paths describe the tree as it stood on
+> 2026-08-13. The dated `phase*_2026-08-13.json` evidence files and the release
+> acceptance PDF referenced below now live under
+> `artifacts/release-evidence/2026-08-13/`; `tests/fixtures/` retains only the two
+> true test fixtures. The evidence content is unchanged.
 
 ---
 

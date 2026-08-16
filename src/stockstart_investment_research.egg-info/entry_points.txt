@@ -1,8 +1,0 @@
-[console_scripts]
-investment-research = investment_research.cli:main
-investment-research-audit-panel = investment_research.data.model_integrity:main
-investment-research-news = investment_research.data.news.cli:main
-investment-research-ownership = investment_research.data.ownership.cli:main
-investment-research-ownership-promotion = investment_research.models.fundamental.ownership_promotion:main
-investment-research-prepare-phase-panel = investment_research.models.fundamental.prepare_phase_panel:main
-investment-research-screener-import = investment_research.data.screener_import.cli:main

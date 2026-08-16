@@ -1,7 +1,7 @@
 # Strategy: Launch Blockers, the Score Ceiling, Daily Trending Stocks, and the Agent Roadmap
 
 **Date:** 2026-08-13
-**Inputs:** `docs/improvement_assessment_2026-08-13.md`, `docs/long_term_report_release_policy.md`, code @ 2026-08-13
+**Inputs:** `docs/history/improvement_assessment_2026-08-13.md`, `docs/long_term_report_release_policy.md`, code @ 2026-08-13
 **Answers:** (1) are the open issues blockers, (2) can the architecture reach 90, (3) how to build a daily trending list, (4) how chart/macro/risk agents and short-term/intraday fit in.
 
 ---

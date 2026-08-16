@@ -122,7 +122,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("tests/fixtures/phase8_launch_concurrency_2026-08-13.json"),
+        default=Path("artifacts/release-evidence/2026-08-13/phase8_launch_concurrency_2026-08-13.json"),
     )
     args = parser.parse_args()
     evidence = validate(args.concurrency, args.waves)

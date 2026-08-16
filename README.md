@@ -218,8 +218,11 @@ The unified graph currently uses the X-MAF connectors and sentiment state-machin
 Heavy sentiment dependencies are optional. If an offline model is missing, the pipeline records the
 fallback and keeps sentiment neutral/bounded; it does not download a model during a cache-only run.
 
-The X-MAF computational-engine and backtesting packages remain importable, but the unified graph
-does not currently call the experimental TFT/GNN engine or post-trade audit path.
+`xmaf/computational_engines/` contains **empty placeholder files** — `indicators.py` and
+`tft_gnn_model.py` are both 0 bytes. There is no TFT/GNN engine to call; the package name reserves
+the slot for a future chart/technical agent. `xmaf/backtesting/` (`weight_engine.py`,
+`post_trade_audit.py`) is real, tested code, but the unified graph does not call it; it is
+designated for the future backtest harness.
 
 ### Ownership as a supporting subsystem
 
@@ -719,7 +722,7 @@ investment_research_system/
 │   ├── reports/                   Generated report artifacts
 │   ├── logs/                      Operational logs
 │   └── decision_history.sqlite    Label-stability history
-├── output/pdf/                    Curated acceptance/release PDFs
+├── operator-inputs/               Operator-supplied source CSVs (provenance in its README)
 ├── scripts/                       Operator and release validators
 ├── tests/                         Unit, integration, replay, report, and release tests
 ├── ui/                            Browser assets
@@ -951,10 +954,12 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. ../venv/bin/python -m pytest \
   tests/test_report_golden.py tests/test_pdf_report.py -q
 ```
 
-Release validation artifacts are stored under `tests/fixtures/` and include baseline, coverage,
-score delta, period semantics, walk-forward, SLO, backup/restore, scorecard, capital-return,
-valuation, concurrency, and final acceptance evidence. The representative final PDF is
-`output/pdf/phase8_release_acceptance_2026-08-13.pdf`.
+Release validation artifacts are stored under `artifacts/release-evidence/<date>/` and include
+baseline, coverage, score delta, period semantics, walk-forward, SLO, backup/restore, scorecard,
+capital-return, valuation, concurrency, and final acceptance evidence. The representative final PDF
+is `artifacts/release-evidence/2026-08-13/phase8_release_acceptance_2026-08-13.pdf`. `tests/fixtures/`
+holds only the two deterministic test fixtures (`golden_india_long_term_view.json`,
+`phase0_baseline.json`) — release records are audit evidence, not test inputs.
 
 Tests that require paid/live provider access must be explicit opt-ins. The FMP diagnostic is offline
 by default:
@@ -973,9 +978,9 @@ by default:
 | [Long-term implementation plan](docs/implementation_plan_long_term_report.md) | Audited Phases 0–8, validation evidence, remaining gates, risk register |
 | [Long-term release policy](docs/long_term_report_release_policy.md) | Supported universe, policy versions, limitations, performance contract, marketing rules |
 | [India operations runbook](docs/India_Data_Ingestion_Operations_Runbook.md) | Bootstrap, schedules, checks, backups/restores, incident recovery |
-| [Report quality review](docs/report_quality_review_2026-08-12.md) | Original report/scoring critique that drove the phased work |
+| [Report quality review](docs/history/report_quality_review_2026-08-12.md) | Original report/scoring critique that drove the phased work |
 | [India ingestion implementation plan](docs/India_Data_Ingestion_Layer_Implementation_Plan.md) | Canonical data-layer design and implementation history |
-| [India ingestion gap audit](docs/India_Data_Ingestion_Critical_Gap_Audit.md) | Earlier data-layer risk/gap analysis |
+| [India ingestion gap audit](docs/history/India_Data_Ingestion_Critical_Gap_Audit.md) | Earlier data-layer risk/gap analysis |
 
 The EXA/factor proposal, MVP architecture plan, and US chart-agent guide are useful design history
 or future plans; they are not a declaration that every proposed feature is active.

@@ -1,0 +1,19 @@
+# Cache, runtime artifacts, and databases
+runtime/
+*.sqlite
+*.sqlite3
+*.csv
+*.parquet
+
+# Output and generated PDFs
+output/
+artifacts/
+
+# Build and metadata
+*.egg-info/
+.pytest_cache/
+__pycache__/
+.env
+
+# Large docs or raw data caches
+data/datasets/
