@@ -10,14 +10,14 @@ import pytest
 from sqlalchemy import func, select
 
 from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
-from investment_research.data.fundamental.build_india_price_store import (
+from investment_research.data.ingestion.bhavcopy.build_price_store import (
     _read_sec_csv,
     parse_status,
     stage_finalize,
     stage_parse,
 )
-from investment_research.data.fundamental.download_india_nse_data import DownloadTarget
-from investment_research.data.ingestion.bhavcopy_importer import (
+from investment_research.data.ingestion.bhavcopy.download import DownloadTarget
+from investment_research.data.ingestion.bhavcopy.importer import (
     PRIMARY_BHAVCOPY_SOURCE_RANK,
     SEC_BHAVDATA_OHLC_SOURCE_RANK,
     _bar_row,

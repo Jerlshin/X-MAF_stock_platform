@@ -32,21 +32,21 @@ from investment_research.analysis.fundamental.peer_universe import (
     load_cached_peer_snapshots,
     merge_snapshot_universe,
 )
-from investment_research.data.fundamental.fetcher import FundamentalIngestionService
-from investment_research.data.fundamental.fmp import (
+from investment_research.data.snapshots.fetcher import FundamentalIngestionService
+from investment_research.data.acquisition.us.fmp import (
     FMPStableClient,
     FMPYFinanceClientAdapter,
     fmp_fallback_needed,
     merge_fundamental_snapshots,
 )
-from investment_research.data.fundamental.market_data import MarketDataService, RegimeMarketData
+from investment_research.data.acquisition.us.market_data import MarketDataService, RegimeMarketData
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.data.fundamental.store import SnapshotStore
-from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.snapshots.store import SnapshotStore
+from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.analysis.ownership.signals import build_ownership_overlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.india.nse import NseOwnershipFetcher
-from investment_research.data.screener_import.store import (
+from investment_research.data.imports.store import (
     DEFAULT_SCREENER_IMPORT_DB_PATH,
     ScreenerImportStore,
     apply_imported_shareholding,
@@ -138,7 +138,7 @@ def prepare_india_coverage(
         from investment_research.platform.settings.india_provider import load_india_data_settings
         from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
         from investment_research.data.ingestion.india_pipeline import ensure_database_schema
-        from investment_research.data.providers.india.indianapi_client import IndianApiClient
+        from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
         from investment_research.data.store.engine import get_engine
         from investment_research.data.store.repositories.lineage import RawPayloadRepository
 
@@ -444,7 +444,7 @@ def load_fundamental_snapshots(
     repository_snapshots: dict[str, FundamentalSnapshot] = {}
     if str(market).strip().upper() == "INDIA":
         try:
-            from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
+            from investment_research.data.projection.india.india_fundamental import IndiaFundamentalAdapter
 
             known_by = _known_by_datetime(as_of_date)
             use_current_symbol_metadata = (
@@ -614,7 +614,7 @@ def load_regime_market_data(
     normalized_market = normalize_market(market)
     if normalized_market == "INDIA":
         try:
-            from investment_research.data.adapters.india_regime import IndiaRegimeAdapter
+            from investment_research.data.projection.india.india_regime import IndiaRegimeAdapter
 
             stored = IndiaRegimeAdapter().load(
                 known_by=_known_by_datetime(as_of_date),
@@ -844,7 +844,7 @@ def resolve_model_feature_frame(
         ownership_store = OwnershipStore(ownership_db_path)
     if use_live_features and config.market == "INDIA":
         try:
-            from investment_research.data.adapters.india_price_history import (
+            from investment_research.data.projection.india.india_price_history import (
                 IndiaPriceHistoryAdapter,
             )
 
@@ -1063,7 +1063,7 @@ def load_ownership_overlays(
     for ticker in tickers:
         if str(market).strip().upper() == "INDIA":
             try:
-                from investment_research.data.adapters.india_ownership import IndiaOwnershipAdapter
+                from investment_research.data.projection.india.india_ownership import IndiaOwnershipAdapter
 
                 repository_overlay = IndiaOwnershipAdapter().overlay(
                     ticker, known_by=_known_by_datetime(as_of_date)
@@ -1436,8 +1436,8 @@ def run_live_pipeline(
     if normalized_market == "INDIA":
         # Indian provider I/O belongs to the pre-graph coordinator. The graph
         # receives only normalized, PIT-filtered repository evidence.
-        from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
-        from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
+        from investment_research.data.projection.india.india_evidence import IndiaStoredEvidenceFeeder
+        from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
 
         ingestion_feeder = UnifiedDataFeeder(feeders=[IndiaStoredEvidenceFeeder()])
     elif not runtime_refresh:

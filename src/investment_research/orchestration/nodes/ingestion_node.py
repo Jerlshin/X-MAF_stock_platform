@@ -6,7 +6,7 @@ from datetime import datetime, time, timezone
 from typing import Any
 
 from investment_research.orchestration.state import StockOrchestratorState
-from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
+from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
 from investment_research.contracts.evidence import IngestionRequest
 
 

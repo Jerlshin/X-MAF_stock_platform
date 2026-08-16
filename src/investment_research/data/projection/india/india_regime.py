@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import RegimeMarketData
+from investment_research.data.acquisition.us.market_data import RegimeMarketData
 from investment_research.data.store.repositories.market import MarketRepository
 
 

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
-from investment_research.data.providers.india.parsers.normalized import (
+from investment_research.data.acquisition.india.parsers.normalized import (
     parse_company,
     parse_evidence,
     parse_historical_stats,
@@ -116,7 +116,7 @@ class IndiaPipelineWiringTests(unittest.TestCase):
                     "requests.post",
                     side_effect=AssertionError("cache-only run attempted network I/O"),
                 ), patch(
-                    "investment_research.data.fundamental.market_data.MarketDataService._download_price_history",
+                    "investment_research.data.acquisition.us.market_data.MarketDataService._download_price_history",
                     side_effect=AssertionError("India model features attempted Yahoo I/O"),
                 ) as yahoo_download:
                     result = run_live_pipeline(

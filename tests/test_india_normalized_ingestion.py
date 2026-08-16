@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 
 from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
-from investment_research.data.adapters import (
+from investment_research.data.projection.india import (
     IndiaFundamentalAdapter,
     IndiaOwnershipAdapter,
     IndiaPriceHistoryAdapter,
@@ -21,7 +21,7 @@ from investment_research.data.adapters import (
     PartialAdjustedPriceHistoryError,
 )
 from investment_research.contracts.coverage import BudgetExhaustedError, ProviderError
-from investment_research.data.providers.india.indianapi_client import IndianApiClient
+from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.ingestion.india_acceptance import run_live_acceptance
 from investment_research.data.ingestion.scheduler import (
@@ -31,7 +31,7 @@ from investment_research.data.ingestion.scheduler import (
     restore_sqlite,
 )
 from investment_research.data.ingestion.gap_fill import fill_isolated_gaps, missing_official_sessions
-from investment_research.data.providers.india.parsers.normalized import (
+from investment_research.data.acquisition.india.parsers.normalized import (
     parse_company,
     parse_evidence,
     parse_historical_series,

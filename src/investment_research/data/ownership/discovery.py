@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from investment_research.data.web_search.exa import ExaSearchClient
+from investment_research.data.acquisition.web_search.exa import ExaSearchClient
 
 
 OFFICIAL_FILING_DOMAINS = {

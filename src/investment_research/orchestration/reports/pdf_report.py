@@ -412,7 +412,7 @@ def _fetch_price_frames(
     fetch = price_fetcher
     if fetch is None:
         try:
-            from investment_research.data.fundamental.market_data import MarketDataService
+            from investment_research.data.acquisition.us.market_data import MarketDataService
 
             service = MarketDataService()
             fetch = lambda symbol, start_text, end_text: service.fetch_price_history(  # noqa: E731

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from investment_research.platform.settings.india_provider import IndiaDataSettings, load_india_data_settings
 from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
-from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
+from investment_research.data.projection.india.india_evidence import IndiaStoredEvidenceFeeder
 from investment_research.data.ingestion.coverage import IndiaCoverageReport
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.ingestion.india_web_evidence import IndiaWebEvidenceIngestor

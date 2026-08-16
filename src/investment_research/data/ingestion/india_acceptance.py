@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 from investment_research.contracts.coverage import ProviderError
-from investment_research.data.providers.india.indianapi_endpoints import ENDPOINTS
-from investment_research.data.providers.india.parsers.normalized import parse_live_quotes
+from investment_research.data.acquisition.india.indianapi_endpoints import ENDPOINTS
+from investment_research.data.acquisition.india.parsers.normalized import parse_live_quotes
 from investment_research.data.store.repositories import SymbolRepository
 
 

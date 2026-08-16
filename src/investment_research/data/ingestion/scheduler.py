@@ -21,7 +21,7 @@ from investment_research.data.ingestion.india_pipeline import (
     ensure_database_schema,
     run_pipeline as run_official_pipeline,
 )
-from investment_research.data.providers.india.indianapi_client import IndianApiClient, PROVIDER_NAME
+from investment_research.data.acquisition.india.indianapi_client import IndianApiClient, PROVIDER_NAME
 from investment_research.data.store.engine import build_engine, session_scope
 from investment_research.data.store.models import PriceBar, RawPayload, Symbol
 from investment_research.data.store.repositories import OperationsRepository, RawPayloadRepository

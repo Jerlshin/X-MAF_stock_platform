@@ -116,7 +116,7 @@ def _best_excerpt(article: Any) -> tuple[str, bool]:
 def _resolve_store(db_path: str | Path):
     """Open the news store read-only (no schema writes, works on ro mounts)."""
     try:
-        from investment_research.data.news.store import NewsStore
+        from investment_research.data.evidence.store import NewsStore
     except Exception:  # pragma: no cover - import guard
         return None
     path = Path(db_path)
@@ -154,7 +154,7 @@ def build_news_digest(
     if store is None:
         if db_path is None:
             try:
-                from investment_research.data.news.store import DEFAULT_NEWS_DB_PATH
+                from investment_research.data.evidence.store import DEFAULT_NEWS_DB_PATH
 
                 db_path = DEFAULT_NEWS_DB_PATH
             except Exception:  # pragma: no cover - import guard

@@ -1,6 +1,6 @@
 """Authorized operator-file fallback for India runtime fundamentals."""
 
-from investment_research.data.screener_import.store import (
+from investment_research.data.imports.store import (
     DEFAULT_SCREENER_IMPORT_DB_PATH,
     ImportedFundamental,
     ImportedShareholding,

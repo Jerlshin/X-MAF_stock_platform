@@ -14,7 +14,7 @@ from .feeders import (
     YFinanceNewsFeeder,
 )
 from .feeders.base import BaseFeeder
-from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
+from investment_research.data.projection.india.india_evidence import IndiaStoredEvidenceFeeder
 
 logger = logging.getLogger(__name__)
 

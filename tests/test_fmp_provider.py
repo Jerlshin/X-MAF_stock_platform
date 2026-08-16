@@ -12,14 +12,14 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from investment_research.data.fundamental.fetcher import FundamentalIngestionService
-from investment_research.data.fundamental.fmp import (
+from investment_research.data.snapshots.fetcher import FundamentalIngestionService
+from investment_research.data.acquisition.us.fmp import (
     FMPStableClient,
     FMPYFinanceClientAdapter,
     fmp_symbol_candidates,
     merge_fundamental_snapshots,
 )
-from investment_research.data.fundamental.store import SnapshotStore
+from investment_research.data.snapshots.store import SnapshotStore
 
 
 class FakeResponse:

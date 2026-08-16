@@ -10,16 +10,16 @@ from pathlib import Path
 from typing import Any, List
 
 from investment_research.data.news.aliases import CompanyAliasStore
-from investment_research.data.news.domain_policy import DomainPolicy
-from investment_research.data.news.planner import NewsQueryPlanner
-from investment_research.data.news.store import (
+from investment_research.data.evidence.domain_policy import DomainPolicy
+from investment_research.data.evidence.planner import NewsQueryPlanner
+from investment_research.data.evidence.store import (
     DEFAULT_NEWS_DB_PATH,
     NewsArticle,
     NewsBudgetLedger,
     NewsStore,
 )
-from investment_research.data.web_search.exa import ExaSearchClient, ExaSearchResponse
-from investment_research.xmaf.connectors.feeders.base import BaseFeeder
+from investment_research.data.acquisition.web_search.exa import ExaSearchClient, ExaSearchResponse
+from investment_research.data.acquisition.feeds.feeders.base import BaseFeeder
 from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,

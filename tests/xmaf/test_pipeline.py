@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
-from investment_research.xmaf.connectors.feeders.base import BaseFeeder
+from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
+from investment_research.data.acquisition.feeds.feeders.base import BaseFeeder
 from investment_research.contracts.evidence import (
     IngestedSignal,
     IngestionRequest,

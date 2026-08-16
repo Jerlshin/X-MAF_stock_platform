@@ -27,7 +27,7 @@ from investment_research.data.fundamental.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )
-from investment_research.data.fundamental.pit_fundamentals import PITFundamentalStore
+from investment_research.data.snapshots.pit_fundamentals import PITFundamentalStore
 from investment_research.data.model_integrity import (
     ModelSafetyPolicy,
     assess_runtime_model_frame,

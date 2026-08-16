@@ -21,10 +21,10 @@ from investment_research.platform.settings.storage import load_storage_settings
 from investment_research.data.ingestion.coverage import IndiaCoverageReport, validate_requirements
 from investment_research.data.ingestion.quality import audit_bar_records
 from investment_research.contracts.coverage import BudgetExhaustedError, ItemStatus, ProviderError
-from investment_research.data.providers.india.indianapi_client import IndianApiClient, PROVIDER_NAME
-from investment_research.data.providers.india.indianapi_endpoints import ENDPOINTS
-from investment_research.data.providers.india.nse_indices import NseIndexHistoryProvider
-from investment_research.data.providers.india.parsers.normalized import (
+from investment_research.data.acquisition.india.indianapi_client import IndianApiClient, PROVIDER_NAME
+from investment_research.data.acquisition.india.indianapi_endpoints import ENDPOINTS
+from investment_research.data.acquisition.india.nse_indices import NseIndexHistoryProvider
+from investment_research.data.acquisition.india.parsers.normalized import (
     CompanyBundle,
     parse_analyst,
     parse_company,
@@ -35,9 +35,9 @@ from investment_research.data.providers.india.parsers.normalized import (
     parse_live_quotes,
     parse_movers,
 )
-from investment_research.data.providers.india.parsers.nse_indices import parse_nse_index_history
-from investment_research.data.providers.india.parsers.rbi_macro import parse_rbi_macro
-from investment_research.data.providers.india.rbi_dbie import RbiDbieProvider
+from investment_research.data.acquisition.india.parsers.nse_indices import parse_nse_index_history
+from investment_research.data.acquisition.india.parsers.rbi_macro import parse_rbi_macro
+from investment_research.data.acquisition.india.rbi_dbie import RbiDbieProvider
 from investment_research.data.store.base import ensure_utc, utc_now
 from investment_research.data.store.engine import get_engine
 from investment_research.data.store.records import PriceBarRecord, SymbolRecord

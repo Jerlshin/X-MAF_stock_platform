@@ -1,6 +1,18 @@
-from .aggregator import UnifiedDataFeeder
-from .schemas import ContentType, IngestedSignal, IngestionRequest
-from .feeders import (
+"""Backward-compatible surface for the evidence connectors.
+
+SHIM: the feeders and the aggregator moved to
+`data/acquisition/feeds/`, and the signal schemas moved to
+`contracts/evidence.py`. This module keeps the old spelling working; remove it
+once no caller imports from `xmaf.connectors`.
+"""
+
+from investment_research.contracts.evidence import (
+    ContentType,
+    IngestedSignal,
+    IngestionRequest,
+)
+from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
+from investment_research.data.acquisition.feeds.feeders import (
     AlpacaNewsFeeder,
     BaseFeeder,
     FMPTranscriptFeeder,
@@ -10,14 +22,14 @@ from .feeders import (
 )
 
 __all__ = [
-    "UnifiedDataFeeder",
+    "AlpacaNewsFeeder",
+    "BaseFeeder",
     "ContentType",
+    "FMPTranscriptFeeder",
     "IngestedSignal",
     "IngestionRequest",
-    "BaseFeeder",
-    "parse_timestamp",
-    "YFinanceNewsFeeder",
     "RedditSocialFeeder",
-    "FMPTranscriptFeeder",
-    "AlpacaNewsFeeder",
+    "UnifiedDataFeeder",
+    "YFinanceNewsFeeder",
+    "parse_timestamp",
 ]

@@ -9,7 +9,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import MarketDataService
+from investment_research.data.acquisition.us.market_data import MarketDataService
 from investment_research.contracts.regime import RegimeFeatures
 
 

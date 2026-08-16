@@ -27,8 +27,8 @@ from investment_research.analysis.fundamental.feature_contract import (
     normalize_contract_market,
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.data.fundamental.store import SnapshotStore
-from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.snapshots.store import SnapshotStore
+from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
@@ -219,7 +219,7 @@ def _india_membership_context(
     """Read PIT Nifty 500 tickers and canonical sectors at the boundary."""
 
     import pandas as pd
-    from investment_research.data.fundamental.india_sectors import (
+    from investment_research.data.reference.india_sectors import (
         UNCLASSIFIED_SECTOR,
         resolve_india_sector,
     )
@@ -291,7 +291,7 @@ def _coverage_report(
         MIN_MARKET_REFERENCE_COUNT,
         ROBUST_SECTOR_PEER_COUNT,
     )
-    from investment_research.data.fundamental.india_sectors import UNCLASSIFIED_SECTOR
+    from investment_research.data.reference.india_sectors import UNCLASSIFIED_SECTOR
     from investment_research.scoring.dimensions import MIN_SECTOR_PEER_COUNT
 
     normalized = sorted({str(ticker).strip().upper() for ticker in tickers if str(ticker).strip()})
@@ -418,7 +418,7 @@ def materialize_india_peer_snapshots(
     boundary_date = date.fromisoformat(str(as_of_date)[:10])
     boundary = datetime.combine(boundary_date, time.max, tzinfo=timezone.utc)
     if adapter is None:
-        from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
+        from investment_research.data.projection.india.india_fundamental import IndiaFundamentalAdapter
 
         adapter = IndiaFundamentalAdapter(
             allow_current_symbol_metadata=boundary_date == date.today()
@@ -495,7 +495,7 @@ def refresh_peer_snapshots(
         universe = universe[:limit]
 
     if ingestion_service is None:
-        from investment_research.data.fundamental.fetcher import FundamentalIngestionService
+        from investment_research.data.snapshots.fetcher import FundamentalIngestionService
 
         ingestion_service = FundamentalIngestionService(store=SnapshotStore(str(db_path)))
 

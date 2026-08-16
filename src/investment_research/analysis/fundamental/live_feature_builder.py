@@ -24,12 +24,12 @@ from investment_research.data.fundamental.datasetBuilder import (
     build_regime_feature_frame,
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.data.fundamental.factor_definitions import derive_statement_factors
+from investment_research.data.snapshots.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )
-from investment_research.data.fundamental.market_data import MarketDataService
+from investment_research.data.acquisition.us.market_data import MarketDataService
 from investment_research.analysis.ownership.model_features import enrich_panel_with_ownership
 from investment_research.data.ownership.store import OwnershipStore
 

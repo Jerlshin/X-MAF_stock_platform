@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from investment_research.data.fundamental.interim_overlay import (
+from investment_research.data.snapshots.interim_overlay import (
     BASIS_ANNUAL,
     BASIS_INTERIM,
     SOURCE_POINT,
@@ -228,7 +228,7 @@ def _frame(payload):
 
 
 def _build_service(*, annual_periods, annual_overrides=None, quarters=True):
-    from investment_research.data.fundamental.fetcher import FundamentalIngestionService
+    from investment_research.data.snapshots.fetcher import FundamentalIngestionService
 
     income = {
         p: {"Total Revenue": 1000.0, "Operating Income": 250.0, "Net Income": 200.0, "EBITDA": 300.0}
@@ -350,7 +350,7 @@ class TestLadderProvenance:
         day it was written and fail every day after.
         """
 
-        from investment_research.data.screener_import.store import ScreenerImportStore
+        from investment_research.data.imports.store import ScreenerImportStore
 
         store = ScreenerImportStore(tmp_path / "screener.sqlite")
         csv_path = tmp_path / "fundamentals.csv"
@@ -375,7 +375,7 @@ class TestLadderProvenance:
 
     def test_screener_filled_field_is_marked_tier_three(self, tmp_path):
         from investment_research.contracts.fundamentals import FundamentalSnapshot
-        from investment_research.data.screener_import.store import merge_snapshot_with_import
+        from investment_research.data.imports.store import merge_snapshot_with_import
 
         store, known_by = self._store_with_rows(tmp_path)
         snapshot = FundamentalSnapshot(

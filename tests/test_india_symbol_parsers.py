@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unittest
 
-from investment_research.data.providers.india.parsers.symbols import (
+from investment_research.data.acquisition.india.parsers.symbols import (
     build_aliases,
     merge_symbol_records,
     parse_all_stocks,

@@ -17,10 +17,10 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from investment_research.xmaf.connectors.feeders.alpaca import AlpacaNewsFeeder
-from investment_research.xmaf.connectors.feeders.fmp import FMPTranscriptFeeder
-from investment_research.xmaf.connectors.feeders.reddit import RedditSocialFeeder
-from investment_research.xmaf.connectors.feeders.yfinance import YFinanceNewsFeeder
+from investment_research.data.acquisition.feeds.feeders.alpaca import AlpacaNewsFeeder
+from investment_research.data.acquisition.feeds.feeders.fmp import FMPTranscriptFeeder
+from investment_research.data.acquisition.feeds.feeders.reddit import RedditSocialFeeder
+from investment_research.data.acquisition.feeds.feeders.yfinance import YFinanceNewsFeeder
 from investment_research.contracts.evidence import ContentType, IngestionRequest
 
 _NOW = datetime.now(timezone.utc)
@@ -69,7 +69,7 @@ class TestYFinanceNewsFeeder:
         feeder = YFinanceNewsFeeder()
         item = _yf_item()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         signals = feeder._fetch(_req("NVDA"))
@@ -88,7 +88,7 @@ class TestYFinanceNewsFeeder:
         feeder = YFinanceNewsFeeder()
         item = _yf_item(title="NVDA soars on strong guidance")
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -102,7 +102,7 @@ class TestYFinanceNewsFeeder:
             body="Broad market weakness with no company-specific catalyst.",
         )
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -113,7 +113,7 @@ class TestYFinanceNewsFeeder:
         feeder = YFinanceNewsFeeder()
         old_item = _yf_item(hours_ago=24 * 30)  # 30 days old, lookback=7
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([old_item]),
         )
         signals = feeder._fetch(_req("NVDA", lookback_days=7))
@@ -123,7 +123,7 @@ class TestYFinanceNewsFeeder:
         feeder = YFinanceNewsFeeder()
         item = _yf_item(title="")
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         assert feeder._fetch(_req("NVDA")) == []
@@ -133,7 +133,7 @@ class TestYFinanceNewsFeeder:
         item = _yf_item()
         del item["content"]["clickThroughUrl"]
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -143,7 +143,7 @@ class TestYFinanceNewsFeeder:
         feeder = YFinanceNewsFeeder()
         item = _yf_item(body="")
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker([item]),
         )
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -153,7 +153,7 @@ class TestYFinanceNewsFeeder:
     def test_non_dict_items_are_ignored(self, monkeypatch):
         feeder = YFinanceNewsFeeder()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker",
+            "investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker",
             lambda ticker: _FakeYFTicker(["not-a-dict", None]),
         )
         assert feeder._fetch(_req("NVDA")) == []
@@ -368,7 +368,7 @@ class TestRedditSocialFeeder:
         return feeder
 
     def test_maps_core_fields(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         feeder = self._feeder_with_fake_reddit([_FakePost()])
         signals = feeder._fetch(_req("NVDA"))
         # one post returned per subreddit (3 subs) since the fake reddit repeats it
@@ -382,21 +382,21 @@ class TestRedditSocialFeeder:
         assert sig.raw_engagement["score"] == 500.0
 
     def test_high_karma_old_author_is_high_trust(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(author=_FakeAuthor(comment_karma=5000, link_karma=1000, age_days=400))
         feeder = self._feeder_with_fake_reddit([post])
         sig = feeder._fetch(_req("NVDA"))[0]
         assert sig.author_is_low_trust is False
 
     def test_low_karma_new_author_is_low_trust(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(author=_FakeAuthor(comment_karma=1, link_karma=0, age_days=1))
         feeder = self._feeder_with_fake_reddit([post])
         sig = feeder._fetch(_req("NVDA"))[0]
         assert sig.author_is_low_trust is True
 
     def test_deleted_author_is_low_trust(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(author=None)
         feeder = self._feeder_with_fake_reddit([post])
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -404,14 +404,14 @@ class TestRedditSocialFeeder:
         assert sig.speaker_name == "DeletedUser"
 
     def test_suspended_author_raises_are_handled_as_low_trust(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(author=_RaisingAuthor())
         feeder = self._feeder_with_fake_reddit([post])
         sig = feeder._fetch(_req("NVDA"))[0]
         assert sig.author_is_low_trust is True
 
     def test_removed_selftext_falls_back_to_link_post_marker(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(selftext="[removed]", url="https://reddit.com/link-post")
         feeder = self._feeder_with_fake_reddit([post])
         sig = feeder._fetch(_req("NVDA"))[0]
@@ -419,7 +419,7 @@ class TestRedditSocialFeeder:
         assert sig.is_substantive is False
 
     def test_engagement_weight_salience_normalisation(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         # score=0 -> ln(1)*ratio = 0 -> salience 0.0
         post = _FakePost(score=0, upvote_ratio=1.0)
         feeder = self._feeder_with_fake_reddit([post])
@@ -427,13 +427,13 @@ class TestRedditSocialFeeder:
         assert sig.salience == pytest.approx(0.0)
 
     def test_stale_post_dropped_by_cutoff(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
         post = _FakePost(hours_ago=24 * 10)  # 10 days old; reddit caps lookback at 7
         feeder = self._feeder_with_fake_reddit([post])
         assert feeder._fetch(_req("NVDA", lookback_days=7)) == []
 
     def test_per_subreddit_failure_is_isolated(self, monkeypatch):
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.reddit.time.sleep", lambda *_: None)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.reddit.time.sleep", lambda *_: None)
 
         class _PartlyBrokenReddit:
             def subreddit(self, name: str):
@@ -510,7 +510,7 @@ class TestFMPTranscriptFeeder:
     def test_maps_core_fields_and_segments_by_speaker(self, monkeypatch):
         feeder = self._feeder()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(200, [_fmp_entry()]),
         )
         signals = feeder._fetch(_req("NVDA"))
@@ -525,7 +525,7 @@ class TestFMPTranscriptFeeder:
     def test_ceo_segment_gets_high_salience(self, monkeypatch):
         feeder = self._feeder()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(200, [_fmp_entry()]),
         )
         signals = feeder._fetch(_req("NVDA"))
@@ -536,7 +536,7 @@ class TestFMPTranscriptFeeder:
     def test_canonical_url_does_not_leak_api_key(self, monkeypatch):
         feeder = self._feeder(api_key="super-secret-fmp-key")
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(200, [_fmp_entry()]),
         )
         signals = feeder._fetch(_req("NVDA"))
@@ -545,7 +545,7 @@ class TestFMPTranscriptFeeder:
     def test_forbidden_plan_response_degrades_to_empty(self, monkeypatch):
         feeder = self._feeder()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(403, {"error": "plan excludes transcripts"}),
         )
         assert feeder._fetch(_req("NVDA")) == []
@@ -553,7 +553,7 @@ class TestFMPTranscriptFeeder:
     def test_empty_content_entry_skipped(self, monkeypatch):
         feeder = self._feeder()
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(200, [_fmp_entry(content="")]),
         )
         assert feeder._fetch(_req("NVDA")) == []
@@ -563,7 +563,7 @@ class TestFMPTranscriptFeeder:
         feeder._api_key = "fake-fmp-key"
         entries = [_fmp_entry(quarter="Q1"), _fmp_entry(quarter="Q2")]
         monkeypatch.setattr(
-            "investment_research.xmaf.connectors.feeders.fmp.requests.get",
+            "investment_research.data.acquisition.feeds.feeders.fmp.requests.get",
             lambda *a, **k: _FakeResponse(200, entries),
         )
         signals = feeder._fetch(_req("NVDA"))
@@ -613,6 +613,6 @@ class TestFeedersSafeFetchIntegration:
         def _boom(*args, **kwargs):
             raise ConnectionError("simulated DNS failure")
 
-        monkeypatch.setattr("investment_research.xmaf.connectors.feeders.yfinance.yf.Ticker", _boom)
+        monkeypatch.setattr("investment_research.data.acquisition.feeds.feeders.yfinance.yf.Ticker", _boom)
         feeder = YFinanceNewsFeeder()
         assert feeder.safe_fetch(_req("NVDA")) == []

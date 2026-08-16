@@ -6,11 +6,11 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
-from investment_research.data.fundamental.india_sectors import (
+from investment_research.data.reference.india_sectors import (
     UNCLASSIFIED_SECTOR,
     resolve_india_sector,
 )
-from investment_research.data.fundamental.interim_overlay import (
+from investment_research.data.snapshots.interim_overlay import (
     BASIS_ANNUAL,
     SOURCE_ANNUAL,
     annual_provenance,

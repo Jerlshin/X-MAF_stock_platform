@@ -13,7 +13,7 @@ import pytest
 from investment_research.api import ReportRequest
 from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.contracts.coverage import CircuitOpenError, ProviderError
-from investment_research.data.providers.india.indianapi_client import IndianApiClient
+from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
 from investment_research.orchestration.live_runner import run_live_pipeline
 from investment_research.orchestration.metrics import finalize_run_metrics
 from investment_research.orchestration.reports.pdf_report import (
@@ -149,7 +149,7 @@ def test_report_render_is_arbitrary_cwd_and_network_independent(tmp_path: Path) 
     try:
         os.chdir(unrelated)
         with patch(
-            "investment_research.data.fundamental.market_data.MarketDataService.fetch_price_history",
+            "investment_research.data.acquisition.us.market_data.MarketDataService.fetch_price_history",
             side_effect=AssertionError("arbitrary-CWD report attempted network I/O"),
         ):
             rendered = render_pdf_report(

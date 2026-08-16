@@ -8,9 +8,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from investment_research.data.news.aliases import CompanyAliasStore, build_default_aliases
-from investment_research.data.news.store import NewsBudgetLedger, NewsStore
-from investment_research.data.web_search.exa import ExaSearchClient
-from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
+from investment_research.data.evidence.store import NewsBudgetLedger, NewsStore
+from investment_research.data.acquisition.web_search.exa import ExaSearchClient
+from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import IngestionRequest
 
 

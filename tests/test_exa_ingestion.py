@@ -11,10 +11,10 @@ from unittest.mock import patch
 import requests
 
 from investment_research.data.ownership.discovery import ExaFilingLocator
-from investment_research.data.web_search.exa import EXA_SEARCH_ENDPOINT, ExaSearchClient
+from investment_research.data.acquisition.web_search.exa import EXA_SEARCH_ENDPOINT, ExaSearchClient
 from investment_research.platform.environment import load_project_environment
-from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
-from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
+from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
+from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import IngestionRequest
 
 
@@ -165,7 +165,7 @@ class ExaFeederAndLocatorTests(unittest.TestCase):
 
         feeder = ExaNewsFeeder(client=client, enabled=True, db_path=self.news_db)
         with patch(
-            "investment_research.xmaf.connectors.feeders.exa.datetime"
+            "investment_research.data.acquisition.feeds.feeders.exa.datetime"
         ) as mocked_datetime:
             mocked_datetime.now.return_value = NOW
             signals = feeder._fetch(IngestionRequest(ticker="RELIANCE.NS", as_of=NOW, lookback_days=7))

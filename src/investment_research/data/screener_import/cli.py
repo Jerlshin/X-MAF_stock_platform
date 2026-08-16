@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from investment_research.data.screener_import.store import (
+from investment_research.data.imports.store import (
     DEFAULT_SCREENER_IMPORT_DB_PATH,
     ScreenerImportStore,
 )

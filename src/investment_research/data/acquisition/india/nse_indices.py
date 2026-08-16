@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Callable
 
-from investment_research.data.fundamental.download_india_nse_data import (
+from investment_research.data.ingestion.bhavcopy.download import (
     NSE_HEADERS,
     index_close_urls,
 )

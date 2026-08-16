@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from investment_research.orchestration.graph import build_graph
-from investment_research.data.fundamental.store import SnapshotStore
+from investment_research.data.snapshots.store import SnapshotStore
 
 
 def main() -> None:

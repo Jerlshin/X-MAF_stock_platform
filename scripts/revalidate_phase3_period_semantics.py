@@ -11,8 +11,8 @@ from typing import Any
 
 from investment_research.analysis.fundamental.feature_builder import build_feature_rows
 from investment_research.analysis.fundamental.score_engine import score_feature_rows
-from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
-from investment_research.data.adapters import india_fundamental as india_fundamental_module
+from investment_research.data.projection.india.india_fundamental import IndiaFundamentalAdapter
+from investment_research.data.projection.india import india_fundamental as india_fundamental_module
 
 
 def _band(score: float) -> str:

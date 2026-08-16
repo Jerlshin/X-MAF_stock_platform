@@ -23,7 +23,7 @@ import pandas as pd
 
 from investment_research.analysis.regime.engine import RegimeClassifierEngine
 from investment_research.contracts.regime import RegimeNodeOutput
-from investment_research.data.fundamental.market_data import MarketDataService
+from investment_research.data.acquisition.us.market_data import MarketDataService
 
 
 def _model_dump(output: RegimeNodeOutput) -> dict[str, Any]:

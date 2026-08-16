@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from investment_research.data.fundamental.build_india_price_store import (
+from investment_research.data.ingestion.bhavcopy.build_price_store import (
     DELIVERY_SOURCE_RANK,
     OHLC_SOURCE_RANK,
     SHARD_COLS,

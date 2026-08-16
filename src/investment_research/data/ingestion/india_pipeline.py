@@ -18,18 +18,18 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect
 
 from investment_research.platform.settings.storage import load_storage_settings
-from investment_research.data.fundamental.build_india_price_store import (
+from investment_research.data.ingestion.bhavcopy.build_price_store import (
     parse_status,
     stage_benchmark,
     stage_finalize,
     stage_parse,
 )
-from investment_research.data.fundamental.download_india_nse_data import (
+from investment_research.data.ingestion.bhavcopy.download import (
     _build_targets,
     build_arg_parser as build_download_arg_parser,
     run as run_download,
 )
-from investment_research.data.ingestion.bhavcopy_importer import (
+from investment_research.data.ingestion.bhavcopy.importer import (
     file_fingerprint,
     import_bhavcopy_price_store,
     verify_database_import,

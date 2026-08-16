@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 
-from investment_research.data.market_screener import (
+from investment_research.data.store.repositories.market_screener import (
     HistoryPeriod,
     ScreenerSort,
     SortOrder,
@@ -26,7 +26,7 @@ from investment_research.data.market_screener import (
 )
 from investment_research.data.store.engine import get_engine
 from investment_research.data.store.repositories import OperationsRepository, ScreenerRepository
-from investment_research.data.providers.india.indianapi_client import PROVIDER_NAME
+from investment_research.data.acquisition.india.indianapi_client import PROVIDER_NAME
 
 from investment_research.orchestration.live_runner import (
     available_market_tickers,

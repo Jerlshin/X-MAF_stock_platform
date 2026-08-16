@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timezone
 from sqlalchemy import Engine, distinct, select
 
 from investment_research.data.ingestion.quality import audit_bar_records
-from investment_research.data.providers.india.yfinance_india import fetch_yfinance_gap_bars
+from investment_research.data.acquisition.india.yfinance_india import fetch_yfinance_gap_bars
 from investment_research.data.store.engine import get_engine, session_scope
 from investment_research.data.store.models import PriceBar
 from investment_research.data.store.repositories import OperationsRepository, PriceRepository

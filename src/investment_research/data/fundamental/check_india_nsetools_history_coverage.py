@@ -24,7 +24,7 @@ from investment_research.data.fundamental.datasetBuilder import (
     _dedupe_tickers,
     load_india_universe_metadata,
 )
-from investment_research.data.fundamental.download_india_nse_data import (
+from investment_research.data.ingestion.bhavcopy.download import (
     bhavcopy_filename,
     bhavcopy_urls,
 )

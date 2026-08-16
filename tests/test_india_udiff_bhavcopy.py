@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.data.fundamental.build_india_price_store import _read_old_zip
-from investment_research.data.fundamental.download_india_nse_data import (
+from investment_research.data.ingestion.bhavcopy.build_price_store import _read_old_zip
+from investment_research.data.ingestion.bhavcopy.download import (
     UDIFF_BHAVCOPY_START,
     bhavcopy_filename,
     bhavcopy_urls,

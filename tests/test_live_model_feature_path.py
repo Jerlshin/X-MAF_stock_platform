@@ -32,7 +32,7 @@ from investment_research.analysis.fundamental.peer_universe import (
     merge_snapshot_universe,
     peer_universe_for_market,
 )
-from investment_research.data.fundamental.store import SnapshotStore
+from investment_research.data.snapshots.store import SnapshotStore
 from investment_research.data.fundamental.india_bhavcopy_stores import compute_price_feature_snapshot
 from investment_research.orchestration.live_runner import load_model_feature_frame, resolve_model_feature_frame
 

@@ -6,8 +6,8 @@ import argparse
 import json
 
 from investment_research.platform.settings.india_provider import load_india_data_settings
-from investment_research.data.providers.india.indianapi_client import IndianApiClient
-from investment_research.data.providers.india.parsers.normalized import parse_indices
+from investment_research.data.acquisition.india.indianapi_client import IndianApiClient
+from investment_research.data.acquisition.india.parsers.normalized import parse_indices
 from investment_research.data.store.engine import get_engine
 from investment_research.data.store.repositories.lineage import RawPayloadRepository
 

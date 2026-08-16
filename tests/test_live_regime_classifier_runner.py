@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import RegimeMarketData
+from investment_research.data.acquisition.us.market_data import RegimeMarketData
 from investment_research.orchestration.regime_cli import render_output, run_regime_check
 
 

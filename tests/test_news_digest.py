@@ -13,7 +13,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from investment_research.data.news.store import NewsStore  # noqa: E402
+from investment_research.data.evidence.store import NewsStore  # noqa: E402
 from investment_research.orchestration.reports.news_digest import (  # noqa: E402
     build_news_digest,
 )
@@ -136,7 +136,7 @@ def test_news_article_exposes_summary_from_metadata(tmp_path: Path) -> None:
 
 
 def test_exa_client_requests_summary_when_asked() -> None:
-    from investment_research.data.web_search.exa import ExaSearchClient
+    from investment_research.data.acquisition.web_search.exa import ExaSearchClient
 
     captured: dict = {}
 

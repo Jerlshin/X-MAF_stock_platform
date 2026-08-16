@@ -25,7 +25,7 @@ from investment_research.data.fundamental.check_india_fmp_coverage import (
     _score_fmp_symbol_match,
 )
 from investment_research.data.fundamental.india_bhavcopy_stores import BhavcopyPriceStore, CorporateActionStore
-from investment_research.data.fundamental.download_india_nse_data import (
+from investment_research.data.ingestion.bhavcopy.download import (
     bhavcopy_filename,
     bhavcopy_urls,
     build_benchmark_levels_from_index_close,
@@ -49,12 +49,12 @@ from investment_research.data.fundamental.datasetBuilder import (
     load_india_universe_metadata,
     resolve_market_sector,
 )
-from investment_research.data.fundamental.sector_fallbacks import (
+from investment_research.data.reference.sector_fallbacks import (
     canonicalize_us_sector,
     get_us_sector_fallback,
     resolve_us_sector,
 )
-from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.models.fundamental.eda_lambdamart_dataset import (
     build_recommendations,
     drift_table,

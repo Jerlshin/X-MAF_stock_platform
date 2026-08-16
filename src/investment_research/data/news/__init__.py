@@ -5,8 +5,8 @@ from investment_research.data.news.aliases import (
     CompanyAliasStore,
     EntityMatch,
 )
-from investment_research.data.news.planner import NewsQueryPlanner, QuerySpec
-from investment_research.data.news.store import NewsArticle, NewsStore
+from investment_research.data.evidence.planner import NewsQueryPlanner, QuerySpec
+from investment_research.data.evidence.store import NewsArticle, NewsStore
 
 __all__ = [
     "CompanyAlias",

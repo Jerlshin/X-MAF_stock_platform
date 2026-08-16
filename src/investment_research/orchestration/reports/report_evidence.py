@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 import pandas as pd
 
-from investment_research.data.adapters.india_price_history import IndiaPriceHistoryAdapter
+from investment_research.data.projection.india.india_price_history import IndiaPriceHistoryAdapter
 from investment_research.data.store.repositories.company import CompanyRepository
 from investment_research.data.store.repositories.market import MarketRepository
 

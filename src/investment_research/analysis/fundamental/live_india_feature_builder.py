@@ -27,7 +27,7 @@ from investment_research.data.fundamental.india_bhavcopy_stores import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )
-from investment_research.data.fundamental.market_data import MarketDataService
+from investment_research.data.acquisition.us.market_data import MarketDataService
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.analysis.ownership.model_features import enrich_panel_with_ownership
 from investment_research.data.ownership.store import OwnershipStore

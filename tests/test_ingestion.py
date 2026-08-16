@@ -2,8 +2,8 @@ import os
 import tempfile
 import unittest
 
-from investment_research.data.fundamental.fetcher import FundamentalIngestionService
-from investment_research.data.fundamental.store import SnapshotStore
+from investment_research.data.snapshots.fetcher import FundamentalIngestionService
+from investment_research.data.snapshots.store import SnapshotStore
 
 
 class FakeTicker:

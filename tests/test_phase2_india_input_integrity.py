@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from investment_research.data.adapters.india_evidence import IndiaStoredEvidenceFeeder
-from investment_research.data.adapters.india_fundamental import IndiaFundamentalAdapter
-from investment_research.data.fundamental.india_sectors import (
+from investment_research.data.projection.india.india_evidence import IndiaStoredEvidenceFeeder
+from investment_research.data.projection.india.india_fundamental import IndiaFundamentalAdapter
+from investment_research.data.reference.india_sectors import (
     UNCLASSIFIED_SECTOR,
     canonicalize_india_sector,
     resolve_india_sector,

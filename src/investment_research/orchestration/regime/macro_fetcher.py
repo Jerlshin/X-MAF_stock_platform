@@ -1,6 +1,6 @@
 """Compatibility wrappers for regime macro inputs.
 
-The production cached implementation lives in investment_research.data.fundamental.market_data.
+The production cached implementation lives in investment_research.data.acquisition.us.market_data.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from typing import Callable
 
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import REGIME_FRED_SERIES, download_fred_series, fetch_fred_macro_frame
+from investment_research.data.acquisition.us.market_data import REGIME_FRED_SERIES, download_fred_series, fetch_fred_macro_frame
 
 
 def fetch_macro_frame(

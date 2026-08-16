@@ -7,14 +7,14 @@ from unittest.mock import patch
 from sqlalchemy import create_engine
 
 from investment_research.platform.settings.india_provider import IndiaDataSettings
-from investment_research.data.adapters.india_regime import IndiaRegimeAdapter
+from investment_research.data.projection.india.india_regime import IndiaRegimeAdapter
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.contracts.coverage import ProviderError
-from investment_research.data.providers.india.parsers.normalized import parse_indices
-from investment_research.data.providers.india.nse_indices import NseIndexHistoryProvider, NseIndexPayload
-from investment_research.data.providers.india.parsers.nse_indices import parse_nse_index_history
-from investment_research.data.providers.india.parsers.rbi_macro import parse_rbi_macro
-from investment_research.data.providers.india.rbi_dbie import RbiDbieProvider, RbiMacroPayload
+from investment_research.data.acquisition.india.parsers.normalized import parse_indices
+from investment_research.data.acquisition.india.nse_indices import NseIndexHistoryProvider, NseIndexPayload
+from investment_research.data.acquisition.india.parsers.nse_indices import parse_nse_index_history
+from investment_research.data.acquisition.india.parsers.rbi_macro import parse_rbi_macro
+from investment_research.data.acquisition.india.rbi_dbie import RbiDbieProvider, RbiMacroPayload
 from investment_research.data.ingestion.rbi_source_discovery import (
     ExaRbiSourceLocator,
     RBI_DBIE_PORTAL_URL,
@@ -421,7 +421,7 @@ def test_india_adapter_frames_drive_all_regime_subclassifiers() -> None:
 
 def test_india_regime_runtime_never_falls_through_to_market_data_service() -> None:
     with patch(
-        "investment_research.data.adapters.india_regime.IndiaRegimeAdapter.load",
+        "investment_research.data.projection.india.india_regime.IndiaRegimeAdapter.load",
         return_value=None,
     ), patch(
         "investment_research.orchestration.live_runner.MarketDataService",

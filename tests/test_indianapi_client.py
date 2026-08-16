@@ -23,7 +23,7 @@ from investment_research.contracts.coverage import (
     ProviderResult,
     RateLimitedError,
 )
-from investment_research.data.providers.india.indianapi_client import (
+from investment_research.data.acquisition.india.indianapi_client import (
     IndianApiClient,
     RequestBudget,
     redact_headers,

@@ -36,11 +36,11 @@ from investment_research.contracts.coverage import (
     ProviderError,
     RateLimitedError,
 )
-from investment_research.data.providers.india.indianapi_client import (
+from investment_research.data.acquisition.india.indianapi_client import (
     PROVIDER_NAME,
     IndianApiClient,
 )
-from investment_research.data.providers.india.parsers.symbols import (
+from investment_research.data.acquisition.india.parsers.symbols import (
     merge_symbol_records,
     parse_all_stocks,
     parse_industry_search,

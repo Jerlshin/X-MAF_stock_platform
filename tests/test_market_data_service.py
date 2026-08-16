@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.data.fundamental.market_data import (
+from investment_research.data.acquisition.us.market_data import (
     MarketDataService,
     fetch_fred_macro_frame,
     read_rbi_macro_frame,

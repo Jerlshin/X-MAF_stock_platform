@@ -14,7 +14,7 @@ from investment_research.data.ingestion.symbol_sync import (
     SymbolSyncCoordinator,
     sync_symbols,
 )
-from investment_research.data.providers.india.indianapi_client import (
+from investment_research.data.acquisition.india.indianapi_client import (
     PROVIDER_NAME,
     IndianApiClient,
     RequestBudget,

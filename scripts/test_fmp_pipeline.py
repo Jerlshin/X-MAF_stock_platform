@@ -60,7 +60,7 @@ def _statement_symbol(value: object) -> str:
 def _fmp_statement_universe(client, tickers: list[str]) -> dict[str, object]:
     """Return the statement-covered Indian symbols visible to this API key."""
 
-    from investment_research.data.fundamental.fmp import fmp_symbol_candidates
+    from investment_research.data.acquisition.us.fmp import fmp_symbol_candidates
 
     try:
         payload = client.get("financial-statement-symbol-list")
@@ -154,12 +154,12 @@ def _fmp_statement_endpoint_status(client, ticker: str) -> dict[str, object]:
 
 
 def run_live_check(tickers: list[str], *, include_nse: bool) -> int:
-    from investment_research.data.fundamental.fetcher import FundamentalIngestionService
-    from investment_research.data.fundamental.fmp import (
+    from investment_research.data.snapshots.fetcher import FundamentalIngestionService
+    from investment_research.data.acquisition.us.fmp import (
         FMPStableClient,
         FMPYFinanceClientAdapter,
     )
-    from investment_research.data.fundamental.store import SnapshotStore
+    from investment_research.data.snapshots.store import SnapshotStore
     from investment_research.data.ownership.india.nse import NseOwnershipFetcher
     from investment_research.data.ownership.store import OwnershipStore
     from investment_research.platform.environment import load_project_environment

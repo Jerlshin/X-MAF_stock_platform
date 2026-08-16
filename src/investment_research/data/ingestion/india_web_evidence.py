@@ -70,7 +70,7 @@ class IndiaWebEvidenceIngestor:
     def __init__(self, *, repository: EvidenceRepository | None = None, feeder: Any | None = None) -> None:
         self.repository = repository or EvidenceRepository()
         if feeder is None:
-            from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
+            from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder
 
             feeder = ExaNewsFeeder(enabled=True)
         self.feeder = feeder

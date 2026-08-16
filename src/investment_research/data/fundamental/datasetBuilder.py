@@ -100,13 +100,13 @@ if __package__ in (None, ""):
     if REPO_ROOT not in sys.path:
         sys.path.insert(0, REPO_ROOT)
 
-from investment_research.data.fundamental.sector_fallbacks import resolve_us_sector
-from investment_research.data.fundamental.india_sectors import (
+from investment_research.data.reference.sector_fallbacks import resolve_us_sector
+from investment_research.data.reference.india_sectors import (
     INDIA_SECTOR_ALIASES,
     canonicalize_india_sector,
 )
-from investment_research.data.fundamental.factor_definitions import derive_statement_factors
-from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.snapshots.factor_definitions import derive_statement_factors
+from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.data.fundamental.india_bhavcopy_stores import (
     BenchmarkStore,
     BhavcopyPriceStore,
@@ -114,7 +114,7 @@ from investment_research.data.fundamental.india_bhavcopy_stores import (
     PITMembershipStore,
     compute_price_feature_snapshot,
 )
-from investment_research.data.fundamental.pit_fundamentals import PITFundamentalStore
+from investment_research.data.snapshots.pit_fundamentals import PITFundamentalStore
 from investment_research.analysis.ownership.model_features import build_ownership_model_features
 from investment_research.data.ownership.store import OwnershipStore
 

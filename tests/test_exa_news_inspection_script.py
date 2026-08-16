@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from investment_research.data.news.store import NewsArticle, NewsStore
+from investment_research.data.evidence.store import NewsArticle, NewsStore
 from scripts.inspect_exa_news_pipeline import (
     _article_payload,
     _fetch_log_entries,

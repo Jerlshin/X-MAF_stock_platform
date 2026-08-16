@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from investment_research.data.web_search.exa import ExaSearchClient
+from investment_research.data.acquisition.web_search.exa import ExaSearchClient
 
 
 RBI_DBIE_PORTAL_URL = "https://data.rbi.org.in/DBIE/"

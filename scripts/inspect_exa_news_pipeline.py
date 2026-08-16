@@ -29,17 +29,17 @@ if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
 from investment_research.data.news.aliases import CompanyAliasStore
-from investment_research.data.news.planner import NewsQueryPlanner
-from investment_research.data.news.store import (
+from investment_research.data.evidence.planner import NewsQueryPlanner
+from investment_research.data.evidence.store import (
     DEFAULT_NEWS_DB_PATH,
     NewsArticle,
     NewsBudgetLedger,
     NewsStore,
 )
-from investment_research.data.web_search.exa import ExaSearchClient
+from investment_research.data.acquisition.web_search.exa import ExaSearchClient
 from investment_research.platform.environment import load_project_environment
 from investment_research.platform.paths import CACHE_ROOT, RUNTIME_REPORT_ROOT
-from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
+from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import IngestedSignal, IngestionRequest
 
 
