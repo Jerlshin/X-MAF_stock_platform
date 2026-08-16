@@ -66,25 +66,40 @@ Analysis, scoring, reporting, and pipeline are market-neutral.
 
 | Boundary | Status |
 |---|---|
-| `platform/` | **Not yet extracted.** `paths.py`, `environment.py`, `native_runtime.py` remain at package root. |
-| `contracts/` | **Not yet extracted.** Types live in 8 modules across 5 packages. |
-| `data/` | Partially correct. `data/store/` is canonical and well-designed; `providers`/`adapters`/`ingestion` are correct in direction but not yet renamed to `acquisition`/`projection`. `data/reference/` does not exist. |
-| `analysis/` | **Not yet extracted.** Lives as `agents/`, `orchestration/regime/`, `xmaf/.../sentiment_node/`. |
-| `scoring/` | **Not yet extracted.** Lives as `orchestration/combiner/`. |
+| `platform/` | **Delivered.** `paths`, `environment`, `native_runtime`, `time`, `settings/{storage,india_provider,runtime}`. |
+| `contracts/` | **Delivered.** `evidence`, `fundamentals`, `regime`, `scoring`, `sentiment`, `ownership`, `reporting`, `coverage`, `periods`, `market`, `narration`, `versions`. |
+| `data/` | **Delivered structurally.** `store/`, `reference/`, `acquisition/{india,us,feeds,web_search}`, `projection/india/`, `ingestion/{bhavcopy,…}`, `snapshots/`, `evidence/`, `ownership/`, `imports/`. Four canonical-store bypasses remain open. |
+| `analysis/` | **Delivered.** `fundamental/`, `regime/`, `sentiment/`, `ownership/`, `narration/`, plus reserved `chart/ macro/ risk/ portfolio/`. |
+| `scoring/` | **Delivered and enforced.** Imports only `contracts/` and `platform/`. |
 | `reporting/` | **Not yet extracted.** Lives as `orchestration/reports/`, and still performs I/O. |
-| `pipeline/` | **Not yet extracted.** Lives as `orchestration/`, with `live_runner.py` as a 1,733-line god-module. |
+| `pipeline/` | **Not yet extracted.** Lives as `orchestration/`, with `live_runner.py` still a god-module. |
 | `interfaces/` | **Not yet extracted.** `cli.py` and `api.py` at package root; 8 CLIs embedded in data modules. |
-| `research/` | **Not yet extracted.** Training/dataset code interleaved in `data/fundamental/` and `models/`. |
+| `research/` | **Delivered structurally.** `models/`, `panels/`, `datasets/`, `evaluation/`, `diagnostics/`, `backtesting/`. Not yet isolated — 16 runtime modules still import it. |
+
+### Measured effect
+
+| Module | Top-level import closure before | after |
+|---|---:|---:|
+| `paths` | 159 | 5 |
+| `config.storage` | 159 | 9 |
+| `data.store.engine` | 159 | 9 |
+| `orchestration.reports.retail_view` | 162 | 15 |
+| `data.news.cli` | 160 | 27 |
+| `data.ingestion.india_pipeline` | 164 | 38 |
+
+Recorded architectural violations: **84 → 71**. Deferred internal imports:
+**52 → 48**.
 
 ### Enforcement status
 
 | Mechanism | Status |
 |---|---|
-| Import-boundary test | **Delivered** (Phase 1) — `tests/test_architecture_boundaries.py`, recording mode |
-| Import-closure test | **Delivered** (Phase 1) — `tests/test_import_closure.py` |
-| Import side-effect test | **Delivered** (Phase 1) — `tests/test_no_import_side_effects.py` |
-| Linter | **Delivered** (Phase 1) — `[tool.ruff]`, check-only, non-reformatting |
-| Type checker | Not configured (planned Phase 9, non-blocking) |
+| Import-boundary test | **Delivered** — `tests/test_architecture_boundaries.py`, recording mode + hard rule for `scoring/` |
+| Import-closure test | **Delivered** — `tests/test_import_closure.py` |
+| Import side-effect test | **Delivered and enforced with no exceptions** — `tests/test_no_import_side_effects.py` |
+| Version pinning | **Delivered** — `tests/test_contract_versions.py` |
+| Linter | **Delivered** — `[tool.ruff]`, check-only, `select = ["F"]` |
+| Type checker | Not configured (planned, non-blocking) |
 
 ## 5. Invariants that constrain every change
 
@@ -111,13 +126,15 @@ These hold today and must survive every phase.
 
 Tracked in `docs/ARCHITECTURE_MIGRATION_STATUS.md`. The load-bearing ones today:
 
-- `orchestration/live_runner.py` is the composition root **and** reference data, path constants,
-  model-safety gating, an ownership write path, artifact writing, and the API's ticker catalog.
-- Three modules import *upward* into `live_runner` via deferred imports to break cycles.
-- `orchestration/reports/` reads databases and constructs a network provider during rendering.
-- `orchestration/combiner/` (scoring policy) imports an output formatter and a data-access module.
-- Training/dataset code sits inside the runtime import closure.
-- Four parallel provider abstractions exist.
+- `orchestration/live_runner.py` is still the composition root **and** model-safety
+  gating, an ownership write path, artifact writing, and the API's ticker catalog.
+- `orchestration/reports/` still reads databases and constructs a network provider
+  during rendering.
+- 16 runtime modules still import `research/`, so the training stack has not left
+  the runtime import closure.
+- 78 compatibility shims remain at old module paths, each marked `SHIM`.
+- Four canonical-store bypasses remain open (regime fallback, PDF chart provider,
+  ownership refresh during a report run, India live model features).
 
 ## 7. File-size exemption
 

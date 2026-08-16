@@ -1,0 +1,4753 @@
+{
+  "package": "investment_research",
+  "module_count": 344,
+  "edge_count": 717,
+  "deferred_edge_count": 56,
+  "modules": [
+    "investment_research",
+    "investment_research.__main__",
+    "investment_research.agents",
+    "investment_research.agents.fundamental",
+    "investment_research.agents.fundamental.explanation_engine",
+    "investment_research.agents.fundamental.feature_builder",
+    "investment_research.agents.fundamental.lambdamart_feature_contract",
+    "investment_research.agents.fundamental.lambdamart_parity_harness",
+    "investment_research.agents.fundamental.live_india_feature_builder",
+    "investment_research.agents.fundamental.live_lambdamart_feature_builder",
+    "investment_research.agents.fundamental.llm_explanation",
+    "investment_research.agents.fundamental.llm_provider",
+    "investment_research.agents.fundamental.model_scorer",
+    "investment_research.agents.fundamental.offline_calibrator",
+    "investment_research.agents.fundamental.peer_universe",
+    "investment_research.agents.fundamental.pipeline",
+    "investment_research.agents.fundamental.runner",
+    "investment_research.agents.fundamental.score_engine",
+    "investment_research.analysis",
+    "investment_research.analysis.chart",
+    "investment_research.analysis.fundamental",
+    "investment_research.analysis.fundamental.explanation_engine",
+    "investment_research.analysis.fundamental.feature_builder",
+    "investment_research.analysis.fundamental.feature_contract",
+    "investment_research.analysis.fundamental.live_feature_builder",
+    "investment_research.analysis.fundamental.live_india_feature_builder",
+    "investment_research.analysis.fundamental.model_scorer",
+    "investment_research.analysis.fundamental.offline_calibrator",
+    "investment_research.analysis.fundamental.peer_universe",
+    "investment_research.analysis.fundamental.runner",
+    "investment_research.analysis.fundamental.score_engine",
+    "investment_research.analysis.macro",
+    "investment_research.analysis.narration",
+    "investment_research.analysis.narration.combiner_client",
+    "investment_research.analysis.narration.fundamental",
+    "investment_research.analysis.narration.provider",
+    "investment_research.analysis.ownership",
+    "investment_research.analysis.ownership.model_features",
+    "investment_research.analysis.ownership.signals",
+    "investment_research.analysis.portfolio",
+    "investment_research.analysis.regime",
+    "investment_research.analysis.regime.engine",
+    "investment_research.analysis.regime.feature_builder",
+    "investment_research.analysis.regime.rules",
+    "investment_research.analysis.risk",
+    "investment_research.analysis.sentiment",
+    "investment_research.analysis.sentiment.cascade",
+    "investment_research.analysis.sentiment.cascade.tier0_gate",
+    "investment_research.analysis.sentiment.cascade.tier1_finbert",
+    "investment_research.analysis.sentiment.cascade.tier2_llm",
+    "investment_research.analysis.sentiment.config",
+    "investment_research.analysis.sentiment.engine",
+    "investment_research.analysis.sentiment.fusion",
+    "investment_research.analysis.sentiment.fusion.contradiction",
+    "investment_research.analysis.sentiment.fusion.precision_fusion",
+    "investment_research.analysis.sentiment.fusion.regime_weights",
+    "investment_research.analysis.sentiment.narrative",
+    "investment_research.analysis.sentiment.narrative.anchor_builder",
+    "investment_research.analysis.sentiment.narrative.synthesizer",
+    "investment_research.analysis.sentiment.transcripts",
+    "investment_research.analysis.sentiment.transcripts.answer_relevance",
+    "investment_research.analysis.sentiment.transcripts.deception_lexicon",
+    "investment_research.analysis.sentiment.transcripts.linguistic_features",
+    "investment_research.analysis.sentiment.transcripts.segmenter",
+    "investment_research.api",
+    "investment_research.cli",
+    "investment_research.config",
+    "investment_research.config.india_data",
+    "investment_research.config.storage",
+    "investment_research.contracts",
+    "investment_research.contracts.coverage",
+    "investment_research.contracts.evidence",
+    "investment_research.contracts.fundamentals",
+    "investment_research.contracts.market",
+    "investment_research.contracts.narration",
+    "investment_research.contracts.ownership",
+    "investment_research.contracts.periods",
+    "investment_research.contracts.regime",
+    "investment_research.contracts.reporting",
+    "investment_research.contracts.scoring",
+    "investment_research.contracts.sentiment",
+    "investment_research.contracts.versions",
+    "investment_research.data",
+    "investment_research.data.acquisition",
+    "investment_research.data.acquisition.feeds",
+    "investment_research.data.acquisition.feeds.aggregator",
+    "investment_research.data.acquisition.feeds.feeders",
+    "investment_research.data.acquisition.feeds.feeders.alpaca",
+    "investment_research.data.acquisition.feeds.feeders.base",
+    "investment_research.data.acquisition.feeds.feeders.exa",
+    "investment_research.data.acquisition.feeds.feeders.fmp",
+    "investment_research.data.acquisition.feeds.feeders.reddit",
+    "investment_research.data.acquisition.feeds.feeders.yfinance",
+    "investment_research.data.acquisition.india",
+    "investment_research.data.acquisition.india.indianapi_client",
+    "investment_research.data.acquisition.india.indianapi_endpoints",
+    "investment_research.data.acquisition.india.nse_indices",
+    "investment_research.data.acquisition.india.parsers",
+    "investment_research.data.acquisition.india.parsers.normalized",
+    "investment_research.data.acquisition.india.parsers.nse_indices",
+    "investment_research.data.acquisition.india.parsers.rbi_macro",
+    "investment_research.data.acquisition.india.parsers.symbols",
+    "investment_research.data.acquisition.india.rbi_dbie",
+    "investment_research.data.acquisition.india.yfinance_india",
+    "investment_research.data.acquisition.us",
+    "investment_research.data.acquisition.us.fmp",
+    "investment_research.data.acquisition.us.market_data",
+    "investment_research.data.acquisition.web_search",
+    "investment_research.data.acquisition.web_search.exa",
+    "investment_research.data.evidence",
+    "investment_research.data.evidence.domain_policy",
+    "investment_research.data.evidence.planner",
+    "investment_research.data.evidence.store",
+    "investment_research.data.fundamental",
+    "investment_research.data.fundamental.build_india_membership_store",
+    "investment_research.data.fundamental.build_india_price_store",
+    "investment_research.data.fundamental.check_india_dataset_readiness",
+    "investment_research.data.fundamental.check_india_fmp_coverage",
+    "investment_research.data.fundamental.check_india_nsetools_history_coverage",
+    "investment_research.data.fundamental.check_india_provider_coverage",
+    "investment_research.data.fundamental.check_india_yfinance_coverage",
+    "investment_research.data.fundamental.check_us_forex_provider_coverage",
+    "investment_research.data.fundamental.datasetBuilder",
+    "investment_research.data.fundamental.download_india_nse_data",
+    "investment_research.data.fundamental.evaluate_india_dataset",
+    "investment_research.data.fundamental.factor_definitions",
+    "investment_research.data.fundamental.fetcher",
+    "investment_research.data.fundamental.fmp",
+    "investment_research.data.fundamental.india_bhavcopy_stores",
+    "investment_research.data.fundamental.india_sectors",
+    "investment_research.data.fundamental.interim_overlay",
+    "investment_research.data.fundamental.market_data",
+    "investment_research.data.fundamental.pit_fundamentals",
+    "investment_research.data.fundamental.prepare_india_bhavcopy_stores",
+    "investment_research.data.fundamental.schemas",
+    "investment_research.data.fundamental.sector_fallbacks",
+    "investment_research.data.fundamental.store",
+    "investment_research.data.fundamental.ticker_maintenance",
+    "investment_research.data.imports",
+    "investment_research.data.imports.store",
+    "investment_research.data.ingestion",
+    "investment_research.data.ingestion.bhavcopy",
+    "investment_research.data.ingestion.bhavcopy.build_price_store",
+    "investment_research.data.ingestion.bhavcopy.download",
+    "investment_research.data.ingestion.bhavcopy.importer",
+    "investment_research.data.ingestion.bhavcopy_importer",
+    "investment_research.data.ingestion.coverage",
+    "investment_research.data.ingestion.gap_fill",
+    "investment_research.data.ingestion.india_acceptance",
+    "investment_research.data.ingestion.india_coordinator",
+    "investment_research.data.ingestion.india_pipeline",
+    "investment_research.data.ingestion.india_provider_cli",
+    "investment_research.data.ingestion.india_web_evidence",
+    "investment_research.data.ingestion.quality",
+    "investment_research.data.ingestion.rbi_source_discovery",
+    "investment_research.data.ingestion.scheduler",
+    "investment_research.data.ingestion.symbol_sync",
+    "investment_research.data.market_screener",
+    "investment_research.data.model_integrity",
+    "investment_research.data.news",
+    "investment_research.data.news.aliases",
+    "investment_research.data.news.cli",
+    "investment_research.data.news.domain_policy",
+    "investment_research.data.news.planner",
+    "investment_research.data.news.store",
+    "investment_research.data.ownership",
+    "investment_research.data.ownership.cli",
+    "investment_research.data.ownership.discovery",
+    "investment_research.data.ownership.india",
+    "investment_research.data.ownership.india.nse",
+    "investment_research.data.ownership.model_features",
+    "investment_research.data.ownership.schemas",
+    "investment_research.data.ownership.signals",
+    "investment_research.data.ownership.store",
+    "investment_research.data.ownership.us",
+    "investment_research.data.ownership.us.sec_edgar",
+    "investment_research.data.projection",
+    "investment_research.data.projection.india",
+    "investment_research.data.projection.india.india_evidence",
+    "investment_research.data.projection.india.india_fundamental",
+    "investment_research.data.projection.india.india_ownership",
+    "investment_research.data.projection.india.india_price_history",
+    "investment_research.data.projection.india.india_regime",
+    "investment_research.data.providers",
+    "investment_research.data.providers.base",
+    "investment_research.data.reference",
+    "investment_research.data.reference.company_names",
+    "investment_research.data.reference.india_sectors",
+    "investment_research.data.reference.sector_fallbacks",
+    "investment_research.data.reference.universes",
+    "investment_research.data.screener_import",
+    "investment_research.data.screener_import.cli",
+    "investment_research.data.screener_import.store",
+    "investment_research.data.snapshots",
+    "investment_research.data.snapshots.factor_definitions",
+    "investment_research.data.snapshots.fetcher",
+    "investment_research.data.snapshots.interim_overlay",
+    "investment_research.data.snapshots.pit_fundamentals",
+    "investment_research.data.snapshots.store",
+    "investment_research.data.snapshots.ticker_maintenance",
+    "investment_research.data.store",
+    "investment_research.data.store.base",
+    "investment_research.data.store.engine",
+    "investment_research.data.store.migrations",
+    "investment_research.data.store.migrations.env",
+    "investment_research.data.store.migrations.versions",
+    "investment_research.data.store.migrations.versions.20260809_0001_india_store_foundation",
+    "investment_research.data.store.migrations.versions.20260810_0002_price_bar_operational_indexes",
+    "investment_research.data.store.migrations.versions.20260811_0003_india_domain_and_screener",
+    "investment_research.data.store.migrations.versions.20260812_0004_regime_market_data",
+    "investment_research.data.store.models",
+    "investment_research.data.store.models.core",
+    "investment_research.data.store.models.domain",
+    "investment_research.data.store.models.operations",
+    "investment_research.data.store.records",
+    "investment_research.data.store.repositories",
+    "investment_research.data.store.repositories.company",
+    "investment_research.data.store.repositories.evidence",
+    "investment_research.data.store.repositories.leases",
+    "investment_research.data.store.repositories.lineage",
+    "investment_research.data.store.repositories.market",
+    "investment_research.data.store.repositories.market_screener",
+    "investment_research.data.store.repositories.operations",
+    "investment_research.data.store.repositories.prices",
+    "investment_research.data.store.repositories.quotes",
+    "investment_research.data.store.repositories.screener",
+    "investment_research.data.store.repositories.symbols",
+    "investment_research.environment",
+    "investment_research.models",
+    "investment_research.models.fundamental",
+    "investment_research.models.fundamental.compare_lambdamart_final_models",
+    "investment_research.models.fundamental.eda_lambdamart_dataset",
+    "investment_research.models.fundamental.lambdamart_common",
+    "investment_research.models.fundamental.lambdamart_metrics",
+    "investment_research.models.fundamental.ownership_promotion",
+    "investment_research.models.fundamental.phase_feature_contracts",
+    "investment_research.models.fundamental.prepare_phase_panel",
+    "investment_research.models.fundamental.test_lambdamart_final_model",
+    "investment_research.models.fundamental.train_india_lambdamart",
+    "investment_research.models.fundamental.train_lambdamart",
+    "investment_research.models.fundamental.train_lambdamart_final",
+    "investment_research.models.fundamental.train_lambdamart_walk_forward",
+    "investment_research.models.fundamental.validate_lambdamart_dataset",
+    "investment_research.native_runtime",
+    "investment_research.orchestration",
+    "investment_research.orchestration.combiner",
+    "investment_research.orchestration.combiner.confidence",
+    "investment_research.orchestration.combiner.engine",
+    "investment_research.orchestration.combiner.label_policy",
+    "investment_research.orchestration.combiner.llm_provider",
+    "investment_research.orchestration.combiner.rules",
+    "investment_research.orchestration.combiner.schemas",
+    "investment_research.orchestration.graph",
+    "investment_research.orchestration.live_runner",
+    "investment_research.orchestration.metrics",
+    "investment_research.orchestration.nodes",
+    "investment_research.orchestration.nodes.combiner_node",
+    "investment_research.orchestration.nodes.fundamental_node",
+    "investment_research.orchestration.nodes.ingestion_node",
+    "investment_research.orchestration.nodes.regime_node",
+    "investment_research.orchestration.nodes.report_node",
+    "investment_research.orchestration.nodes.sentiment_node",
+    "investment_research.orchestration.regime",
+    "investment_research.orchestration.regime.engine",
+    "investment_research.orchestration.regime.feature_builder",
+    "investment_research.orchestration.regime.macro_fetcher",
+    "investment_research.orchestration.regime.rules",
+    "investment_research.orchestration.regime.schemas",
+    "investment_research.orchestration.regime_cli",
+    "investment_research.orchestration.reports",
+    "investment_research.orchestration.reports.capital_returns",
+    "investment_research.orchestration.reports.health_bands",
+    "investment_research.orchestration.reports.layered_pdf_report",
+    "investment_research.orchestration.reports.long_term_analysis",
+    "investment_research.orchestration.reports.metric_names",
+    "investment_research.orchestration.reports.news_digest",
+    "investment_research.orchestration.reports.pdf_report",
+    "investment_research.orchestration.reports.peer_review_report",
+    "investment_research.orchestration.reports.quality",
+    "investment_research.orchestration.reports.ranked_table",
+    "investment_research.orchestration.reports.report_evidence",
+    "investment_research.orchestration.reports.retail_view",
+    "investment_research.orchestration.reports.terminology",
+    "investment_research.orchestration.reports.valuation",
+    "investment_research.orchestration.reports.view_models",
+    "investment_research.orchestration.run_manifest",
+    "investment_research.orchestration.state",
+    "investment_research.paths",
+    "investment_research.platform",
+    "investment_research.platform.environment",
+    "investment_research.platform.native_runtime",
+    "investment_research.platform.paths",
+    "investment_research.platform.settings",
+    "investment_research.platform.settings.india_provider",
+    "investment_research.platform.settings.runtime",
+    "investment_research.platform.settings.storage",
+    "investment_research.platform.time",
+    "investment_research.research",
+    "investment_research.research.backtesting",
+    "investment_research.research.backtesting.post_trade_audit",
+    "investment_research.research.backtesting.weight_engine",
+    "investment_research.research.datasets",
+    "investment_research.research.datasets.build_india_membership_store",
+    "investment_research.research.datasets.india_bhavcopy_stores",
+    "investment_research.research.datasets.prepare_india_bhavcopy_stores",
+    "investment_research.research.diagnostics",
+    "investment_research.research.diagnostics.check_india_dataset_readiness",
+    "investment_research.research.diagnostics.check_india_fmp_coverage",
+    "investment_research.research.diagnostics.check_india_nsetools_history_coverage",
+    "investment_research.research.diagnostics.check_india_provider_coverage",
+    "investment_research.research.diagnostics.check_india_yfinance_coverage",
+    "investment_research.research.diagnostics.check_us_forex_provider_coverage",
+    "investment_research.research.evaluation",
+    "investment_research.research.evaluation.india_dataset",
+    "investment_research.research.models",
+    "investment_research.research.models.compare_lambdamart_final_models",
+    "investment_research.research.models.eda_lambdamart_dataset",
+    "investment_research.research.models.lambdamart_common",
+    "investment_research.research.models.lambdamart_metrics",
+    "investment_research.research.models.test_lambdamart_final_model",
+    "investment_research.research.models.train_india_lambdamart",
+    "investment_research.research.models.train_lambdamart",
+    "investment_research.research.models.train_lambdamart_final",
+    "investment_research.research.models.train_lambdamart_walk_forward",
+    "investment_research.research.models.validate_lambdamart_dataset",
+    "investment_research.research.panels",
+    "investment_research.research.panels.ownership_promotion",
+    "investment_research.research.panels.parity_harness",
+    "investment_research.research.panels.phase_feature_contracts",
+    "investment_research.research.panels.prepare_phase_panel",
+    "investment_research.scoring",
+    "investment_research.scoring.confidence",
+    "investment_research.scoring.dimensions",
+    "investment_research.scoring.engine",
+    "investment_research.scoring.label_policy",
+    "investment_research.scoring.labels",
+    "investment_research.scoring.rules",
+    "investment_research.xmaf",
+    "investment_research.xmaf.connectors",
+    "investment_research.xmaf.connectors.schemas",
+    "investment_research.xmaf.state_machine",
+    "investment_research.xmaf.state_machine.nodes",
+    "investment_research.xmaf.state_machine.nodes.sentiment_node",
+    "investment_research.xmaf.state_machine.nodes.sentiment_node.schemas"
+  ],
+  "edges": [
+    {
+      "from": "investment_research",
+      "to": "investment_research.platform.native_runtime",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research",
+      "to": "investment_research.orchestration.graph",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research",
+      "to": "investment_research.orchestration.live_runner",
+      "line": 41,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.__main__",
+      "to": "investment_research.cli",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.explanation_engine",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.feature_builder",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.lambdamart_feature_contract",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.lambdamart_parity_harness",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.live_india_feature_builder",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.live_lambdamart_feature_builder",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.llm_explanation",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.llm_provider",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.model_scorer",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.offline_calibrator",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.peer_universe",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.pipeline",
+      "to": "investment_research.analysis.fundamental.runner",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.runner",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.agents.fundamental.score_engine",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.explanation_engine",
+      "to": "investment_research.scoring.dimensions",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.explanation_engine",
+      "to": "investment_research.orchestration.reports.metric_names",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.explanation_engine",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_builder",
+      "to": "investment_research.scoring.dimensions",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_builder",
+      "to": "investment_research.data.snapshots.factor_definitions",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_builder",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_contract",
+      "to": "investment_research.research.models.compare_lambdamart_final_models",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_contract",
+      "to": "investment_research.research.panels.ownership_promotion",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.feature_contract",
+      "to": "investment_research.platform.paths",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.data.snapshots.factor_definitions",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.research.datasets.india_bhavcopy_stores",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 33,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_feature_builder",
+      "to": "investment_research.data.ownership.store",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.analysis.fundamental.live_feature_builder",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.research.datasets.india_bhavcopy_stores",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.data.ownership.store",
+      "line": 33,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "to": "investment_research.platform.paths",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.platform.paths",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.research.models.compare_lambdamart_final_models",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.analysis.fundamental.offline_calibrator",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.research.models.test_lambdamart_final_model",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.model_scorer",
+      "to": "investment_research.research.panels.ownership_promotion",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.offline_calibrator",
+      "to": "investment_research.research.models.compare_lambdamart_final_models",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.snapshots.store",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.snapshots.ticker_maintenance",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.platform.paths",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 128,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.reference.india_sectors",
+      "line": 222,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.analysis.fundamental.score_engine",
+      "line": 290,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.reference.india_sectors",
+      "line": 294,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.scoring.dimensions",
+      "line": 295,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.projection.india.india_fundamental",
+      "line": 421,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.data.snapshots.fetcher",
+      "line": 498,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.peer_universe",
+      "to": "investment_research.platform.settings.runtime",
+      "line": 540,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.analysis.fundamental.explanation_engine",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.analysis.fundamental.feature_builder",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.analysis.narration.fundamental",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.analysis.fundamental.model_scorer",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.analysis.fundamental.score_engine",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.runner",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.fundamental.score_engine",
+      "to": "investment_research.scoring.dimensions",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.narration.combiner_client",
+      "to": "investment_research.contracts.narration",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.narration.fundamental",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.narration.fundamental",
+      "to": "investment_research.analysis.narration.provider",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.narration.provider",
+      "to": "investment_research.platform.paths",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.ownership.model_features",
+      "to": "investment_research.data.ownership.store",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.ownership.signals",
+      "to": "investment_research.contracts.ownership",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.engine",
+      "to": "investment_research.analysis.regime.feature_builder",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.engine",
+      "to": "investment_research.analysis.regime.rules",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.engine",
+      "to": "investment_research.contracts.regime",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.feature_builder",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.feature_builder",
+      "to": "investment_research.contracts.regime",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.regime.rules",
+      "to": "investment_research.contracts.regime",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade",
+      "to": "investment_research.analysis.sentiment.cascade.tier0_gate",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade",
+      "to": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade",
+      "to": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier0_gate",
+      "to": "investment_research.contracts.evidence",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier0_gate",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "to": "investment_research.contracts.evidence",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "to": "investment_research.platform.paths",
+      "line": 33,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "to": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "to": "investment_research.analysis.sentiment.transcripts.segmenter",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.contracts.evidence",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.cascade.tier0_gate",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.fusion.contradiction",
+      "line": 44,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.fusion.precision_fusion",
+      "line": 48,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.fusion.regime_weights",
+      "line": 53,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "line": 57,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.narrative.synthesizer",
+      "line": 61,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.contracts.sentiment",
+      "line": 64,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "line": 72,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.engine",
+      "to": "investment_research.analysis.sentiment.transcripts.segmenter",
+      "line": 76,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion",
+      "to": "investment_research.analysis.sentiment.fusion.regime_weights",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion",
+      "to": "investment_research.analysis.sentiment.fusion.precision_fusion",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion",
+      "to": "investment_research.analysis.sentiment.fusion.contradiction",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion.contradiction",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 46,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion.precision_fusion",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.fusion.regime_weights",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative",
+      "to": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative",
+      "to": "investment_research.analysis.sentiment.narrative.synthesizer",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "to": "investment_research.contracts.evidence",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "to": "investment_research.analysis.sentiment.cascade.tier1_finbert",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "to": "investment_research.analysis.sentiment.cascade.tier2_llm",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "to": "investment_research.contracts.sentiment",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.anchor_builder",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.synthesizer",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.narrative.synthesizer",
+      "to": "investment_research.contracts.sentiment",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts",
+      "to": "investment_research.analysis.sentiment.transcripts.segmenter",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts",
+      "to": "investment_research.analysis.sentiment.transcripts.deception_lexicon",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts",
+      "to": "investment_research.analysis.sentiment.transcripts.linguistic_features",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 37,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance.deception_lexicon",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance.linguistic_features",
+      "line": 44,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "to": "investment_research.analysis.sentiment.transcripts.answer_relevance.segmenter",
+      "line": 45,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.answer_relevance",
+      "to": "investment_research.analysis.sentiment.config",
+      "line": 75,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.analysis.sentiment.transcripts.linguistic_features",
+      "to": "investment_research.analysis.sentiment.transcripts.linguistic_features.deception_lexicon",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.data.store.repositories.market_screener",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.data.store.engine",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.data.store.repositories",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.orchestration.live_runner",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.orchestration.reports.retail_view",
+      "line": 37,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.platform.paths",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.api",
+      "to": "investment_research.platform.environment",
+      "line": 133,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.cli",
+      "to": "investment_research.orchestration.live_runner",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.cli",
+      "to": "investment_research.platform.environment",
+      "line": 216,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.config",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.config",
+      "to": "investment_research.platform.settings.storage",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.config.india_data",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.config.storage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.contracts.coverage",
+      "to": "investment_research.platform.time",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.contracts.reporting",
+      "to": "investment_research.contracts.versions",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.contracts.reporting",
+      "to": "investment_research.orchestration.reports.capital_returns",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.contracts.reporting",
+      "to": "investment_research.orchestration.reports.valuation",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.contracts.reporting",
+      "to": "investment_research.orchestration.reports.long_term_analysis",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.aggregator",
+      "to": "investment_research.contracts.evidence",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.aggregator",
+      "to": "investment_research.data.acquisition.feeds.aggregator.feeders",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.aggregator",
+      "to": "investment_research.data.acquisition.feeds.aggregator.feeders.base",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.aggregator",
+      "to": "investment_research.data.projection.india.india_evidence",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.base",
+      "line": 1,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.yfinance",
+      "line": 2,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.reddit",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.fmp",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.alpaca",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders",
+      "to": "investment_research.data.acquisition.feeds.feeders.exa",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.alpaca",
+      "to": "investment_research.contracts.evidence",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.alpaca",
+      "to": "investment_research.data.acquisition.feeds.feeders.alpaca.base",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.base",
+      "to": "investment_research.contracts.evidence",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.news.aliases",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.evidence.domain_policy",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.evidence.planner",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.evidence.store",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.acquisition.web_search.exa",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.data.acquisition.feeds.feeders.base",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.exa",
+      "to": "investment_research.contracts.evidence",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.fmp",
+      "to": "investment_research.contracts.evidence",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.fmp",
+      "to": "investment_research.data.acquisition.feeds.feeders.fmp.base",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.reddit",
+      "to": "investment_research.contracts.evidence",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.reddit",
+      "to": "investment_research.data.acquisition.feeds.feeders.reddit.base",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.yfinance",
+      "to": "investment_research.contracts.evidence",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.feeds.feeders.yfinance",
+      "to": "investment_research.data.acquisition.feeds.feeders.yfinance.base",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.indianapi_client",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.indianapi_client",
+      "to": "investment_research.platform.settings.storage",
+      "line": 33,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.indianapi_client",
+      "to": "investment_research.contracts.coverage",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.indianapi_client",
+      "to": "investment_research.data.store.base",
+      "line": 42,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.indianapi_client",
+      "to": "investment_research.data.store.repositories.lineage",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.nse_indices",
+      "to": "investment_research.data.ingestion.bhavcopy.download",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers",
+      "to": "investment_research.data.acquisition.india.parsers.normalized",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers",
+      "to": "investment_research.data.acquisition.india.parsers.nse_indices",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers",
+      "to": "investment_research.data.acquisition.india.parsers.rbi_macro",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.normalized",
+      "to": "investment_research.data.store.base",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.normalized",
+      "to": "investment_research.data.store.records",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.nse_indices",
+      "to": "investment_research.data.store.base",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.nse_indices",
+      "to": "investment_research.data.store.records",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.rbi_macro",
+      "to": "investment_research.data.store.base",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.rbi_macro",
+      "to": "investment_research.data.store.records",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.parsers.symbols",
+      "to": "investment_research.data.store.records",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.yfinance_india",
+      "to": "investment_research.data.store.base",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.india.yfinance_india",
+      "to": "investment_research.data.store.records",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.us.fmp",
+      "to": "investment_research.scoring.dimensions",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.us.fmp",
+      "to": "investment_research.data.snapshots.factor_definitions",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.us.fmp",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.us.market_data",
+      "to": "investment_research.platform.paths",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.acquisition.us.market_data",
+      "to": "investment_research.data.acquisition.us.fmp",
+      "line": 323,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.acquisition.web_search",
+      "to": "investment_research.data.acquisition.web_search.exa",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.evidence.domain_policy",
+      "to": "investment_research.platform.paths",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.evidence.planner",
+      "to": "investment_research.data.news.aliases",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.evidence.store",
+      "to": "investment_research.platform.paths",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.build_india_membership_store",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.build_india_price_store",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_india_dataset_readiness",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_india_fmp_coverage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_india_nsetools_history_coverage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_india_provider_coverage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_india_yfinance_coverage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.check_us_forex_provider_coverage",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.platform.paths",
+      "line": 91,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.reference.sector_fallbacks",
+      "line": 103,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.reference.india_sectors",
+      "line": 104,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.snapshots.factor_definitions",
+      "line": 108,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.snapshots.ticker_maintenance",
+      "line": 109,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.research.datasets.india_bhavcopy_stores",
+      "line": 110,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.snapshots.pit_fundamentals",
+      "line": 117,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 118,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.data.ownership.store",
+      "line": 119,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 3231,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.fundamental.datasetBuilder",
+      "to": "investment_research.research.models.eda_lambdamart_dataset",
+      "line": 4285,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.fundamental.download_india_nse_data",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.evaluate_india_dataset",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.factor_definitions",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.fetcher",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.fmp",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.india_bhavcopy_stores",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.india_sectors",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.interim_overlay",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.market_data",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.pit_fundamentals",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.prepare_india_bhavcopy_stores",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.sector_fallbacks",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.store",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.fundamental.ticker_maintenance",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.imports.store",
+      "to": "investment_research.scoring.dimensions",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.imports.store",
+      "to": "investment_research.data.snapshots.interim_overlay",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.imports.store",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.imports.store",
+      "to": "investment_research.analysis.ownership.signals",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.imports.store",
+      "to": "investment_research.platform.paths",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.build_price_store",
+      "to": "investment_research.platform.paths",
+      "line": 41,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.download",
+      "to": "investment_research.research.datasets.prepare_india_bhavcopy_stores",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.download",
+      "to": "investment_research.platform.paths",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.importer",
+      "to": "investment_research.data.store.base",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.importer",
+      "to": "investment_research.data.store.models",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy.importer",
+      "to": "investment_research.data.store.repositories.operations",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.bhavcopy_importer",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.coverage",
+      "to": "investment_research.contracts.coverage",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.gap_fill",
+      "to": "investment_research.data.ingestion.quality",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.gap_fill",
+      "to": "investment_research.data.acquisition.india.yfinance_india",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.gap_fill",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.gap_fill",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.gap_fill",
+      "to": "investment_research.data.store.repositories",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_acceptance",
+      "to": "investment_research.contracts.coverage",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_acceptance",
+      "to": "investment_research.data.acquisition.india.indianapi_endpoints",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_acceptance",
+      "to": "investment_research.data.acquisition.india.parsers.normalized",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_acceptance",
+      "to": "investment_research.data.store.repositories",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.platform.settings.storage",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.ingestion.coverage",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.ingestion.quality",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.contracts.coverage",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.indianapi_endpoints",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.nse_indices",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.parsers.normalized",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.parsers.nse_indices",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.parsers.rbi_macro",
+      "line": 39,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.acquisition.india.rbi_dbie",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.store.base",
+      "line": 41,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.store.engine",
+      "line": 42,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.store.records",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.store.repositories",
+      "line": 44,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_coordinator",
+      "to": "investment_research.data.ingestion.rbi_source_discovery",
+      "line": 286,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.platform.settings.storage",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.ingestion.bhavcopy.build_price_store",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.ingestion.bhavcopy.download",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.ingestion.bhavcopy.importer",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.store.base",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.store.engine",
+      "line": 39,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.data.store",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_pipeline",
+      "to": "investment_research.platform.paths",
+      "line": 41,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.platform.settings.storage",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.ingestion.symbol_sync",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.ingestion.india_acceptance",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.contracts.coverage",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.store.engine",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.store.repositories.operations",
+      "line": 36,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.platform.environment",
+      "line": 37,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.platform.paths",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_provider_cli",
+      "to": "investment_research.data.store.repositories.lineage",
+      "line": 50,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.india_web_evidence",
+      "to": "investment_research.data.store.base",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_web_evidence",
+      "to": "investment_research.data.store.records",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_web_evidence",
+      "to": "investment_research.data.store.repositories.evidence",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_web_evidence",
+      "to": "investment_research.contracts.evidence",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.india_web_evidence",
+      "to": "investment_research.data.acquisition.feeds.feeders.exa",
+      "line": 73,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.quality",
+      "to": "investment_research.data.store.records",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.quality",
+      "to": "investment_research.data.store.repositories.operations",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.rbi_source_discovery",
+      "to": "investment_research.data.acquisition.web_search.exa",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.platform.settings.storage",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.ingestion.india_coordinator",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.ingestion.india_pipeline",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.store.engine",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.store.models",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.store.repositories",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.platform.environment",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.platform.paths",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.data.ingestion.india_web_evidence",
+      "line": 203,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.analysis.fundamental.peer_universe",
+      "line": 266,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.scheduler",
+      "to": "investment_research.platform.settings.runtime",
+      "line": 270,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.contracts.coverage",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 39,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.acquisition.india.parsers.symbols",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.engine",
+      "line": 49,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.models",
+      "line": 50,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.records",
+      "line": 51,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.repositories.operations",
+      "line": 52,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.repositories.lineage",
+      "line": 53,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ingestion.symbol_sync",
+      "to": "investment_research.data.store.repositories.symbols",
+      "line": 54,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.market_screener",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.model_integrity",
+      "to": "investment_research.platform.paths",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news",
+      "to": "investment_research.data.news.aliases",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news",
+      "to": "investment_research.data.evidence.planner",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news",
+      "to": "investment_research.data.evidence.store",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.aliases",
+      "to": "investment_research.data.reference.company_names",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.aliases",
+      "to": "investment_research.contracts.evidence",
+      "line": 255,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.news.aliases",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 428,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.news.cli",
+      "to": "investment_research.data.news.aliases",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.cli",
+      "to": "investment_research.data.evidence.store",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.cli",
+      "to": "investment_research.data.acquisition.feeds.feeders.exa",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.cli",
+      "to": "investment_research.contracts.evidence",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.domain_policy",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.planner",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.news.store",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.data.ownership.discovery",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.data.ownership.india.nse",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.data.ownership.store",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.data.ownership.us.sec_edgar",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.platform.paths",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.cli",
+      "to": "investment_research.platform.environment",
+      "line": 66,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.ownership.discovery",
+      "to": "investment_research.data.acquisition.web_search.exa",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.india",
+      "to": "investment_research.data.ownership.india.nse",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.india.nse",
+      "to": "investment_research.contracts.ownership",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.india.nse",
+      "to": "investment_research.data.ownership.store",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.model_features",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.signals",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.store",
+      "to": "investment_research.contracts.ownership",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.us",
+      "to": "investment_research.data.ownership.us.sec_edgar",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.us.sec_edgar",
+      "to": "investment_research.contracts.ownership",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.ownership.us.sec_edgar",
+      "to": "investment_research.data.ownership.store",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india",
+      "to": "investment_research.data.projection.india.india_evidence",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india",
+      "to": "investment_research.data.projection.india.india_fundamental",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india",
+      "to": "investment_research.data.projection.india.india_ownership",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india",
+      "to": "investment_research.data.projection.india.india_price_history",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india",
+      "to": "investment_research.data.projection.india.india_regime",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_evidence",
+      "to": "investment_research.data.news.aliases",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_evidence",
+      "to": "investment_research.data.evidence.store",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_evidence",
+      "to": "investment_research.data.store.repositories.evidence",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_evidence",
+      "to": "investment_research.data.acquisition.feeds.feeders.base",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_evidence",
+      "to": "investment_research.contracts.evidence",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_fundamental",
+      "to": "investment_research.data.reference.india_sectors",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_fundamental",
+      "to": "investment_research.data.snapshots.interim_overlay",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_fundamental",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_fundamental",
+      "to": "investment_research.data.store.repositories.company",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_fundamental",
+      "to": "investment_research.data.store.repositories.symbols",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_ownership",
+      "to": "investment_research.analysis.ownership.signals",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_ownership",
+      "to": "investment_research.data.store.repositories.company",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_price_history",
+      "to": "investment_research.data.store.base",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_price_history",
+      "to": "investment_research.data.store.repositories.prices",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_regime",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.projection.india.india_regime",
+      "to": "investment_research.data.store.repositories.market",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.providers.base",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.screener_import",
+      "to": "investment_research.data.imports.store",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.screener_import.cli",
+      "to": "investment_research.data.imports.store",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.screener_import.store",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.scoring.dimensions",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.contracts.market",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.data.snapshots.factor_definitions",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.data.snapshots.interim_overlay",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.data.snapshots.store",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.platform.paths",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.data.imports.store",
+      "line": 503,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.snapshots.fetcher",
+      "to": "investment_research.data.imports.store",
+      "line": 511,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.snapshots.interim_overlay",
+      "to": "investment_research.contracts.periods",
+      "line": 57,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.snapshots.store",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store",
+      "to": "investment_research.data.store.engine",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.base",
+      "to": "investment_research.platform.time",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.engine",
+      "to": "investment_research.platform.settings.storage",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.engine",
+      "to": "investment_research.data.store.base",
+      "line": 98,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.store.engine",
+      "to": "investment_research.data.store",
+      "line": 99,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.data.store.migrations.env",
+      "to": "investment_research.platform.settings.storage",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.migrations.env",
+      "to": "investment_research.data.store.base",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.migrations.env",
+      "to": "investment_research.data.store",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.migrations.versions.20260811_0003_india_domain_and_screener",
+      "to": "investment_research.data.store.models.domain",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.migrations.versions.20260812_0004_regime_market_data",
+      "to": "investment_research.data.store.models.domain",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models",
+      "to": "investment_research.data.store.models.core",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models",
+      "to": "investment_research.data.store.models.operations",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models",
+      "to": "investment_research.data.store.models.domain",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models.core",
+      "to": "investment_research.data.store.base",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models.domain",
+      "to": "investment_research.data.store.base",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.models.operations",
+      "to": "investment_research.data.store.base",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.records",
+      "to": "investment_research.data.store.base",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.leases",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.operations",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.prices",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.quotes",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.company",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.evidence",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.lineage",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.market",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.screener",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.repositories.symbols",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories",
+      "to": "investment_research.data.store.records",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.company",
+      "to": "investment_research.data.store.base",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.company",
+      "to": "investment_research.data.store.engine",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.company",
+      "to": "investment_research.data.store.models",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.company",
+      "to": "investment_research.data.store.records",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.evidence",
+      "to": "investment_research.data.store.base",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.evidence",
+      "to": "investment_research.data.store.engine",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.evidence",
+      "to": "investment_research.data.store.models",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.evidence",
+      "to": "investment_research.data.store.records",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.leases",
+      "to": "investment_research.data.store.base",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.leases",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.leases",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.lineage",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.lineage",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market",
+      "to": "investment_research.data.store.base",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market",
+      "to": "investment_research.data.store.records",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market",
+      "to": "investment_research.data.store.repositories.evidence",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.market_screener",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.operations",
+      "to": "investment_research.contracts.coverage",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.operations",
+      "to": "investment_research.data.store.base",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.operations",
+      "to": "investment_research.data.store.engine",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.operations",
+      "to": "investment_research.data.store.models",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.prices",
+      "to": "investment_research.data.store.base",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.prices",
+      "to": "investment_research.data.store.engine",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.prices",
+      "to": "investment_research.data.store.models",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.prices",
+      "to": "investment_research.data.store.records",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.quotes",
+      "to": "investment_research.data.store.base",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.quotes",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.quotes",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.quotes",
+      "to": "investment_research.data.store.records",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.screener",
+      "to": "investment_research.data.store.base",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.screener",
+      "to": "investment_research.data.store.engine",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.screener",
+      "to": "investment_research.data.store.models",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.symbols",
+      "to": "investment_research.data.store.engine",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.symbols",
+      "to": "investment_research.data.store.models",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.data.store.repositories.symbols",
+      "to": "investment_research.data.store.records",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.environment",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.compare_lambdamart_final_models",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.eda_lambdamart_dataset",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.lambdamart_common",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.lambdamart_metrics",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.ownership_promotion",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.phase_feature_contracts",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.prepare_phase_panel",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.test_lambdamart_final_model",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.train_india_lambdamart",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.train_lambdamart",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.train_lambdamart_final",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.train_lambdamart_walk_forward",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.models.fundamental.validate_lambdamart_dataset",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.native_runtime",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner",
+      "to": "investment_research.scoring.engine",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner",
+      "to": "investment_research.contracts.scoring",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.confidence",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.engine",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.label_policy",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.llm_provider",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.rules",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.combiner.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.combiner_node",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.fundamental_node",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.ingestion_node",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.regime_node",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.report_node",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.nodes.sentiment_node",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.metrics",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.graph",
+      "to": "investment_research.orchestration.state",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.graph",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.metrics",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.scoring.label_policy",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.run_manifest",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.fundamental.live_india_feature_builder",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.fundamental.live_feature_builder",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.fundamental.model_scorer",
+      "line": 29,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.fundamental.peer_universe",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.snapshots.fetcher",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.acquisition.us.fmp",
+      "line": 36,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 42,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 43,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.snapshots.store",
+      "line": 44,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.snapshots.ticker_maintenance",
+      "line": 45,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.analysis.ownership.signals",
+      "line": 46,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ownership.store",
+      "line": 47,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ownership.india.nse",
+      "line": 48,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.imports.store",
+      "line": 49,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.model_integrity",
+      "line": 55,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ingestion.coverage",
+      "line": 61,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.contracts.reporting",
+      "line": 62,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.platform.paths",
+      "line": 63,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.reference.company_names",
+      "line": 74,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.reference.universes",
+      "line": 75,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.platform.settings.runtime",
+      "line": 89,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.platform.settings.india_provider",
+      "line": 138,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ingestion.india_coordinator",
+      "line": 139,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ingestion.india_pipeline",
+      "line": 140,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.acquisition.india.indianapi_client",
+      "line": 141,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.store.engine",
+      "line": 142,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.store.repositories.lineage",
+      "line": 143,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.ingestion.india_web_evidence",
+      "line": 173,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 248,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.projection.india.india_fundamental",
+      "line": 447,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.projection.india.india_regime",
+      "line": 617,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 774,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.projection.india.india_price_history",
+      "line": 847,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.reports.pdf_report",
+      "line": 1013,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.projection.india.india_ownership",
+      "line": 1066,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.reports.peer_review_report",
+      "line": 1254,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.reports.report_evidence",
+      "line": 1399,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.projection.india.india_evidence",
+      "line": 1439,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.data.acquisition.feeds.aggregator",
+      "line": 1440,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.reports.news_digest",
+      "line": 1522,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.live_runner",
+      "to": "investment_research.orchestration.reports.peer_review_report",
+      "line": 1554,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.metrics",
+      "to": "investment_research.contracts.versions",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.combiner_node",
+      "to": "investment_research.analysis.narration.combiner_client",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.combiner_node",
+      "to": "investment_research.scoring.engine",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.combiner_node",
+      "to": "investment_research.scoring.label_policy",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.combiner_node",
+      "to": "investment_research.orchestration.run_manifest",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.combiner_node",
+      "to": "investment_research.orchestration.state",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.fundamental_node",
+      "to": "investment_research.analysis.fundamental.runner",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.fundamental_node",
+      "to": "investment_research.analysis.fundamental.peer_universe",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.fundamental_node",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.fundamental_node",
+      "to": "investment_research.orchestration.state",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.ingestion_node",
+      "to": "investment_research.orchestration.state",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.ingestion_node",
+      "to": "investment_research.data.acquisition.feeds.aggregator",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.ingestion_node",
+      "to": "investment_research.contracts.evidence",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.regime_node",
+      "to": "investment_research.analysis.regime.engine",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.regime_node",
+      "to": "investment_research.contracts.regime",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.regime_node",
+      "to": "investment_research.orchestration.state",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.report_node",
+      "to": "investment_research.orchestration.reports.peer_review_report",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.report_node",
+      "to": "investment_research.orchestration.state",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.sentiment_node",
+      "to": "investment_research.orchestration.state",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.sentiment_node",
+      "to": "investment_research.contracts.evidence",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.sentiment_node",
+      "to": "investment_research.analysis.sentiment.engine",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.nodes.sentiment_node",
+      "to": "investment_research.contracts.sentiment",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime",
+      "to": "investment_research.analysis.regime.engine",
+      "line": 3,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime",
+      "to": "investment_research.contracts.regime",
+      "line": 4,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime.engine",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime.feature_builder",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime.macro_fetcher",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime.rules",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime_cli",
+      "to": "investment_research.analysis.regime.engine",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime_cli",
+      "to": "investment_research.contracts.regime",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.regime_cli",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.capital_returns",
+      "to": "investment_research.contracts.versions",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.retail_view",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.terminology",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.contracts.reporting",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.pdf_report",
+      "line": 107,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.pdf_report",
+      "line": 159,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.pdf_report",
+      "line": 209,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.layered_pdf_report",
+      "to": "investment_research.orchestration.reports.pdf_report",
+      "line": 308,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.long_term_analysis",
+      "to": "investment_research.orchestration.reports.capital_returns",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.long_term_analysis",
+      "to": "investment_research.orchestration.reports.valuation",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.long_term_analysis",
+      "to": "investment_research.contracts.versions",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.news_digest",
+      "to": "investment_research.data.evidence.store",
+      "line": 119,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.news_digest",
+      "to": "investment_research.data.evidence.store",
+      "line": 157,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.pdf_report",
+      "to": "investment_research.data.acquisition.us.market_data",
+      "line": 415,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.pdf_report",
+      "to": "investment_research.orchestration.reports.layered_pdf_report",
+      "line": 452,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.orchestration.reports.peer_review_report",
+      "to": "investment_research.scoring.labels",
+      "line": 5,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.peer_review_report",
+      "to": "investment_research.orchestration.state",
+      "line": 6,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.ranked_table",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.ranked_table",
+      "to": "investment_research.scoring.labels",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.report_evidence",
+      "to": "investment_research.data.projection.india.india_price_history",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.report_evidence",
+      "to": "investment_research.data.store.repositories.company",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.report_evidence",
+      "to": "investment_research.data.store.repositories.market",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.orchestration.reports.health_bands",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.orchestration.reports.capital_returns",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.orchestration.reports.valuation",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.orchestration.reports.long_term_analysis",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.orchestration.reports.terminology",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.retail_view",
+      "to": "investment_research.contracts.reporting",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.terminology",
+      "to": "investment_research.orchestration.reports.metric_names",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.valuation",
+      "to": "investment_research.orchestration.reports.capital_returns",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.valuation",
+      "to": "investment_research.contracts.versions",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.reports.view_models",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.analysis.ownership.signals",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.contracts.regime",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.platform.paths",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.contracts.evidence",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.contracts.sentiment",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.run_manifest",
+      "to": "investment_research.contracts.versions",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.orchestration.state",
+      "to": "investment_research.contracts.fundamentals",
+      "line": 7,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.paths",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.platform.environment",
+      "to": "investment_research.platform.paths",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.platform.settings.runtime",
+      "to": "investment_research.platform.paths",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.platform.settings.storage",
+      "to": "investment_research.platform.paths",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.datasets.prepare_india_bhavcopy_stores",
+      "to": "investment_research.platform.paths",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_dataset_readiness",
+      "to": "investment_research.platform.paths",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_dataset_readiness",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_dataset_readiness",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_fmp_coverage",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 28,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_nsetools_history_coverage",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_nsetools_history_coverage",
+      "to": "investment_research.data.ingestion.bhavcopy.download",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_provider_coverage",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_india_yfinance_coverage",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.diagnostics.check_us_forex_provider_coverage",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.platform.paths",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.datasets.india_bhavcopy_stores",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 34,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.datasets.india_bhavcopy_stores",
+      "line": 42,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 47,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.evaluation.india_dataset",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 51,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.platform.paths",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.test_lambdamart_final_model",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 31,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.test_lambdamart_final_model",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.compare_lambdamart_final_models",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.eda_lambdamart_dataset",
+      "to": "investment_research.platform.paths",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.eda_lambdamart_dataset",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.lambdamart_metrics",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.platform.native_runtime",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.platform.paths",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.test_lambdamart_final_model",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.platform.paths",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.evaluation.india_dataset",
+      "line": 24,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.compare_lambdamart_final_models",
+      "line": 35,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 39,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart_final",
+      "line": 41,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 46,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.evaluation.india_dataset",
+      "line": 55,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.compare_lambdamart_final_models",
+      "line": 66,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 70,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 71,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart_final",
+      "line": 72,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 77,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_india_lambdamart",
+      "to": "investment_research.research.evaluation.india_dataset",
+      "line": 219,
+      "deferred": true
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart",
+      "to": "investment_research.platform.paths",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 27,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 32,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.platform.paths",
+      "line": 13,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.panels.ownership_promotion",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 22,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 23,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.lambdamart_metrics",
+      "line": 39,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 40,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_final",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 47,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_walk_forward",
+      "to": "investment_research.platform.paths",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_walk_forward",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_walk_forward",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_walk_forward",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.train_lambdamart_walk_forward",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 30,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.lambdamart_common",
+      "line": 38,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.train_lambdamart",
+      "line": 42,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.models.validate_lambdamart_dataset",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 47,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.ownership_promotion",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.ownership_promotion",
+      "to": "investment_research.research.panels.phase_feature_contracts",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.parity_harness",
+      "to": "investment_research.platform.paths",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.parity_harness",
+      "to": "investment_research.analysis.fundamental.feature_contract",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.parity_harness",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.parity_harness",
+      "to": "investment_research.research.models.train_lambdamart_walk_forward",
+      "line": 25,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.phase_feature_contracts",
+      "to": "investment_research.data.fundamental.datasetBuilder",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.phase_feature_contracts",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.prepare_phase_panel",
+      "to": "investment_research.analysis.ownership.model_features",
+      "line": 19,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.prepare_phase_panel",
+      "to": "investment_research.data.ownership.store",
+      "line": 20,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.prepare_phase_panel",
+      "to": "investment_research.research.panels.phase_feature_contracts",
+      "line": 21,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.research.panels.prepare_phase_panel",
+      "to": "investment_research.research.panels.ownership_promotion",
+      "line": 26,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.confidence",
+      "to": "investment_research.contracts.periods",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.confidence",
+      "to": "investment_research.contracts.scoring",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.confidence",
+      "to": "investment_research.contracts.versions",
+      "line": 18,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.engine",
+      "to": "investment_research.contracts.narration",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.engine",
+      "to": "investment_research.scoring.rules",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.engine",
+      "to": "investment_research.contracts.scoring",
+      "line": 10,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.engine",
+      "to": "investment_research.scoring.label_policy",
+      "line": 11,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.label_policy",
+      "to": "investment_research.contracts.scoring",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.label_policy",
+      "to": "investment_research.contracts.versions",
+      "line": 16,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.label_policy",
+      "to": "investment_research.platform.paths",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.rules",
+      "to": "investment_research.scoring.confidence",
+      "line": 8,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.rules",
+      "to": "investment_research.contracts.scoring",
+      "line": 12,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.scoring.rules",
+      "to": "investment_research.scoring.labels",
+      "line": 17,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.connectors",
+      "to": "investment_research.contracts.evidence",
+      "line": 9,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.connectors",
+      "to": "investment_research.data.acquisition.feeds.aggregator",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.connectors",
+      "to": "investment_research.data.acquisition.feeds.feeders",
+      "line": 15,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.connectors.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.state_machine.nodes.sentiment_node",
+      "to": "investment_research.xmaf.state_machine.nodes.sentiment_node.schemas",
+      "line": 1,
+      "deferred": false
+    },
+    {
+      "from": "investment_research.xmaf.state_machine.nodes.sentiment_node.schemas",
+      "to": "investment_research",
+      "line": 14,
+      "deferred": false
+    }
+  ],
+  "most_depended_upon": [
+    [
+      "investment_research",
+      77
+    ],
+    [
+      "investment_research.platform.paths",
+      37
+    ],
+    [
+      "investment_research.data.store.base",
+      24
+    ],
+    [
+      "investment_research.contracts.evidence",
+      19
+    ],
+    [
+      "investment_research.data.store.engine",
+      19
+    ],
+    [
+      "investment_research.contracts.fundamentals",
+      17
+    ],
+    [
+      "investment_research.data.store.records",
+      16
+    ],
+    [
+      "investment_research.research.models.train_lambdamart_walk_forward",
+      15
+    ],
+    [
+      "investment_research.data.store.models",
+      15
+    ],
+    [
+      "investment_research.research.models.lambdamart_common",
+      14
+    ],
+    [
+      "investment_research.data.fundamental.datasetBuilder",
+      13
+    ],
+    [
+      "investment_research.analysis.sentiment.config",
+      10
+    ],
+    [
+      "investment_research.research.models.lambdamart_metrics",
+      10
+    ],
+    [
+      "investment_research.data.ownership.store",
+      9
+    ],
+    [
+      "investment_research.data.acquisition.us.market_data",
+      8
+    ],
+    [
+      "investment_research.platform.settings.storage",
+      8
+    ],
+    [
+      "investment_research.contracts.versions",
+      8
+    ],
+    [
+      "investment_research.orchestration.state",
+      8
+    ],
+    [
+      "investment_research.research.models.train_lambdamart",
+      8
+    ],
+    [
+      "investment_research.scoring.dimensions",
+      7
+    ]
+  ],
+  "import_closures": {
+    "investment_research.paths": 5,
+    "investment_research.platform.paths": 4,
+    "investment_research.config.storage": 9,
+    "investment_research.data.store.engine": 9,
+    "investment_research.orchestration.reports.retail_view": 15,
+    "investment_research.data.ingestion.india_pipeline": 38,
+    "investment_research.agents.fundamental.runner": 54,
+    "investment_research.data.news.cli": 27,
+    "investment_research.orchestration.live_runner": 173,
+    "investment_research.pipeline.runner": {
+      "error": "ModuleNotFoundError: No module named 'investment_research.pipeline'"
+    },
+    "investment_research.cli": 174
+  }
+}
