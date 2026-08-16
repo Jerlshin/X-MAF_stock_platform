@@ -213,7 +213,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    from investment_research.environment import load_project_environment
+    from investment_research.platform.environment import load_project_environment
 
     load_project_environment()
     args = parse_args()

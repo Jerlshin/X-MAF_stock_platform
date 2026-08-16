@@ -27,7 +27,7 @@ from investment_research.data.fundamental.interim_overlay import (
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.ownership.signals import OwnershipRiskOverlay
-from investment_research.paths import CACHE_ROOT
+from investment_research.platform.paths import CACHE_ROOT
 
 
 DEFAULT_SCREENER_IMPORT_DB_PATH = CACHE_ROOT / "screener_import.sqlite"

@@ -60,7 +60,7 @@ from investment_research.data.model_integrity import (
 )
 from investment_research.data.ingestion.coverage import IndiaCoverageReport
 from investment_research.contracts.reporting import normalize_report_audience
-from investment_research.paths import (
+from investment_research.platform.paths import (
     CACHE_ROOT,
     INDIA_DATASETS_ROOT,
     RUNTIME_REPORT_ROOT,
@@ -68,163 +68,32 @@ from investment_research.paths import (
 )
 
 
-DEFAULT_DB_PATH = str(CACHE_ROOT / "fundamental_agent_live.sqlite")
-DEFAULT_REPORT_DIR = str(RUNTIME_REPORT_ROOT / "orchestrator")
-DEFAULT_OWNERSHIP_DB_PATH = str(CACHE_ROOT / "ownership_live.sqlite")
-DEFAULT_TICKERS = ("GOOGL", "MSFT", "AAPL")
-DEFAULT_INDIA_MODEL_FEATURE_PANEL = str(
-    INDIA_DATASETS_ROOT
-    / "lambdamart"
-    / "v3_bhavcopy"
-    / "training_inputs"
-    / "lambdamart_raw_IN_prepared.parquet"
-)
-DEFAULT_US_MODEL_FEATURE_PANEL = str(
-    US_DATASETS_ROOT
-    / "lambdamart"
-    / "v2_sector_regime"
-    / "lambdamart_raw_US.parquet"
-)
-DEFAULT_MODEL_FEATURE_PANELS = {
-    "INDIA": DEFAULT_INDIA_MODEL_FEATURE_PANEL,
-}
-DEFAULT_US_TICKERS = (
-    "AAPL",
-    "MSFT",
-    "GOOGL",
-    "GOOG",
-    "AMZN",
-    "META",
-    "NVDA",
-    "TSLA",
-    "AVGO",
-    "JPM",
-    "V",
-    "MA",
-    "UNH",
-    "LLY",
-)
-DEFAULT_INDIA_TICKERS = (
-    "RELIANCE.NS",
-    "TCS.NS",
-    "HDFCBANK.NS",
-    "INFY.NS",
-    "ICICIBANK.NS",
-    "SBIN.NS",
-    "BHARTIARTL.NS",
-    "LT.NS",
-    "AXISBANK.NS",
-    "ITC.NS",
+# Reference data lives in its own boundary below the pipeline. It used to be
+# defined here, which forced three lower layers to import upward into this
+# module to reach it.
+from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES
+from investment_research.data.reference.universes import (
+    DEFAULT_INDIA_TICKERS,
+    DEFAULT_TICKERS,
+    DEFAULT_US_TICKERS,
+    INDIA_NIFTY_50_TICKERS,
+    INDIA_NIFTY_BANK_TICKERS,
+    INDIA_NIFTY_IT_TICKERS,
+    US_DOW_30_TICKERS,
+    US_NASDAQ_100_TICKERS,
 )
 
-# These named reference groups make the UI's index filter useful without a
-# network request. They are intentionally intersected with the project's model
-# universe, so the sidebar never offers a stock that the pipeline cannot score.
-US_DOW_30_TICKERS = frozenset(
-    {
-        "AAPL", "AMGN", "AMZN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS",
-        "GS", "HD", "HON", "IBM", "JNJ", "JPM", "KO", "MCD", "MMM", "MRK", "MSFT",
-        "NKE", "NVDA", "PG", "SHW", "TRV", "UNH", "V", "VZ", "WMT",
-    }
+# Runtime paths are deployment topology and live in the platform kernel; they
+# are re-exported here because callers have always imported them from this
+# module.
+from investment_research.platform.settings.runtime import (
+    DEFAULT_DB_PATH,
+    DEFAULT_INDIA_MODEL_FEATURE_PANEL,
+    DEFAULT_MODEL_FEATURE_PANELS,
+    DEFAULT_OWNERSHIP_DB_PATH,
+    DEFAULT_REPORT_DIR,
+    DEFAULT_US_MODEL_FEATURE_PANEL,
 )
-US_NASDAQ_100_TICKERS = frozenset(
-    {
-        "AAPL", "ADBE", "ADI", "ADP", "ADSK", "AEP", "AMD", "AMGN", "AMZN", "AVGO",
-        "AXON", "BKNG", "CDNS", "CHTR", "CMCSA", "COST", "CSCO", "CSGP", "CSX",
-        "CTAS", "CTSH", "EA", "EXC", "FAST", "FTNT", "GILD", "GOOG", "GOOGL", "HON",
-        "IDXX", "INTC", "INTU", "ISRG", "KLAC", "LIN", "LRCX", "LULU", "MAR", "MDLZ",
-        "META", "MNST", "MSFT", "MU", "NFLX", "NVDA", "ODFL", "ON", "ORLY", "PAYX",
-        "PCAR", "PEP", "QCOM", "REGN", "ROP", "ROST", "SBUX", "SNPS", "TSLA", "VRSK",
-        "VRTX", "XEL",
-    }
-)
-INDIA_NIFTY_50_TICKERS = frozenset(
-    {
-        "ADANIENT.NS", "ADANIPORTS.NS", "APOLLOHOSP.NS", "ASIANPAINT.NS",
-        "AXISBANK.NS", "BAJAJ-AUTO.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "BEL.NS",
-        "BHARTIARTL.NS", "BPCL.NS", "BRITANNIA.NS", "CIPLA.NS", "COALINDIA.NS",
-        "DRREDDY.NS", "EICHERMOT.NS", "ETERNAL.NS", "GRASIM.NS", "HCLTECH.NS",
-        "HDFCBANK.NS", "HDFCLIFE.NS", "HEROMOTOCO.NS", "HINDALCO.NS", "HINDUNILVR.NS",
-        "ICICIBANK.NS", "INDUSINDBK.NS", "INFY.NS", "ITC.NS", "JIOFIN.NS",
-        "JSWSTEEL.NS", "KOTAKBANK.NS", "LT.NS", "M&M.NS", "MARUTI.NS",
-        "NESTLEIND.NS", "NTPC.NS", "ONGC.NS", "POWERGRID.NS", "RELIANCE.NS",
-        "SBILIFE.NS", "SBIN.NS", "SHRIRAMFIN.NS", "SUNPHARMA.NS", "TATACONSUM.NS",
-        "TATAMOTORS.NS", "TATASTEEL.NS", "TCS.NS", "TECHM.NS", "TITAN.NS",
-        "TRENT.NS", "ULTRACEMCO.NS", "WIPRO.NS",
-    }
-)
-INDIA_NIFTY_BANK_TICKERS = frozenset(
-    {
-        "AUBANK.NS", "AXISBANK.NS", "BANDHANBNK.NS", "BANKBARODA.NS", "FEDERALBNK.NS",
-        "HDFCBANK.NS", "ICICIBANK.NS", "IDFCFIRSTB.NS", "INDUSINDBK.NS",
-        "KOTAKBANK.NS", "PNB.NS", "SBIN.NS",
-    }
-)
-INDIA_NIFTY_IT_TICKERS = frozenset(
-    {
-        "COFORGE.NS", "HCLTECH.NS", "INFY.NS", "LTIM.NS", "LTTS.NS", "MPHASIS.NS",
-        "PERSISTENT.NS", "TCS.NS", "TECHM.NS", "WIPRO.NS",
-    }
-)
-
-COMPANY_NAME_OVERRIDES = {
-    "AAPL": "Apple Inc.",
-    "MSFT": "Microsoft Corp.",
-    "GOOGL": "Alphabet Inc. Class A",
-    "GOOG": "Alphabet Inc. Class C",
-    "AMZN": "Amazon.com Inc.",
-    "META": "Meta Platforms Inc.",
-    "NVDA": "NVIDIA Corp.",
-    "TSLA": "Tesla Inc.",
-    "BRK-B": "Berkshire Hathaway Inc.",
-    "JPM": "JPMorgan Chase & Co.",
-    "JNJ": "Johnson & Johnson",
-    "V": "Visa Inc.",
-    "PG": "Procter & Gamble Co.",
-    "HD": "Home Depot Inc.",
-    "MA": "Mastercard Inc.",
-    "UNH": "UnitedHealth Group Inc.",
-    "DIS": "Walt Disney Co.",
-    "ADBE": "Adobe Inc.",
-    "NFLX": "Netflix Inc.",
-    "CMCSA": "Comcast Corp.",
-    "PEP": "PepsiCo Inc.",
-    "KO": "Coca-Cola Co.",
-    "INTC": "Intel Corp.",
-    "CSCO": "Cisco Systems Inc.",
-    "VZ": "Verizon Communications Inc.",
-    "ABT": "Abbott Laboratories",
-    "PFE": "Pfizer Inc.",
-    "MRK": "Merck & Co.",
-    "T": "AT&T Inc.",
-    "XOM": "Exxon Mobil Corp.",
-    "CVX": "Chevron Corp.",
-    "WMT": "Walmart Inc.",
-    "CRM": "Salesforce Inc.",
-    "ACN": "Accenture plc",
-    "AVGO": "Broadcom Inc.",
-    "TXN": "Texas Instruments Inc.",
-    "QCOM": "Qualcomm Inc.",
-    "HON": "Honeywell International Inc.",
-    "PM": "Philip Morris International Inc.",
-    "LLY": "Eli Lilly and Co.",
-    "COST": "Costco Wholesale Corp.",
-    "MCD": "McDonald's Corp.",
-    "NEE": "NextEra Energy Inc.",
-    "DHR": "Danaher Corp.",
-    "BMY": "Bristol Myers Squibb Co.",
-    "AMGN": "Amgen Inc.",
-    "IBM": "International Business Machines Corp.",
-    "ORCL": "Oracle Corp.",
-    "CAT": "Caterpillar Inc.",
-    "GS": "Goldman Sachs Group Inc.",
-    "MS": "Morgan Stanley",
-    "BAC": "Bank of America Corp.",
-    "WFC": "Wells Fargo & Co.",
-    "C": "Citigroup Inc.",
-}
-
-
 @dataclass
 class LivePipelineResult:
     """Return object for CLI and FastAPI callers."""
@@ -266,7 +135,7 @@ def prepare_india_coverage(
 
     settings = getattr(coordinator, "settings", None)
     if coordinator is None:
-        from investment_research.config.india_data import load_india_data_settings
+        from investment_research.platform.settings.india_provider import load_india_data_settings
         from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
         from investment_research.data.ingestion.india_pipeline import ensure_database_schema
         from investment_research.data.providers.india.indianapi_client import IndianApiClient

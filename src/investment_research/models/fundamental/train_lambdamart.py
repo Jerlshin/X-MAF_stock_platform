@@ -11,7 +11,7 @@ from typing import Dict, Iterable, Tuple
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
+from investment_research.platform.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
 
 try:
     from investment_research.models.fundamental.lambdamart_common import (

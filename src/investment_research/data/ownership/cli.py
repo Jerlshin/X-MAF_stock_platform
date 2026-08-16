@@ -11,7 +11,7 @@ from investment_research.data.ownership.discovery import ExaFilingLocator
 from investment_research.data.ownership.india.nse import NseOwnershipFetcher
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.us.sec_edgar import SecOwnershipFetcher
-from investment_research.paths import CACHE_ROOT
+from investment_research.platform.paths import CACHE_ROOT
 
 
 DEFAULT_DB = CACHE_ROOT / "ownership_live.sqlite"
@@ -63,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from investment_research.environment import load_project_environment
+    from investment_research.platform.environment import load_project_environment
 
     load_project_environment()
     args = build_parser().parse_args(argv)

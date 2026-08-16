@@ -20,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from investment_research.config.india_data import load_india_data_settings
-from investment_research.config.storage import load_storage_settings
+from investment_research.platform.settings.india_provider import load_india_data_settings
+from investment_research.platform.settings.storage import load_storage_settings
 from investment_research.data.ingestion.symbol_sync import (
     DEFAULT_SEARCH_TERMS,
     sync_symbols,
@@ -34,8 +34,8 @@ from investment_research.data.providers.india.indianapi_client import (
 )
 from investment_research.data.store.engine import build_engine
 from investment_research.data.store.repositories.operations import OperationsRepository
-from investment_research.environment import load_project_environment
-from investment_research.paths import RUNTIME_REPORT_ROOT
+from investment_research.platform.environment import load_project_environment
+from investment_research.platform.paths import RUNTIME_REPORT_ROOT
 
 
 def _emit(payload: dict[str, Any]) -> None:

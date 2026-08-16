@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from sqlalchemy import func, select
 
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.fundamental.build_india_price_store import (
     _read_sec_csv,
     parse_status,

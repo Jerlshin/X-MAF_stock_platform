@@ -9,7 +9,7 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from investment_research.paths import INDIA_MODEL_ARTIFACTS_ROOT, WORKTREE_ROOT
+from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT, WORKTREE_ROOT
 
 from investment_research.models.fundamental.compare_lambdamart_final_models import (
     DEFAULT_CHALLENGER_ARTIFACT_DIR,

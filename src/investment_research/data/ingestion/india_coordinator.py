@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine
 
-from investment_research.config.india_data import IndiaDataSettings, load_india_data_settings
-from investment_research.config.storage import load_storage_settings
+from investment_research.platform.settings.india_provider import IndiaDataSettings, load_india_data_settings
+from investment_research.platform.settings.storage import load_storage_settings
 from investment_research.data.ingestion.coverage import IndiaCoverageReport, validate_requirements
 from investment_research.data.ingestion.quality import audit_bar_records
 from investment_research.contracts.coverage import BudgetExhaustedError, ItemStatus, ProviderError

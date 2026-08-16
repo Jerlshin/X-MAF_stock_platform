@@ -10,7 +10,7 @@ from typing import Dict, Iterable, List
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import REPORT_ARTIFACTS_ROOT, US_DATASETS_ROOT
+from investment_research.platform.paths import REPORT_ARTIFACTS_ROOT, US_DATASETS_ROOT
 
 from investment_research.models.fundamental.lambdamart_common import (
     infer_feature_columns,

@@ -14,7 +14,7 @@ from investment_research.models.fundamental.compare_lambdamart_final_models impo
 from investment_research.models.fundamental.ownership_promotion import (
     validate_artifact_ownership_promotion,
 )
-from investment_research.paths import INDIA_MODEL_ARTIFACTS_ROOT
+from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT
 
 
 DEFAULT_LAMBDAMART_FEATURE_COUNT = 73

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from investment_research.config.india_data import load_india_data_settings
-from investment_research.config.storage import load_storage_settings
+from investment_research.platform.settings.india_provider import load_india_data_settings
+from investment_research.platform.settings.storage import load_storage_settings
 
 
 def test_storage_path_is_absolute_and_relative_to_worktree(tmp_path: Path) -> None:

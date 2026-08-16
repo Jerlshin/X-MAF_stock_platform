@@ -19,8 +19,8 @@ import logging.config
 from datetime import datetime, timezone
 from pathlib import Path
 
-from investment_research.environment import load_project_environment
-from investment_research.paths import (
+from investment_research.platform.environment import load_project_environment
+from investment_research.platform.paths import (
     CONFIG_ROOT,
     LOG_ROOT,
     SENTIMENT_DATASETS_ROOT,

@@ -13,7 +13,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import CACHE_ROOT
+from investment_research.platform.paths import CACHE_ROOT
 
 log = logging.getLogger(__name__)
 

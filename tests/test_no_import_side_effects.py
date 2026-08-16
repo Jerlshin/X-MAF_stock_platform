@@ -33,12 +33,11 @@ ENV_MUTATION_ALLOWED = {
 
 # Modules with a known import-time environment mutation that predates this
 # test. Each entry is a defect with a scheduled fix, not an approved pattern.
-KNOWN_OFFENDERS = {
-    # llm_provider.py ships a private dotenv parser and executes it at module
-    # scope, writing os.environ[key] = value. Scheduled for removal when the
-    # settings kernel lands (plan Phase 3 / debt D11).
-    f"{PACKAGE}.agents.fundamental.llm_provider": "private dotenv loader at module scope",
-}
+#
+# Empty as of the platform-kernel phase: agents/fundamental/llm_provider.py no
+# longer calls its private dotenv loader at module scope, so the rule below is
+# now enforced with no exceptions.
+KNOWN_OFFENDERS: dict[str, str] = {}
 
 _PROBE = """
 import json, os, sys

@@ -1,29 +1,26 @@
-"""Project environment loading shared by executable entry points."""
+"""Backward-compatible import path for `investment_research.platform.environment`.
 
-from __future__ import annotations
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.environment`
+remains outside this file.
 
-import os
-from pathlib import Path
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
+"""
 
-from dotenv import load_dotenv
+from typing import Any
 
-from investment_research.paths import WORKTREE_ROOT
+from investment_research import platform as _new_root  # noqa: F401
+
+import importlib as _importlib
+
+_target = _importlib.import_module("investment_research.platform.environment")
 
 
-def load_project_environment(env_file: str | Path | None = None) -> bool:
-    """Load the project dotenv without overriding exported process values.
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
-    Programmatic callers remain free to manage ``os.environ`` themselves. The
-    executable entry points call this helper before constructing API clients.
-    ``INVESTMENT_RESEARCH_ENV_FILE`` supports deployments that mount the dotenv
-    somewhere other than the worktree root.
-    """
 
-    configured = env_file or os.getenv("INVESTMENT_RESEARCH_ENV_FILE")
-    path = Path(configured).expanduser() if configured else WORKTREE_ROOT / ".env"
-    try:
-        return bool(load_dotenv(dotenv_path=path, override=False))
-    except OSError:
-        # A read-only deployment may inject variables directly while mounting
-        # an inaccessible dotenv path. Exported credentials remain usable.
-        return False
+def __dir__() -> list[str]:
+    return dir(_target)

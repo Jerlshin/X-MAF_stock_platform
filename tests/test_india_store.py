@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.store.engine import build_engine, create_schema
 from investment_research.data.store.records import PriceBarRecord, SymbolRecord
 from investment_research.data.store.repositories import (

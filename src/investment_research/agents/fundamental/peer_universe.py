@@ -29,7 +29,7 @@ from investment_research.agents.fundamental.lambdamart_feature_contract import (
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
-from investment_research.paths import INDIA_DATASETS_ROOT
+from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
 # Peer snapshots older than this are treated as unusable context. Fundamentals
@@ -537,7 +537,7 @@ def main() -> None:
     args = build_arg_parser().parse_args()
     db_path = args.db_path
     if not db_path:
-        from investment_research.orchestration.live_runner import DEFAULT_DB_PATH
+        from investment_research.platform.settings.runtime import DEFAULT_DB_PATH
 
         db_path = DEFAULT_DB_PATH
     if normalize_contract_market(args.market) == "INDIA":

@@ -35,7 +35,7 @@ from investment_research.orchestration.live_runner import (
     run_live_pipeline,
 )
 from investment_research.orchestration.reports.retail_view import build_retail_report_view
-from investment_research.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT, UI_ROOT
+from investment_research.platform.paths import RUNTIME_MANIFEST_ROOT, RUNTIME_REPORT_ROOT, UI_ROOT
 
 
 app = FastAPI(title="StockStartAI Investment Research System")
@@ -130,7 +130,7 @@ def _report_worker(send_connection: Any, pipeline_kwargs: dict[str, Any]) -> Non
     try:
         # Spawned workers do not necessarily inherit dotenv side effects from
         # alternate ASGI launchers, so load before any feeder is constructed.
-        from investment_research.environment import load_project_environment
+        from investment_research.platform.environment import load_project_environment
 
         load_project_environment()
         result = run_live_pipeline(**pipeline_kwargs)

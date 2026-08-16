@@ -14,7 +14,7 @@ from investment_research.contracts.scoring import (
     ScoreContribution,
 )
 from investment_research.orchestration.run_manifest import LABEL_POLICY_VERSION
-from investment_research.paths import RUNTIME_LABEL_HISTORY_PATH
+from investment_research.platform.paths import RUNTIME_LABEL_HISTORY_PATH
 
 
 LABEL_ORDER = ("AVOID", "HOLD", "BUY", "STRONG BUY")

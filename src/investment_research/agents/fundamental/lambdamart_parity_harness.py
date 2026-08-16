@@ -11,7 +11,7 @@ from typing import Any, Iterable, Sequence
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import US_DATASETS_ROOT
+from investment_research.platform.paths import US_DATASETS_ROOT
 
 from investment_research.agents.fundamental.lambdamart_feature_contract import (
     LambdamartFeatureContract,

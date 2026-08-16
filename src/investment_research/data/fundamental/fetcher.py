@@ -16,7 +16,7 @@ from investment_research.data.fundamental.interim_overlay import (
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
-from investment_research.paths import CACHE_ROOT
+from investment_research.platform.paths import CACHE_ROOT
 
 
 # Points deducted from the data-quality score when scored values rest on an

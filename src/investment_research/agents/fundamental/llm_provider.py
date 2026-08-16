@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Protocol
 
-from investment_research.paths import WORKTREE_ROOT
+from investment_research.platform.paths import WORKTREE_ROOT
 
 PROJECT_ROOT = WORKTREE_ROOT
 DEFAULT_ENV_PATH = PROJECT_ROOT / ".env"
@@ -53,7 +53,13 @@ def load_env_file(path: str | Path = DEFAULT_ENV_PATH, override: bool = False) -
     return True
 
 
-load_env_file()
+# NOTE: this module deliberately does NOT call load_env_file() at import time.
+# Doing so mutated os.environ from a .env on disk during *any* import of this
+# package, silently overriding a library caller that manages its own
+# environment — the exact behaviour the README says is supported. Dotenv
+# loading belongs to executable entry points, which call
+# platform.environment.load_project_environment(); this helper remains for
+# callers that want to load a specific file explicitly.
 
 
 def get_llm_provider() -> str:

@@ -17,7 +17,7 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect
 
-from investment_research.config.storage import load_storage_settings
+from investment_research.platform.settings.storage import load_storage_settings
 from investment_research.data.fundamental.build_india_price_store import (
     parse_status,
     stage_benchmark,
@@ -38,7 +38,7 @@ from investment_research.data.ingestion.bhavcopy_importer import (
 from investment_research.data.store.base import Base
 from investment_research.data.store.engine import build_engine
 from investment_research.data.store import models as _models  # noqa: F401
-from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, WORKTREE_ROOT
+from investment_research.platform.paths import CACHE_ROOT, INDIA_DATASETS_ROOT, WORKTREE_ROOT
 
 
 PIPELINE_VERSION = 1

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from investment_research.config.india_data import IndiaDataSettings
+from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.providers.india.parsers.normalized import (
     parse_company,

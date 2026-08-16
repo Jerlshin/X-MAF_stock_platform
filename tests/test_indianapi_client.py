@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from investment_research.config.india_data import IndiaDataSettings
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.india_provider import IndiaDataSettings
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.contracts.coverage import (
     AuthenticationError,
     BudgetExhaustedError,

@@ -162,7 +162,7 @@ def run_live_check(tickers: list[str], *, include_nse: bool) -> int:
     from investment_research.data.fundamental.store import SnapshotStore
     from investment_research.data.ownership.india.nse import NseOwnershipFetcher
     from investment_research.data.ownership.store import OwnershipStore
-    from investment_research.environment import load_project_environment
+    from investment_research.platform.environment import load_project_environment
 
     load_project_environment()
     client = FMPStableClient.from_environment()

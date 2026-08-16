@@ -8,7 +8,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from investment_research.config.storage import load_storage_settings
+from investment_research.platform.settings.storage import load_storage_settings
 from investment_research.data.store.base import Base
 from investment_research.data.store import models as _models  # noqa: F401
 

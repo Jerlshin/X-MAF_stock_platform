@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Literal, Optional
 import requests
 import requests.exceptions
 
-from investment_research.paths import CACHE_ROOT
+from investment_research.platform.paths import CACHE_ROOT
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import AnnotatedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.config import (
     LLM_API_KEY,

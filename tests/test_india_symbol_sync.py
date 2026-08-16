@@ -7,8 +7,8 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from investment_research.config.india_data import IndiaDataSettings
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.india_provider import IndiaDataSettings
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.ingestion.symbol_sync import (
     ALL_STOCKS_ENDPOINT,
     SymbolSyncCoordinator,

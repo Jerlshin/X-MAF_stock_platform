@@ -38,7 +38,7 @@ from xml.etree import ElementTree
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import INDIA_DATASETS_ROOT
+from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
 RAW_NSE = INDIA_DATASETS_ROOT / "raw" / "nse"

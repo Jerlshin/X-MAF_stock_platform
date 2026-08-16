@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from investment_research.api import ReportRequest
-from investment_research.config.india_data import IndiaDataSettings
+from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.contracts.coverage import CircuitOpenError, ProviderError
 from investment_research.data.providers.india.indianapi_client import IndianApiClient
 from investment_research.orchestration.live_runner import run_live_pipeline

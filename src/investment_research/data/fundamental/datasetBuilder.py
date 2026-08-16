@@ -88,7 +88,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from investment_research.paths import (
+from investment_research.platform.paths import (
     CACHE_ROOT,
     INDIA_DATASETS_ROOT,
     US_DATASETS_ROOT,

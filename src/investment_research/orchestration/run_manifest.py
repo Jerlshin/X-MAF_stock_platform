@@ -19,7 +19,7 @@ from investment_research.contracts.fundamentals import (
 )
 from investment_research.data.ownership.signals import OwnershipRiskOverlay
 from investment_research.contracts.regime import RegimeNodeOutput
-from investment_research.paths import RUNTIME_MANIFEST_ROOT
+from investment_research.platform.paths import RUNTIME_MANIFEST_ROOT
 from investment_research.contracts.evidence import IngestedSignal
 from investment_research.contracts.sentiment import (
     SentimentAlphaFactor,

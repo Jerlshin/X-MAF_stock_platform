@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from investment_research.config.india_data import load_india_data_settings
+from investment_research.platform.settings.india_provider import load_india_data_settings
 from investment_research.data.providers.india.indianapi_client import IndianApiClient
 from investment_research.data.providers.india.parsers.normalized import parse_indices
 from investment_research.data.store.engine import get_engine

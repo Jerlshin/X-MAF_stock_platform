@@ -11,7 +11,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from investment_research.environment import load_project_environment  # noqa: E402
+from investment_research.platform.environment import load_project_environment  # noqa: E402
 
 
 # Load database/provider configuration before the FastAPI app is imported.

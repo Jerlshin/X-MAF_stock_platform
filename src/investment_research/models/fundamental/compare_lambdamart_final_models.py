@@ -10,7 +10,7 @@ from typing import Dict, Iterable, List, Sequence
 
 import pandas as pd
 
-from investment_research.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
+from investment_research.platform.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
 
 try:
     from investment_research.models.fundamental.lambdamart_metrics import evaluate_ranking_frame

@@ -12,7 +12,7 @@ pytest.importorskip("sqlalchemy")
 from fastapi.testclient import TestClient
 
 from investment_research import api as api_module
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.market_screener import screen_stocks, screener_metadata, stock_history
 from investment_research.data.store.engine import build_engine, create_schema
 from investment_research.data.store.records import PriceBarRecord, SymbolRecord

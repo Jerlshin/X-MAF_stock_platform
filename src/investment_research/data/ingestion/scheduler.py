@@ -13,8 +13,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from investment_research.config.india_data import load_india_data_settings
-from investment_research.config.storage import StorageSettings, load_storage_settings
+from investment_research.platform.settings.india_provider import load_india_data_settings
+from investment_research.platform.settings.storage import StorageSettings, load_storage_settings
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.ingestion.india_pipeline import (
     build_arg_parser as build_official_pipeline_parser,
@@ -25,8 +25,8 @@ from investment_research.data.providers.india.indianapi_client import IndianApiC
 from investment_research.data.store.engine import build_engine, session_scope
 from investment_research.data.store.models import PriceBar, RawPayload, Symbol
 from investment_research.data.store.repositories import OperationsRepository, RawPayloadRepository
-from investment_research.environment import load_project_environment
-from investment_research.paths import CACHE_ROOT, INDIA_DATASETS_ROOT
+from investment_research.platform.environment import load_project_environment
+from investment_research.platform.paths import CACHE_ROOT, INDIA_DATASETS_ROOT
 
 
 SCHEDULED_BASE_REQUIREMENTS = frozenset({
@@ -267,7 +267,7 @@ def _cmd_peer_refresh(args: argparse.Namespace) -> int:
         _india_membership_tickers,
         materialize_india_peer_snapshots,
     )
-    from investment_research.orchestration.live_runner import DEFAULT_DB_PATH
+    from investment_research.platform.settings.runtime import DEFAULT_DB_PATH
 
     as_of_date = date.fromisoformat(args.as_of_date)
     today = datetime.now(IST).date()

@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES
+
 
 LEGAL_SUFFIXES = {
     "co",
@@ -379,9 +381,6 @@ def aliases_from_nse_metadata(metadata: Mapping[str, Mapping[str, Any]]) -> list
 
 def aliases_from_us_overrides(overrides: Mapping[str, str] | None = None) -> list[CompanyAlias]:
     if overrides is None:
-        # Lazy import avoids coupling the runtime feeder to the orchestration module.
-        from investment_research.orchestration.live_runner import COMPANY_NAME_OVERRIDES
-
         overrides = COMPANY_NAME_OVERRIDES
     return [
         make_alias(ticker, "US", name, provenance="project:COMPANY_NAME_OVERRIDES")

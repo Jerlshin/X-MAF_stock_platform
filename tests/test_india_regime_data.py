@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from sqlalchemy import create_engine
 
-from investment_research.config.india_data import IndiaDataSettings
+from investment_research.platform.settings.india_provider import IndiaDataSettings
 from investment_research.data.adapters.india_regime import IndiaRegimeAdapter
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.contracts.coverage import ProviderError

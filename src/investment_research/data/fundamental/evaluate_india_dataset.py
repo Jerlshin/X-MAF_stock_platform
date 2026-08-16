@@ -19,7 +19,7 @@ from typing import Any, Iterable
 import numpy as np
 import pandas as pd
 
-from investment_research.paths import INDIA_DATASETS_ROOT, REPORT_ARTIFACTS_ROOT
+from investment_research.platform.paths import INDIA_DATASETS_ROOT, REPORT_ARTIFACTS_ROOT
 
 try:
     from investment_research.data.fundamental.india_bhavcopy_stores import (

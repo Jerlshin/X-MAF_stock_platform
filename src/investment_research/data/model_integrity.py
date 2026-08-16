@@ -17,7 +17,7 @@ from typing import Any, Iterable
 
 import pandas as pd
 
-from investment_research.paths import CONFIG_ROOT
+from investment_research.platform.paths import CONFIG_ROOT
 
 
 DEFAULT_MODEL_SAFETY_CONFIG = CONFIG_ROOT / "model_safety.json"

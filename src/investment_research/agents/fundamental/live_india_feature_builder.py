@@ -31,7 +31,7 @@ from investment_research.data.fundamental.market_data import MarketDataService
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.ownership.model_features import enrich_panel_with_ownership
 from investment_research.data.ownership.store import OwnershipStore
-from investment_research.paths import INDIA_DATASETS_ROOT
+from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
 DEFAULT_INDIA_REFERENCE_PANEL = (

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from investment_research.paths import CONFIG_ROOT
+from investment_research.platform.paths import CONFIG_ROOT
 
 
 DEFAULT_DOMAIN_POLICY_PATH = CONFIG_ROOT / "news_domain_policy.json"

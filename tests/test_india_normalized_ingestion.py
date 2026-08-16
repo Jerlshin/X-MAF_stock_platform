@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import func, select
 
-from investment_research.config.india_data import IndiaDataSettings
-from investment_research.config.storage import StorageSettings, sqlite_database_url
+from investment_research.platform.settings.india_provider import IndiaDataSettings
+from investment_research.platform.settings.storage import StorageSettings, sqlite_database_url
 from investment_research.data.adapters import (
     IndiaFundamentalAdapter,
     IndiaOwnershipAdapter,

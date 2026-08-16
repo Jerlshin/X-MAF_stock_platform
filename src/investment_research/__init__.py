@@ -15,7 +15,7 @@ OpenMP runtime can abort the process while a second LambdaMART model loads.
 
 from typing import TYPE_CHECKING, Any
 
-from investment_research.native_runtime import configure_native_runtime
+from investment_research.platform.native_runtime import configure_native_runtime
 
 # Must run before any import pulls in pandas, NumPy, or XGBoost.
 configure_native_runtime()

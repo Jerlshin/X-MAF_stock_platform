@@ -11,7 +11,7 @@ from typing import Iterator
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-from investment_research.config.storage import StorageSettings, load_storage_settings
+from investment_research.platform.settings.storage import StorageSettings, load_storage_settings
 
 
 _LOCK = threading.Lock()

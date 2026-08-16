@@ -1,41 +1,26 @@
-"""Safe native-library thread settings for the local research runtime.
+"""Backward-compatible import path for `investment_research.platform.native_runtime`.
 
-XGBoost, NumPy, and Arrow can each initialize their own native thread pools.
-On macOS, allowing those pools to initialize independently has caused the
-OpenMP runtime to abort the process while the second LambdaMART model loads.
-Configure them before any scientific-computing modules are imported.
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.native_runtime`
+remains outside this file.
+
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
 """
 
-from __future__ import annotations
+from typing import Any
 
-import os
+from investment_research import platform as _new_root  # noqa: F401
 
+import importlib as _importlib
 
-NATIVE_THREAD_ENV_VARS = (
-    "OMP_NUM_THREADS",
-    "OPENBLAS_NUM_THREADS",
-    "MKL_NUM_THREADS",
-    "VECLIB_MAXIMUM_THREADS",
-    "NUMEXPR_NUM_THREADS",
-)
+_target = _importlib.import_module("investment_research.platform.native_runtime")
 
 
-def _configured_thread_count() -> int:
-    raw_value = os.getenv("INVESTMENT_RESEARCH_NATIVE_THREADS", "1")
-    try:
-        return max(1, int(raw_value))
-    except (TypeError, ValueError):
-        return 1
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
 
-def configure_native_runtime() -> int:
-    """Apply conservative defaults without overriding explicit shell values."""
-
-    thread_count = _configured_thread_count()
-    for variable in NATIVE_THREAD_ENV_VARS:
-        os.environ.setdefault(variable, str(thread_count))
-    return thread_count
-
-
-NATIVE_THREAD_COUNT = configure_native_runtime()
-
+def __dir__() -> list[str]:
+    return dir(_target)

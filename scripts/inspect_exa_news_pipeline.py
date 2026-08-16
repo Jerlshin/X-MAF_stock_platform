@@ -37,8 +37,8 @@ from investment_research.data.news.store import (
     NewsStore,
 )
 from investment_research.data.web_search.exa import ExaSearchClient
-from investment_research.environment import load_project_environment
-from investment_research.paths import CACHE_ROOT, RUNTIME_REPORT_ROOT
+from investment_research.platform.environment import load_project_environment
+from investment_research.platform.paths import CACHE_ROOT, RUNTIME_REPORT_ROOT
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import IngestedSignal, IngestionRequest
 

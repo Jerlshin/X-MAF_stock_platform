@@ -12,7 +12,7 @@ import requests
 
 from investment_research.data.ownership.discovery import ExaFilingLocator
 from investment_research.data.web_search.exa import EXA_SEARCH_ENDPOINT, ExaSearchClient
-from investment_research.environment import load_project_environment
+from investment_research.platform.environment import load_project_environment
 from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import IngestionRequest
@@ -198,7 +198,7 @@ class ExaFeederAndLocatorTests(unittest.TestCase):
 
     def test_environment_loader_does_not_break_exported_env_when_file_is_unreadable(self):
         with patch(
-            "investment_research.environment.load_dotenv",
+            "investment_research.platform.environment.load_dotenv",
             side_effect=PermissionError("blocked"),
         ):
             with patch.dict("os.environ", {"EXA_API_KEY": "exported-key"}, clear=True):
