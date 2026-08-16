@@ -54,7 +54,7 @@ from investment_research.data.reference.sector_fallbacks import (
     get_us_sector_fallback,
     resolve_us_sector,
 )
-from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.reference.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.research.models.eda_lambdamart_dataset import (
     build_recommendations,
     drift_table,

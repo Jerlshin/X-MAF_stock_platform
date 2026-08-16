@@ -106,7 +106,7 @@ from investment_research.data.reference.india_sectors import (
     canonicalize_india_sector,
 )
 from investment_research.data.snapshots.factor_definitions import derive_statement_factors
-from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.reference.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.research.datasets.india_bhavcopy_stores import (
     BenchmarkStore,
     BhavcopyPriceStore,

@@ -28,7 +28,7 @@ from investment_research.analysis.fundamental.feature_contract import (
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.store import SnapshotStore
-from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.reference.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 

@@ -14,6 +14,7 @@ from investment_research.research.models.compare_lambdamart_final_models import 
 from investment_research.research.panels.ownership_promotion import (
     validate_artifact_ownership_promotion,
 )
+from investment_research.contracts.market import normalize_market
 from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT
 
 
@@ -279,23 +280,10 @@ class LambdamartFeatureContract:
         return aligned[ordered_cols].copy()
 
 
-_US_MARKET_ALIASES = frozenset({"US", "USA", "UNITED_STATES", "UNITED STATES"})
-_INDIA_MARKET_ALIASES = frozenset({"IN", "INDIA", "INDIAN", "NSE"})
-
-
-def normalize_contract_market(market: str | None) -> str:
-    """Normalize a market alias to a key in ``MARKET_CONTRACT_CONFIGS``.
-
-    This is the canonical market normalizer. It lives here rather than in
-    ``model_scorer`` so that resolving a feature contract does not require
-    importing the XGBoost-backed scoring modules.
-    """
-    raw = (market or "US").strip().upper().replace("-", "_")
-    if raw in _US_MARKET_ALIASES:
-        return "US"
-    if raw in _INDIA_MARKET_ALIASES:
-        return "INDIA"
-    raise ValueError(f"Unsupported LambdaMART market: {market!r}")
+# The normalizer itself is market vocabulary and lives in contracts/market.py,
+# so a caller that only needs to turn "IN" into "INDIA" no longer has to import
+# this module. Re-exported because callers have always imported it from here.
+normalize_contract_market = normalize_market
 
 
 def get_market_contract_config(market: str | None = "US") -> MarketContractConfig:

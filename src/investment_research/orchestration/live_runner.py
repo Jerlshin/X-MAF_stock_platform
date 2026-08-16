@@ -26,7 +26,6 @@ from investment_research.pipeline.replay import state_from_manifest
 from investment_research.analysis.fundamental.feature_contract import get_market_contract_config
 from investment_research.analysis.fundamental.live_india_feature_builder import build_live_india_model_frame
 from investment_research.analysis.fundamental.live_feature_builder import build_live_model_frame
-from investment_research.analysis.fundamental.model_scorer import normalize_model_market
 from investment_research.analysis.fundamental.peer_universe import (
     load_cached_market_snapshots,
     load_cached_peer_snapshots,
@@ -41,8 +40,11 @@ from investment_research.data.acquisition.us.fmp import (
 )
 from investment_research.data.acquisition.us.market_data import MarketDataService, RegimeMarketData
 from investment_research.contracts.fundamentals import FundamentalSnapshot
+from investment_research.contracts.market import (
+    normalize_market,
+    normalize_ticker_for_market,
+)
 from investment_research.data.snapshots.store import SnapshotStore
-from investment_research.data.snapshots.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.analysis.ownership.signals import build_ownership_overlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.india.nse import NseOwnershipFetcher
@@ -71,8 +73,8 @@ from investment_research.platform.paths import (
 # Reference data lives in its own boundary below the pipeline. It used to be
 # defined here, which forced three lower layers to import upward into this
 # module to reach it.
-from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES
-from investment_research.data.reference.universes import (
+from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES  # noqa: F401
+from investment_research.data.reference.universes import (  # noqa: F401
     DEFAULT_INDIA_TICKERS,
     DEFAULT_TICKERS,
     DEFAULT_US_TICKERS,
@@ -81,6 +83,16 @@ from investment_research.data.reference.universes import (
     INDIA_NIFTY_IT_TICKERS,
     US_DOW_30_TICKERS,
     US_NASDAQ_100_TICKERS,
+)
+
+# The ticker catalog is reference data, not pipeline execution: it answers
+# "what may a caller ask for", which is the question the HTTP catalog route
+# asks. Re-exported here for the duration of the phase because CLI, API, and
+# tests have always imported these names from this module.
+from investment_research.data.reference.ticker_catalog import (  # noqa: F401
+    available_india_tickers,
+    available_market_tickers,
+    available_us_tickers,
 )
 
 # Runtime paths are deployment topology and live in the platform kernel; they
@@ -209,20 +221,6 @@ def _slug(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-") or "run"
 
 
-def normalize_market(market: str | None = "US") -> str:
-    """Normalize market aliases used by CLI, FastAPI, and model scoring."""
-    return normalize_model_market(market)
-
-
-def _normalize_ticker_for_market(ticker: str, market: str) -> str:
-    cleaned = ticker.strip().upper()
-    if not cleaned:
-        return ""
-    if market == "INDIA" and "." not in cleaned:
-        return f"{cleaned}.NS"
-    return cleaned
-
-
 def parse_tickers(values: Iterable[str] | str, *, market: str | None = "US") -> list[str]:
     """Normalize ticker input from CLI strings, comma groups, or JSON lists."""
 
@@ -236,178 +234,11 @@ def parse_tickers(values: Iterable[str] | str, *, market: str | None = "US") -> 
     seen: set[str] = set()
     for raw in raw_values:
         for part in str(raw).split(","):
-            ticker = _normalize_ticker_for_market(part, normalized_market)
+            ticker = normalize_ticker_for_market(part, normalized_market)
             if ticker and ticker not in seen:
                 tickers.append(ticker)
                 seen.add(ticker)
     return tickers
-
-
-def _load_project_us_tickers() -> list[str]:
-    try:
-        from investment_research.data.fundamental.datasetBuilder import US_TICKERS
-    except Exception:
-        return list(DEFAULT_US_TICKERS)
-    update = normalize_us_ticker_universe(list(US_TICKERS))
-    return update.normalized_tickers or list(DEFAULT_US_TICKERS)
-
-
-def _clean_text(value: Any) -> str:
-    if value is None or pd.isna(value):
-        return ""
-    return str(value).strip()
-
-
-@lru_cache(maxsize=1)
-def _latest_us_sector_by_ticker() -> dict[str, str]:
-    """Return sectors from the latest prepared US model rebalance."""
-
-    panel_path = Path(DEFAULT_US_MODEL_FEATURE_PANEL)
-    if not panel_path.exists():
-        return {}
-    try:
-        frame = pd.read_parquet(panel_path, columns=["rebalance_date", "ticker", "sector"])
-    except Exception:
-        return {}
-    if frame.empty or "ticker" not in frame.columns:
-        return {}
-    if "rebalance_date" in frame.columns:
-        frame = frame.copy()
-        frame["rebalance_date"] = pd.to_datetime(frame["rebalance_date"], errors="coerce")
-        latest = frame["rebalance_date"].max()
-        if pd.notna(latest):
-            frame = frame[frame["rebalance_date"].eq(latest)]
-    return {
-        _clean_text(record.get("ticker")).upper(): _clean_text(record.get("sector"))
-        for record in frame.drop_duplicates(subset=["ticker"], keep="last").to_dict(orient="records")
-        if _clean_text(record.get("ticker"))
-    }
-
-
-def _reference_indices(symbol: str, market: str) -> list[str]:
-    if market == "INDIA":
-        indices = ["India Liquid Top 500"]
-        if symbol in INDIA_NIFTY_50_TICKERS:
-            indices.append("NIFTY 50")
-        if symbol in INDIA_NIFTY_BANK_TICKERS:
-            indices.append("NIFTY Bank")
-        if symbol in INDIA_NIFTY_IT_TICKERS:
-            indices.append("NIFTY IT")
-        return indices
-
-    indices = ["S&P 500"]
-    if symbol in US_NASDAQ_100_TICKERS:
-        indices.append("Nasdaq 100")
-    if symbol in US_DOW_30_TICKERS:
-        indices.append("Dow Jones 30")
-    return indices
-
-
-def available_us_tickers() -> list[dict[str, Any]]:
-    """Return the project US ticker universe and UI filter metadata."""
-
-    sectors = _latest_us_sector_by_ticker()
-    return [
-        {
-            "symbol": ticker,
-            "name": COMPANY_NAME_OVERRIDES.get(ticker, ticker),
-            "sector": sectors.get(ticker, ""),
-            "indices": _reference_indices(ticker, "US"),
-            "label": f"{ticker} - {COMPANY_NAME_OVERRIDES.get(ticker, ticker)}",
-        }
-        for ticker in _load_project_us_tickers()
-    ]
-
-
-def _india_rows_from_frame(frame: pd.DataFrame) -> list[dict[str, Any]]:
-    if "ticker" not in frame.columns:
-        return []
-
-    rows: list[dict[str, Any]] = []
-    deduped = frame.dropna(subset=["ticker"]).drop_duplicates(subset=["ticker"]).sort_values("ticker")
-    for record in deduped.to_dict(orient="records"):
-        symbol = _normalize_ticker_for_market(_clean_text(record.get("ticker")), "INDIA")
-        if not symbol:
-            continue
-        company_name = _clean_text(record.get("company_name")) or symbol
-        sector = _clean_text(record.get("sector"))
-        label = f"{symbol} - {company_name}" if company_name != symbol else symbol
-        if sector:
-            label = f"{label} ({sector})"
-        rows.append(
-            {
-                "symbol": symbol,
-                "name": company_name,
-                "sector": sector,
-                "indices": _reference_indices(symbol, "INDIA"),
-                "label": label,
-            }
-        )
-    return rows
-
-
-def _latest_india_panel_tickers() -> list[dict[str, Any]]:
-    panel_path = Path(DEFAULT_INDIA_MODEL_FEATURE_PANEL)
-    if not panel_path.exists():
-        return []
-    columns = ["rebalance_date", "ticker", "company_name", "sector"]
-    try:
-        frame = pd.read_parquet(panel_path, columns=columns)
-    except Exception:
-        frame = pd.read_parquet(panel_path)
-    if "rebalance_date" in frame.columns and not frame.empty:
-        frame = frame.copy()
-        frame["rebalance_date"] = pd.to_datetime(frame["rebalance_date"], errors="coerce")
-        latest = frame["rebalance_date"].max()
-        if pd.notna(latest):
-            frame = frame[frame["rebalance_date"].eq(latest)]
-    return _india_rows_from_frame(frame)
-
-
-def _membership_india_tickers() -> list[dict[str, Any]]:
-    membership_path = INDIA_DATASETS_ROOT / "bhavcopy_stores" / "pit_membership.parquet"
-    if not membership_path.exists():
-        return []
-    columns = ["symbol", "company_name", "sector", "effective_to"]
-    try:
-        frame = pd.read_parquet(membership_path, columns=columns)
-    except Exception:
-        frame = pd.read_parquet(membership_path)
-    if "symbol" in frame.columns and "ticker" not in frame.columns:
-        frame = frame.rename(columns={"symbol": "ticker"})
-    if "effective_to" in frame.columns and not frame.empty:
-        frame = frame.copy()
-        frame["effective_to"] = pd.to_datetime(frame["effective_to"], errors="coerce")
-        latest = frame["effective_to"].max()
-        if pd.notna(latest):
-            frame = frame[frame["effective_to"].eq(latest)]
-    return _india_rows_from_frame(frame)
-
-
-def available_india_tickers() -> list[dict[str, Any]]:
-    """Return India tickers known to the prepared bhavcopy LambdaMART panel."""
-
-    rows = _latest_india_panel_tickers() or _membership_india_tickers()
-    if rows:
-        return rows
-    return [
-        {
-            "symbol": ticker,
-            "name": ticker,
-            "sector": "",
-            "indices": _reference_indices(ticker, "INDIA"),
-            "label": ticker,
-        }
-        for ticker in DEFAULT_INDIA_TICKERS
-    ]
-
-
-def available_market_tickers(market: str | None = "US") -> list[dict[str, Any]]:
-    """Return UI ticker choices for the selected market."""
-    normalized_market = normalize_market(market)
-    if normalized_market == "INDIA":
-        return available_india_tickers()
-    return available_us_tickers()
 
 
 def default_model_feature_panel_for_market(market: str | None = "US") -> Path | None:

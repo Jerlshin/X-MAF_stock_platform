@@ -1,4 +1,4 @@
-"""Backward-compatible import path for `investment_research.data.snapshots.ticker_maintenance`.
+"""Backward-compatible import path for `investment_research.data.reference.ticker_maintenance`.
 
 SHIM: introduced by the architecture restructure so this path keeps resolving
 while callers migrate. Remove once no reference to `investment_research.data.fundamental.ticker_maintenance`
@@ -15,7 +15,7 @@ from investment_research import data as _new_root  # noqa: F401
 
 import importlib as _importlib
 
-_target = _importlib.import_module("investment_research.data.snapshots.ticker_maintenance")
+_target = _importlib.import_module("investment_research.data.reference.ticker_maintenance")
 
 
 def __getattr__(name: str) -> Any:
