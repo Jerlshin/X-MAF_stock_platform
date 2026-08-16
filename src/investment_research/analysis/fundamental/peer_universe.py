@@ -29,6 +29,7 @@ from investment_research.analysis.fundamental.feature_contract import (
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.store import SnapshotStore
 from investment_research.data.reference.ticker_maintenance import normalize_us_ticker_universe
+from investment_research.data.reference.universes import US_TICKERS
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
@@ -123,11 +124,6 @@ def peer_universe_for_market(market: str | None = "US") -> list[str]:
             f"{config.market} scores from a price/technical contract, so it has no "
             "snapshot-derived peer universe. Use a prepared price panel instead."
         )
-
-    try:
-        from investment_research.data.fundamental.datasetBuilder import US_TICKERS
-    except Exception:
-        return list(FALLBACK_US_PEER_TICKERS)
 
     update = normalize_us_ticker_universe(list(US_TICKERS))
     return list(update.normalized_tickers) or list(FALLBACK_US_PEER_TICKERS)

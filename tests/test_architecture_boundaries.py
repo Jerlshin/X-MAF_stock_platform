@@ -135,6 +135,58 @@ def test_enforced_layers_have_no_violations() -> None:
     )
 
 
+# The one import of research/ from outside it that is allowed to exist, and why.
+# Each entry is "<source module> -> <research module>" and must be deferred, so
+# it cannot enter any runtime import closure.
+RESEARCH_IMPORT_ALLOW_LIST: dict[str, str] = {
+    "investment_research.data.ingestion.bhavcopy.download -> "
+    "investment_research.research.datasets.prepare_india_bhavcopy_stores": (
+        "Reachable only through this tool's own --prepare-stores flag. The "
+        "runtime India pipeline sets prepare_stores=False, so building the "
+        "offline dataset stores never enters a runtime closure."
+    ),
+}
+
+
+def test_nothing_outside_research_imports_research() -> None:
+    """The hard rule: the training stack is not on any runtime path.
+
+    Research is exploratory, network-heavy, XGBoost-heavy, and legitimately
+    non-deterministic. Runtime must be deterministic, point-in-time safe,
+    cache-first, and cheap to import. Interleaving them lets research's
+    mutability leak toward the scoring path, so the boundary is one-way and the
+    exceptions are enumerated rather than tolerated.
+    """
+
+    offenders: list[str] = []
+    for edge in collect_edges():
+        if edge.target_layer != "research" or edge.source_layer == "research":
+            continue
+        if edge.key in RESEARCH_IMPORT_ALLOW_LIST:
+            assert edge.deferred, (
+                f"{edge.key} is allow-listed but is now a top-level import. "
+                "An allow-listed research import must stay deferred, or it "
+                "enters the runtime closure."
+            )
+            continue
+        offenders.append(edge.describe())
+    assert not offenders, (
+        "Modules outside research/ import research/:\n  " + "\n  ".join(offenders)
+    )
+
+
+def test_research_import_allow_list_has_no_stale_entries() -> None:
+    """An allow-list entry that no longer exists must be deleted, not kept."""
+
+    current = {
+        edge.key
+        for edge in collect_edges()
+        if edge.target_layer == "research" and edge.source_layer != "research"
+    }
+    stale = sorted(set(RESEARCH_IMPORT_ALLOW_LIST) - current)
+    assert not stale, f"Remove these resolved research-import exceptions: {stale}"
+
+
 def test_io_free_layers_do_not_import_io_libraries() -> None:
     """contracts/ must not import a database, HTTP, or provider library."""
 

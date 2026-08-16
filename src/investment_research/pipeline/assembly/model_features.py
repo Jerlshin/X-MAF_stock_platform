@@ -42,6 +42,9 @@ from investment_research.analysis.fundamental.peer_universe import (
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.contracts.market import normalize_market
+from investment_research.data.acquisition.us.regime_features import (
+    build_regime_feature_frame,
+)
 from investment_research.data.model_integrity import (
     ModelSafetyPolicy,
     RuntimeModelSafety,
@@ -163,8 +166,6 @@ def _apply_model_safety(
 
 def _build_live_regime_frame(as_of_date: pd.Timestamp) -> tuple[pd.DataFrame | None, str | None]:
     """Build the eight training-era regime columns for one as-of date."""
-    from investment_research.data.fundamental.datasetBuilder import build_regime_feature_frame
-
     start = (as_of_date - pd.Timedelta(days=500)).date().isoformat()
     end = (as_of_date + pd.Timedelta(days=10)).date().isoformat()
     try:

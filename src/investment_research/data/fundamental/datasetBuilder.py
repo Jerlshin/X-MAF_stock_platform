@@ -118,6 +118,53 @@ from investment_research.data.snapshots.pit_fundamentals import PITFundamentalSt
 from investment_research.analysis.ownership.model_features import build_ownership_model_features
 from investment_research.data.ownership.store import OwnershipStore
 
+# Five clusters that runtime also needs now live in the boundaries that own
+# them, and are re-exported here so this module's own build functions — and the
+# tests that bind to these names — keep resolving. This module stays a dataset
+# builder; it is no longer the only place these definitions exist.
+from investment_research.analysis.fundamental.alpha_factors import (  # noqa: F401
+    build_alpha_factors,
+)
+from investment_research.analysis.fundamental.sector_relative import (  # noqa: F401
+    INDIA_PRICE_SECTOR_FEATURES,
+    LOWER_IS_BETTER_SECTOR_FEATURES,
+    MIN_SECTOR_RELATIVE_PEERS,
+    RAW_FACTOR_FEATURES,
+    _available_factor_features,
+    _robust_group_zscore,
+    add_sector_relative_features,
+)
+from investment_research.data.acquisition.us.regime_features import (  # noqa: F401
+    _change_since_date,
+    _download_close_prices,
+    _download_fred_series,
+    _latest_on_or_before,
+    _price_to_moving_average,
+    _return_over_observations,
+    add_regime_features,
+    build_regime_feature_frame,
+)
+from investment_research.data.acquisition.india.universe_metadata import (  # noqa: F401
+    NSE_NIFTY500_CONSTITUENTS_URL,
+    _metadata_from_nse_row,
+    _normalize_metadata_text,
+    _nse_symbol_to_yfinance,
+    _read_csv_with_user_agent,
+    load_india_universe_metadata,
+)
+from investment_research.data.reference.benchmarks import (  # noqa: F401
+    IN_SECTOR_ETFS,
+    REGIME_FRED_SERIES,
+    US_SECTOR_ETFS,
+)
+from investment_research.data.reference.company_names import (  # noqa: F401
+    US_TICKER_CIK_FALLBACK,
+)
+from investment_research.data.reference.universes import (  # noqa: F401
+    IN_TICKERS,
+    US_TICKERS,
+)
+
 warnings.filterwarnings("ignore")
 logging.basicConfig(
     level=logging.INFO,
@@ -161,7 +208,6 @@ DEFAULT_LOOKBACK_YEARS = 15
 DEFAULT_IN_LOOKBACK_YEARS = 20
 DEFAULT_IN_UNIVERSE_SIZE = 500
 DEFAULT_WORKERS = max(1, min(8, (os.cpu_count() or 2)))
-MIN_SECTOR_RELATIVE_PEERS = 5
 CHECKPOINT_DIRNAME = "_dataset_checkpoints"
 INDIA_REBALANCE_MODE_MONTHS = {
     "month_end": list(range(1, 13)),
@@ -169,127 +215,11 @@ INDIA_REBALANCE_MODE_MONTHS = {
     "semiannual": IN_REBALANCE_MONTHS,
 }
 
-RAW_FACTOR_FEATURES = [
-    "market_cap",
-    "roe",
-    "roa",
-    "roic",
-    "operating_margin",
-    "gross_margin",
-    "fcf_conversion",
-    "ocf_ebitda",
-    "revenue_cagr",
-    "revenue_accel",
-    "eps_growth",
-    "fcf_growth",
-    "debt_to_equity",
-    "current_ratio",
-    "net_debt_ebitda",
-    "interest_coverage",
-    "pe_ratio",
-    "pb_ratio",
-    "ev_ebitda",
-    "price_to_fcf",
-    "peg_ratio",
-    "alpha_quality_growth",
-    "alpha_earnings_quality",
-    "alpha_efficient_growth",
-    "alpha_value_quality",
-    "alpha_balance_sheet",
-    "alpha_fcf_momentum",
-    "alpha_roic_spread",
-    "alpha_margin_quality",
-    "total_asset_growth",
-    "capex_intensity",
-    "accruals",
-    "shares_outstanding_change",
-    "dividend_yield",
-    "buyback_yield",
-    "piotroski_f_score",
-    "altman_z",
-]
 
-# The India LambdaMART artifact was trained on price/technical features plus
-# their point-in-time sector ranks. Keep these in the same shared ranking
-# helper used by historical builds and live inference.
-INDIA_PRICE_SECTOR_FEATURES = [
-    "price_momentum_1m",
-    "price_momentum_3m",
-    "price_momentum_6m",
-    "price_momentum_9m",
-    "price_momentum_12m",
-    "price_volatility_1m",
-    "price_volatility_3m",
-    "price_volatility_6m",
-    "price_volatility_12m",
-    "price_drawdown_6m",
-    "price_drawdown_12m",
-    "price_to_50dma",
-    "price_to_200dma",
-    "price_52w_high_gap",
-    "price_52w_low_gap",
-    "avg_volume_3m",
-    "volume_trend_1m_12m",
-]
 
-LOWER_IS_BETTER_SECTOR_FEATURES = {
-    "debt_to_equity",
-    "net_debt_ebitda",
-    "pe_ratio",
-    "pb_ratio",
-    "ev_ebitda",
-    "price_to_fcf",
-    "peg_ratio",
-    "total_asset_growth",
-    "capex_intensity",
-    "accruals",
-    "shares_outstanding_change",
-}
 
-REGIME_FRED_SERIES = {
-    "DGS10": "dgs10",
-    "DGS2": "dgs2",
-    "FEDFUNDS": "fed_funds",
-}
 
-# Sector ETF benchmarks for excess return calculation (US)
-US_SECTOR_ETFS = {
-    "Technology":             "XLK",
-    "Health Care":            "XLV",
-    "Financials":             "XLF",
-    "Consumer Discretionary": "XLY",
-    "Consumer Staples":       "XLP",
-    "Industrials":            "XLI",
-    "Energy":                 "XLE",
-    "Materials":              "XLB",
-    "Real Estate":            "XLRE",
-    "Communication Services": "XLC",
-    "Utilities":              "XLU",
-    "Unknown":                "SPY",   # fallback
-}
 
-# India sector proxy ETFs (Nifty sector indices via NSE)
-IN_SECTOR_ETFS = {
-    "Information Technology": "^CNXIT",
-    "Banks":                  "^NSEBANK",
-    "Pharmaceuticals":        "^CNXPHARMA",
-    "Automobiles":            "^CNXAUTO",
-    "Energy":                 "^CNXENERGY",
-    "FMCG":                   "^CNXFMCG",
-    "Metals":                 "^CNXMETAL",
-    "Realty":                 "^CNXREALTY",
-    # Broader NSE macro-industry sectors (no dedicated proxy ETF -> Nifty 50 fallback).
-    "Capital Goods":          "^NSEI",
-    "Construction":           "^NSEI",
-    "Consumer Durables":      "^NSEI",
-    "Services":               "^NSEI",
-    "Telecom":                "^NSEI",
-    "Media":                  "^NSEI",
-    "Textiles":               "^NSEI",
-    "Chemicals":              "^NSEI",
-    "Diversified":            "^NSEI",
-    "Unknown":                "^NSEI",  # Nifty 50 fallback
-}
 
 ALPHA_VANTAGE_ENV_VAR = "ALPHAVANTAGE_API_KEY"
 ALPHA_VANTAGE_ENV_VARS = ("ALPHAVANTAGE_API_KEY", "ALPHA_VANTAGE_API_KEY")
@@ -297,7 +227,6 @@ ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co/query"
 ALPHA_VANTAGE_DEFAULT_CACHE_DIR = str(CACHE_ROOT / "alpha_vantage")
 ALPHA_VANTAGE_DEFAULT_REQUESTS_PER_MINUTE = 75
 ALPHA_VANTAGE_RESOLVED_SYMBOLS_FILE = "resolved_symbols.json"
-NSE_NIFTY500_CONSTITUENTS_URL = "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"
 
 # Alpha Vantage global symbols vary by exchange. Use an explicit map whenever
 # possible; these defaults cover the common India path while allowing overrides.
@@ -313,132 +242,8 @@ ALPHA_VANTAGE_DEFAULT_SYMBOL_ALIASES = {
     "^CNXREALTY": "NIFTY50.INDX",
 }
 
-# Universe definition
-US_TICKERS = [
-    # Large-cap US stocks (broad S&P 500 representative sample)
-    "AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "BRK-B",
-    "JPM", "JNJ", "V", "PG", "HD", "MA", "UNH", "DIS", "ADBE",
-    "NFLX", "CMCSA", "PEP", "KO", "INTC", "CSCO", "VZ", "ABT", "PFE",
-    "MRK", "T", "XOM", "CVX", "WMT", "CRM", "ACN", "AVGO", "TXN",
-    "QCOM", "HON", "PM", "LLY", "COST", "MCD", "NEE", "DHR", "BMY",
-    "AMGN", "IBM", "ORCL", "CAT", "GS", "MS", "BAC", "WFC", "C",
-    "GE", "MMM", "RTX", "BA", "UPS", "FDX", "SHW", "ECL", "APD",
-    "GOOG", "ABBV", "LIN", "TMO", "ISRG", "INTU",
-    "AMD", "BKNG", "SPGI", "AXON", "LOW", "PGR", "BLK", "UNP",
-    "SYK", "TJX", "ETN", "GILD", "DE", "BSX", "ADP", "MDLZ",
-    "SCHW", "COP", "CB", "MRSH", "ADI", "VRTX", "LRCX", "AMT",
-    "KLAC", "MU", "BX", "SBUX", "CME", "SO",
-    "NKE", "MO", "ICE", "DUK", "FISV", "ELV", "WM", "CI", "MCO",
-    "CDNS", "SNPS", "APH", "EQIX", "TT", "PH", "MCK", "CMG",
-    "AON", "TDG", "REGN", "WELL", "CL", "USB", "ZTS",
-    "PNC", "MSI", "ITW", "HCA", "AJG", "ORLY", "EMR", "EOG",
-    "MAR", "APO", "COF", "BK", "RCL", "NOC", "GD",
-    "ADSK", "CTAS", "WMB", "TRV", "AZO", "ROP",
-    "CSX", "JCI", "AEP", "COR", "TFC", "FTNT", "AFL", "FCX",
-    "NSC", "OKE", "DLR", "PAYX", "ALL", "PSA",
-    "MET", "PCAR", "O", "GWW", "AMP", "KMI", "ROST", "D",
-    "SPG", "URI", "FICO", "MNST", "MPC", "CMI", "DHI", "LHX",
-    "PSX", "NEM", "AIG", "F", "VLO", "KR", "A",
-    "KMB", "EXC", "LEN", "CCI", "TEL", "FAST", "MSCI",
-    "FIS", "PEG", "AME", "EA", "YUM", "PRU", "HUM",
-    "IDXX", "TRGP", "SRE", "CTSH", "VRSK",
-    "ODFL", "CHTR", "XEL", "GLW", "IQV", "IR", "GIS", "RSG",
-    "PCG", "ACGL", "ED", "MLM", "GEV", "VMC", "EFX", "CBRE",
-    "WAB", "IT", "EXR", "NUE", "HIG", "EIX", "XYL", "DD",
-    "DAL", "MTD", "HPQ", "AVB", "WTW", "GRMN", "LULU", "ROK",
-    "EBAY", "TSCO", "BRO", "CSGP", "CAH", "PPG", "MPWR",
-    "IRM", "ON", "AWK", "GPN", "TROW",
-    "FITB", "DOV", "DTE", "STT", "BR", "EQR",
-    "PPL", "LYB", "TYL", "MTB", "WEC", "NTAP", "CHD", "ROL",
-    "SBAC", "IFF", "STE", "ES", "WST", "HBAN", "PHM",
-    "WY", "NTRS", "AEE", "FE", "INVH", "CBOE", "RF", "TER",
-    "WDC", "PTC", "LDOS", "LUV", "CINF", "ATO", "STX", "PODD",
-    "EXPE", "CMS", "TDY", "PKG", "ZBH", "DRI", "CLX", "UAL",
-    "LH", "MKC", "BBY", "HOLX", "COO", "OMC", "BALL",
-    "J", "TXT", "SWKS", "MOH", "NRG", "BAX", "IEX", "MAS",
-    "ARE", "DGX", "ESS", "MAA", "EXPD", "DG", "NVR",
-]
 
-# Fallback CIK hints for the prototype US universe. When yfinance metadata is
-# unavailable, we can still resolve the common sample tickers against the local
-# SEC index and keep the pipeline point-in-time correct.
-US_TICKER_CIK_FALLBACK = {
-    "AAPL": 320193,
-    "MSFT": 789019,
-    "GOOGL": 1652044,
-    "AMZN": 1018724,
-    "META": 1326801,
-    "NVDA": 1045810,
-    "TSLA": 1318605,
-    "BRK-B": 1067983,
-    "JPM": 19617,
-    "JNJ": 200406,
-    "V": 1403161,
-    "PG": 80424,
-    "HD": 354950,
-    "MA": 1141391,
-    "UNH": 731766,
-    "DIS": 1744489,
-    "NFLX": 1065280,
-    "CMCSA": 1166691,
-    "PEP": 77476,
-    "KO": 21344,
-    "INTC": 50863,
-    "CSCO": 858877,
-    "VZ": 732712,
-    "ABT": 1800,
-    "PFE": 78003,
-    "MRK": 310158,
-    "T": 732717,
-    "XOM": 34088,
-    "CVX": 93410,
-    "WMT": 104169,
-    "CRM": 1108524,
-    "ACN": 1467373,
-    "AVGO": 1730168,
-    "TXN": 97476,
-    "QCOM": 804328,
-    "HON": 773840,
-    "PM": 1413329,
-    "LLY": 59478,
-    "COST": 909832,
-    "MCD": 63908,
-    "NEE": 753308,
-    "DHR": 313616,
-    "BMY": 14272,
-    "AMGN": 318154,
-    "IBM": 51143,
-    "ORCL": 1341439,
-    "CAT": 18230,
-    "GS": 886982,
-    "MS": 895421,
-    "BAC": 70858,
-    "WFC": 72971,
-    "C": 831001,
-    "GE": 40545,
-    "MMM": 66740,
-    "RTX": 101829,
-    "BA": 12927,
-    "UPS": 1090727,
-    "FDX": 1048911,
-    "SHW": 89800,
-    "ECL": 31462,
-    "APD": 2969,
-    "FISV": 798354,
-    "MRSH": 62709,
-}
 
-IN_TICKERS = [
-    # Nifty 50 representative sample (NSE suffix)
-    "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "HINDUNILVR.NS",
-    "ICICIBANK.NS", "KOTAKBANK.NS", "SBIN.NS", "BHARTIARTL.NS", "ITC.NS",
-    "ASIANPAINT.NS", "AXISBANK.NS", "LT.NS", "BAJFINANCE.NS", "HCLTECH.NS",
-    "TITAN.NS", "WIPRO.NS", "ULTRACEMCO.NS", "NESTLEIND.NS", "SUNPHARMA.NS",
-    "ONGC.NS", "POWERGRID.NS", "NTPC.NS", "COALINDIA.NS", "TATASTEEL.NS",
-    "INDUSINDBK.NS", "TECHM.NS", "BAJAJFINSV.NS", "DIVISLAB.NS", "DRREDDY.NS",
-    "CIPLA.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TATAMOTORS.NS", "M&M.NS",
-    "MARUTI.NS", "JSWSTEEL.NS", "GRASIM.NS", "ADANIPORTS.NS", "APOLLOHOSP.NS",
-]
 
 
 def resolve_market_sector(market: str, ticker: str, sector: Optional[str]) -> str:
@@ -451,144 +256,14 @@ def resolve_market_sector(market: str, ticker: str, sector: Optional[str]) -> st
     return str(sector or "Unknown").strip() or "Unknown"
 
 
-def _nse_symbol_to_yfinance(symbol: str) -> str:
-    """Convert an NSE constituent symbol into the yfinance NSE ticker form."""
-    clean = str(symbol or "").strip().upper()
-    if not clean:
-        return ""
-    if clean.endswith(".NS"):
-        return clean
-    return f"{clean}.NS"
 
 
-def _normalize_metadata_text(value) -> str:
-    if value is None or pd.isna(value):
-        return ""
-    return str(value).strip()
 
 
-def _metadata_from_nse_row(row: pd.Series, index_name: str) -> dict:
-    """Build project metadata from an NSE index constituent CSV row."""
-    lower_cols = {str(col).strip().lower(): col for col in row.index}
-    symbol_col = lower_cols.get("symbol")
-    if not symbol_col:
-        return {}
-
-    symbol = _normalize_metadata_text(row.get(symbol_col)).upper()
-    ticker = _nse_symbol_to_yfinance(symbol)
-    if not ticker:
-        return {}
-
-    sector_col = (
-        lower_cols.get("sector")
-        or lower_cols.get("macro-economic sector")
-        or lower_cols.get("macro economic sector")
-        or lower_cols.get("industry")
-        or lower_cols.get("basic industry")
-    )
-    industry_col = lower_cols.get("industry") or lower_cols.get("basic industry")
-    company_col = lower_cols.get("company name") or lower_cols.get("company")
-    isin_col = lower_cols.get("isin code") or lower_cols.get("isin")
-    series_col = lower_cols.get("series")
-
-    source_sector = _normalize_metadata_text(row.get(sector_col)) if sector_col else ""
-    industry = _normalize_metadata_text(row.get(industry_col)) if industry_col else source_sector
-    canonical_sector = canonicalize_india_sector(source_sector or industry)
-
-    return {
-        "ticker": ticker,
-        "nse_symbol": symbol,
-        "company_name": _normalize_metadata_text(row.get(company_col)) if company_col else "",
-        "isin": _normalize_metadata_text(row.get(isin_col)) if isin_col else "",
-        "series": _normalize_metadata_text(row.get(series_col)) if series_col else "",
-        "industry": industry,
-        "source_sector": source_sector,
-        "sector": canonical_sector,
-        "index_membership": index_name,
-        "exchange": "NSE",
-        "country": "India",
-        "currency": "INR",
-    }
 
 
-def _read_csv_with_user_agent(url: str) -> pd.DataFrame:
-    """Read an NSE CSV URL with browser-like headers for Colab compatibility."""
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "text/csv,application/csv,text/plain,*/*",
-        },
-    )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        payload = response.read()
-    from io import BytesIO
-
-    return pd.read_csv(BytesIO(payload))
 
 
-def load_india_universe_metadata(
-    universe_csv: str | None = None,
-    universe_url: str | None = None,
-    target_size: int = DEFAULT_IN_UNIVERSE_SIZE,
-    index_name: str = "NIFTY 500",
-) -> tuple[list[str], dict[str, dict]]:
-    """
-    Load the India stock universe and metadata.
-
-    Preferred source is an NSE-style constituent CSV with a Symbol column. In
-    Colab, the default URL targets the public Nifty 500 constituent file. If
-    the source is unavailable, we fall back to the small bundled India universe
-    so local smoke tests still run deterministically.
-    """
-    source = universe_csv or universe_url or NSE_NIFTY500_CONSTITUENTS_URL
-    frame = pd.DataFrame()
-    try:
-        if universe_csv:
-            frame = pd.read_csv(universe_csv)
-        else:
-            frame = _read_csv_with_user_agent(source)
-    except Exception as exc:
-        log.warning(
-            "Could not load India universe from %s: %s. Falling back to bundled %d tickers.",
-            source,
-            exc,
-            len(IN_TICKERS),
-        )
-
-    metadata: dict[str, dict] = {}
-    tickers: list[str] = []
-    if not frame.empty:
-        for _, row in frame.iterrows():
-            item = _metadata_from_nse_row(row, index_name=index_name)
-            ticker = item.get("ticker")
-            if ticker and ticker not in metadata:
-                metadata[ticker] = item
-                tickers.append(ticker)
-            if target_size and len(tickers) >= target_size:
-                break
-
-    if not tickers:
-        tickers = _dedupe_tickers(IN_TICKERS)
-        metadata = {
-            ticker: {
-                "ticker": ticker,
-                "nse_symbol": ticker.replace(".NS", ""),
-                "company_name": "",
-                "isin": "",
-                "series": "",
-                "industry": "",
-                "source_sector": "",
-                "sector": "Unknown",
-                "index_membership": "Bundled India Starter Universe",
-                "exchange": "NSE",
-                "country": "India",
-                "currency": "INR",
-            }
-            for ticker in tickers
-        }
-
-    return tickers, metadata
 
 
 def _load_alpha_vantage_symbol_map(path: str | None) -> dict[str, str]:
@@ -2448,93 +2123,6 @@ class SECFundamentalLoader:
 # STEP 3 — ALPHA FACTOR BUILDER
 # =============================================================================
 
-def build_alpha_factors(row: dict) -> dict:
-    """
-    Compute composite alpha factors from raw fundamental metrics.
-    These are the features that go into XGBoost LambdaMART.
-    NaN propagation is intentional — XGBoost handles NaN natively.
-    """
-    def s(key):
-        v = row.get(key, np.nan)
-        return float(v) if pd.notna(v) else np.nan
-
-    def safe_mul(*vals):
-        if any(np.isnan(v) for v in vals):
-            return np.nan
-        return np.prod(vals)
-
-    def safe_div(a, b):
-        if np.isnan(a) or np.isnan(b) or b == 0:
-            return np.nan
-        return a / b
-
-    # ── Raw features (direct pass-through) ───────────────────────────────
-    raw = {
-        "roe":                s("roe"),
-        "roa":                s("roa"),
-        "roic":               s("roic"),
-        "operating_margin":   s("operating_margin"),
-        "gross_margin":       s("gross_margin"),
-        "fcf_conversion":     s("fcf_conversion"),
-        "ocf_ebitda":         s("ocf_ebitda"),
-        "revenue_cagr":       s("revenue_cagr"),
-        "revenue_accel":      s("revenue_acceleration"),
-        "eps_growth":         s("eps_growth"),
-        "fcf_growth":         s("fcf_growth"),
-        "debt_to_equity":     s("debt_to_equity"),
-        "current_ratio":      s("current_ratio"),
-        "net_debt_ebitda":    s("net_debt_ebitda"),
-        "interest_coverage":  s("interest_coverage"),
-        "pe_ratio":           s("pe_ratio"),
-        "pb_ratio":           s("pb_ratio"),
-        "ev_ebitda":          s("ev_ebitda"),
-        "price_to_fcf":       s("price_to_fcf"),
-        "peg_ratio":          s("peg_ratio"),
-        "total_asset_growth": s("total_asset_growth"),
-        "capex_intensity":    s("capex_intensity"),
-        "accruals":           s("accruals"),
-        "shares_outstanding_change": s("shares_outstanding_change"),
-        "dividend_yield":     s("dividend_yield"),
-        "buyback_yield":      s("buyback_yield"),
-        "piotroski_f_score":  s("piotroski_f_score"),
-        "altman_z":           s("altman_z"),
-    }
-
-    # ── Composite alpha factors ───────────────────────────────────────────
-    alpha = {
-        # Quality × Growth × FCF reality check
-        "alpha_quality_growth":       safe_mul(s("roe"), s("fcf_conversion"),
-                                               max(s("revenue_cagr"), -1)),
-
-        # Earnings quality: are profits backed by real cash?
-        "alpha_earnings_quality":     safe_mul(s("fcf_conversion"), s("ocf_ebitda")),
-
-        # Growth efficiency: growing without excessive leverage
-        "alpha_efficient_growth":     safe_div(s("revenue_cagr"),
-                                               max(s("debt_to_equity"), 0.01)),
-
-        # Quality business at a reasonable price
-        "alpha_value_quality":        safe_div(s("roe"), max(s("peg_ratio"), 0.01)),
-
-        # Balance sheet resilience
-        "alpha_balance_sheet":        safe_div(
-            safe_mul(s("current_ratio"), max(s("interest_coverage"), 0)),
-            max(s("net_debt_ebitda"), 0.01)
-        ),
-
-        # FCF yield adjusted for growth momentum
-        "alpha_fcf_momentum":         safe_div(
-            1.0, max(s("price_to_fcf"), 0.01)
-        ) * (1 + max(s("revenue_acceleration"), 0)),
-
-        # Capital efficiency: ROIC vs. leverage cost
-        "alpha_roic_spread":          safe_div(s("roic"), max(s("debt_to_equity"), 0.1)),
-
-        # Profitability ladder: quality of the entire P&L
-        "alpha_margin_quality":       safe_mul(s("gross_margin"), s("operating_margin")),
-    }
-
-    return {**raw, **alpha}
 
 
 def build_pit_fundamental_features(row: dict | None) -> dict:
@@ -2680,212 +2268,26 @@ def add_label_variants(df: pd.DataFrame) -> pd.DataFrame:
     return enriched
 
 
-def _available_factor_features(df: pd.DataFrame) -> list[str]:
-    """Return base factor columns that should receive sector-relative versions."""
-    candidates = (*RAW_FACTOR_FEATURES, *INDIA_PRICE_SECTOR_FEATURES)
-    return [feature for feature in candidates if feature in df.columns]
 
 
-def _robust_group_zscore(values: pd.Series) -> pd.Series:
-    numeric = values.astype(float)
-    median = numeric.median()
-    mad = (numeric - median).abs().median()
-    denom = mad * 1.4826
-    centered = numeric - median
-    if pd.isna(denom) or denom == 0:
-        return centered.where(numeric.isna(), 0.0)
-    return centered / denom
 
 
-def add_sector_relative_features(
-    df: pd.DataFrame,
-    min_peers: int = MIN_SECTOR_RELATIVE_PEERS,
-) -> pd.DataFrame:
-    """
-    Add point-in-time sector-relative percentiles and robust z-scores.
-
-    Features are computed only within each rebalance-date/market/sector group.
-    Small peer groups are left as NaN to avoid unstable rankings.
-    """
-    enriched = df.copy()
-    group_cols = ["rebalance_date", "market", "sector"]
-    factor_features = _available_factor_features(enriched)
-    if not factor_features:
-        return enriched
-
-    derived_columns: dict[str, pd.Series] = {}
-    grouped = list(enriched.groupby(group_cols, sort=False))
-    for feature in factor_features:
-        percentile_col = f"{feature}_sector_percentile"
-        zscore_col = f"{feature}_sector_zscore"
-        percentile_values = pd.Series(np.nan, index=enriched.index, dtype=float)
-        zscore_values = pd.Series(np.nan, index=enriched.index, dtype=float)
-
-        ascending = feature not in LOWER_IS_BETTER_SECTOR_FEATURES
-        for _, group in grouped:
-            valid = group[feature].dropna()
-            if len(valid) < min_peers:
-                continue
-            idx = group.index
-            percentile_values.loc[idx] = group[feature].rank(
-                method="average",
-                pct=True,
-                ascending=ascending,
-            )
-            zscore = _robust_group_zscore(group[feature])
-            if feature in LOWER_IS_BETTER_SECTOR_FEATURES:
-                zscore = -zscore
-            zscore_values.loc[idx] = zscore
-        derived_columns[percentile_col] = percentile_values
-        derived_columns[zscore_col] = zscore_values
-    return pd.concat([enriched, pd.DataFrame(derived_columns, index=enriched.index)], axis=1)
 
 
-def _download_close_prices(tickers: list[str], start: str, end: str) -> pd.DataFrame:
-    """Download adjusted close prices and return an empty frame on failure."""
-    try:
-        raw = yf.download(tickers, start=start, end=end, auto_adjust=True, progress=False)
-    except Exception as exc:
-        log.warning("Regime yfinance download failed: %s", exc)
-        return pd.DataFrame()
-
-    if raw.empty:
-        return pd.DataFrame()
-    if isinstance(raw.columns, pd.MultiIndex):
-        close = raw["Close"]
-    else:
-        close = raw[["Close"]].rename(columns={"Close": tickers[0]})
-    close.index = pd.to_datetime(close.index)
-    return close.sort_index()
 
 
-def _download_fred_series(series_id: str, start: str, end: str) -> pd.Series:
-    """Download a FRED series with pandas only; return empty series on failure."""
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
-    try:
-        frame = pd.read_csv(url)
-    except Exception as exc:
-        log.warning("FRED download failed for %s: %s", series_id, exc)
-        return pd.Series(dtype=float)
-
-    if "observation_date" not in frame.columns or series_id not in frame.columns:
-        log.warning("FRED response for %s did not contain expected columns.", series_id)
-        return pd.Series(dtype=float)
-
-    frame["observation_date"] = pd.to_datetime(frame["observation_date"], errors="coerce")
-    values = pd.to_numeric(frame[series_id].replace(".", np.nan), errors="coerce")
-    series = pd.Series(values.to_numpy(dtype=float), index=frame["observation_date"])
-    start_ts = pd.Timestamp(start)
-    end_ts = pd.Timestamp(end)
-    return series[(series.index >= start_ts) & (series.index <= end_ts)].dropna().sort_index()
 
 
-def _latest_on_or_before(series: pd.Series, date: pd.Timestamp) -> float:
-    values = series.dropna().sort_index()
-    if values.empty:
-        return np.nan
-    values = values[values.index <= date]
-    return float(values.iloc[-1]) if not values.empty else np.nan
 
 
-def _return_over_observations(series: pd.Series, date: pd.Timestamp, observations: int) -> float:
-    values = series.dropna().sort_index()
-    if values.empty:
-        return np.nan
-    values = values[values.index <= date]
-    if len(values) <= observations:
-        return np.nan
-    start_value = float(values.iloc[-observations - 1])
-    end_value = float(values.iloc[-1])
-    if start_value <= 0:
-        return np.nan
-    return (end_value / start_value) - 1.0
 
 
-def _price_to_moving_average(series: pd.Series, date: pd.Timestamp, observations: int) -> float:
-    values = series.dropna().sort_index()
-    if values.empty:
-        return np.nan
-    values = values[values.index <= date]
-    if len(values) < observations:
-        return np.nan
-    moving_average = float(values.tail(observations).mean())
-    latest = float(values.iloc[-1])
-    if moving_average <= 0:
-        return np.nan
-    return (latest / moving_average) - 1.0
 
 
-def _change_since_date(series: pd.Series, date: pd.Timestamp, prior_date: pd.Timestamp) -> float:
-    latest = _latest_on_or_before(series, date)
-    prior = _latest_on_or_before(series, prior_date)
-    if pd.isna(latest) or pd.isna(prior):
-        return np.nan
-    return latest - prior
 
 
-def add_regime_features(df: pd.DataFrame, start: str, end: str) -> pd.DataFrame:
-    """Append market-regime features to every row by rebalance date."""
-    enriched = df.copy()
-    if enriched.empty:
-        return enriched
-
-    regime = build_regime_feature_frame(
-        pd.to_datetime(enriched["rebalance_date"]).dropna().unique(),
-        start=start,
-        end=end,
-    )
-    return enriched.merge(regime, on="rebalance_date", how="left")
 
 
-def build_regime_feature_frame(rebalance_dates: list | np.ndarray, start: str, end: str) -> pd.DataFrame:
-    """Build one regime-feature row per rebalance date."""
-    if len(rebalance_dates) == 0:
-        return pd.DataFrame()
-
-    buffered_start = (pd.Timestamp(start) - pd.Timedelta(days=500)).date().isoformat()
-    buffered_end = (pd.Timestamp(end) + pd.Timedelta(days=10)).date().isoformat()
-
-    close = _download_close_prices(["SPY", "^VIX"], buffered_start, buffered_end)
-    fred = {
-        name: _download_fred_series(series_id, buffered_start, buffered_end)
-        for series_id, name in REGIME_FRED_SERIES.items()
-    }
-
-    spy = close["SPY"] if "SPY" in close.columns else pd.Series(dtype=float)
-    vix = close["^VIX"] if "^VIX" in close.columns else pd.Series(dtype=float)
-    dgs10 = fred.get("dgs10", pd.Series(dtype=float))
-    dgs2 = fred.get("dgs2", pd.Series(dtype=float))
-    fed_funds = fred.get("fed_funds", pd.Series(dtype=float))
-
-    rows = []
-    for rdate in sorted(pd.to_datetime(rebalance_dates).dropna().unique()):
-        date = pd.Timestamp(rdate)
-        rows.append(
-            {
-                "rebalance_date": date,
-                "regime_spy_3m_return": _return_over_observations(spy, date, 63),
-                "regime_spy_12m_return": _return_over_observations(spy, date, 252),
-                "regime_spy_price_to_200dma": _price_to_moving_average(spy, date, 200),
-                "regime_vix_level": _latest_on_or_before(vix, date),
-                "regime_vix_3m_change": _change_since_date(
-                    vix,
-                    date,
-                    date - pd.Timedelta(days=92),
-                ),
-                "regime_yield_curve_10y2y": (
-                    _latest_on_or_before(dgs10, date) - _latest_on_or_before(dgs2, date)
-                ),
-                "regime_fed_funds_rate": _latest_on_or_before(fed_funds, date),
-                "regime_fed_funds_12m_change": _change_since_date(
-                    fed_funds,
-                    date,
-                    date - pd.DateOffset(months=12),
-                ),
-            }
-        )
-
-    return pd.DataFrame(rows)
 
 
 def _prepare_checkpoint_dir(output_path: str) -> str:

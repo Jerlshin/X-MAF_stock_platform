@@ -14,6 +14,9 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES
+from investment_research.data.acquisition.india.universe_metadata import (
+    load_india_universe_metadata,
+)
 
 
 LEGAL_SUFFIXES = {
@@ -424,8 +427,6 @@ def build_default_aliases(
     target_size: int = 500,
 ) -> dict[str, Any]:
     """Build aliases from the official NSE loader and project US overrides."""
-
-    from investment_research.data.fundamental.datasetBuilder import load_india_universe_metadata
 
     _, metadata = load_india_universe_metadata(
         universe_csv=india_universe_csv,

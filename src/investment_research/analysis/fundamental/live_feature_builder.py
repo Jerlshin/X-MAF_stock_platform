@@ -17,12 +17,14 @@ from investment_research.analysis.fundamental.feature_contract import (
     get_market_contract_config,
     load_lambdamart_feature_contract,
 )
-from investment_research.data.fundamental.datasetBuilder import (
-    US_SECTOR_ETFS,
+from investment_research.analysis.fundamental.alpha_factors import build_alpha_factors
+from investment_research.analysis.fundamental.sector_relative import (
     add_sector_relative_features,
-    build_alpha_factors,
+)
+from investment_research.data.acquisition.us.regime_features import (
     build_regime_feature_frame,
 )
+from investment_research.data.reference.benchmarks import US_SECTOR_ETFS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.factor_definitions import derive_statement_factors
 from investment_research.analysis.fundamental.price_features import (

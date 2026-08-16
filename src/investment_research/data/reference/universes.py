@@ -138,3 +138,67 @@ __all__ = [
     "US_DOW_30_TICKERS",
     "US_NASDAQ_100_TICKERS",
 ]
+
+
+# The full project universes used by dataset builds and the ticker catalog.
+# They were declared inside the dataset builder, so listing the tickers a
+# caller may choose from required importing the training stack.
+# Universe definition
+US_TICKERS = [
+    # Large-cap US stocks (broad S&P 500 representative sample)
+    "AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "BRK-B",
+    "JPM", "JNJ", "V", "PG", "HD", "MA", "UNH", "DIS", "ADBE",
+    "NFLX", "CMCSA", "PEP", "KO", "INTC", "CSCO", "VZ", "ABT", "PFE",
+    "MRK", "T", "XOM", "CVX", "WMT", "CRM", "ACN", "AVGO", "TXN",
+    "QCOM", "HON", "PM", "LLY", "COST", "MCD", "NEE", "DHR", "BMY",
+    "AMGN", "IBM", "ORCL", "CAT", "GS", "MS", "BAC", "WFC", "C",
+    "GE", "MMM", "RTX", "BA", "UPS", "FDX", "SHW", "ECL", "APD",
+    "GOOG", "ABBV", "LIN", "TMO", "ISRG", "INTU",
+    "AMD", "BKNG", "SPGI", "AXON", "LOW", "PGR", "BLK", "UNP",
+    "SYK", "TJX", "ETN", "GILD", "DE", "BSX", "ADP", "MDLZ",
+    "SCHW", "COP", "CB", "MRSH", "ADI", "VRTX", "LRCX", "AMT",
+    "KLAC", "MU", "BX", "SBUX", "CME", "SO",
+    "NKE", "MO", "ICE", "DUK", "FISV", "ELV", "WM", "CI", "MCO",
+    "CDNS", "SNPS", "APH", "EQIX", "TT", "PH", "MCK", "CMG",
+    "AON", "TDG", "REGN", "WELL", "CL", "USB", "ZTS",
+    "PNC", "MSI", "ITW", "HCA", "AJG", "ORLY", "EMR", "EOG",
+    "MAR", "APO", "COF", "BK", "RCL", "NOC", "GD",
+    "ADSK", "CTAS", "WMB", "TRV", "AZO", "ROP",
+    "CSX", "JCI", "AEP", "COR", "TFC", "FTNT", "AFL", "FCX",
+    "NSC", "OKE", "DLR", "PAYX", "ALL", "PSA",
+    "MET", "PCAR", "O", "GWW", "AMP", "KMI", "ROST", "D",
+    "SPG", "URI", "FICO", "MNST", "MPC", "CMI", "DHI", "LHX",
+    "PSX", "NEM", "AIG", "F", "VLO", "KR", "A",
+    "KMB", "EXC", "LEN", "CCI", "TEL", "FAST", "MSCI",
+    "FIS", "PEG", "AME", "EA", "YUM", "PRU", "HUM",
+    "IDXX", "TRGP", "SRE", "CTSH", "VRSK",
+    "ODFL", "CHTR", "XEL", "GLW", "IQV", "IR", "GIS", "RSG",
+    "PCG", "ACGL", "ED", "MLM", "GEV", "VMC", "EFX", "CBRE",
+    "WAB", "IT", "EXR", "NUE", "HIG", "EIX", "XYL", "DD",
+    "DAL", "MTD", "HPQ", "AVB", "WTW", "GRMN", "LULU", "ROK",
+    "EBAY", "TSCO", "BRO", "CSGP", "CAH", "PPG", "MPWR",
+    "IRM", "ON", "AWK", "GPN", "TROW",
+    "FITB", "DOV", "DTE", "STT", "BR", "EQR",
+    "PPL", "LYB", "TYL", "MTB", "WEC", "NTAP", "CHD", "ROL",
+    "SBAC", "IFF", "STE", "ES", "WST", "HBAN", "PHM",
+    "WY", "NTRS", "AEE", "FE", "INVH", "CBOE", "RF", "TER",
+    "WDC", "PTC", "LDOS", "LUV", "CINF", "ATO", "STX", "PODD",
+    "EXPE", "CMS", "TDY", "PKG", "ZBH", "DRI", "CLX", "UAL",
+    "LH", "MKC", "BBY", "HOLX", "COO", "OMC", "BALL",
+    "J", "TXT", "SWKS", "MOH", "NRG", "BAX", "IEX", "MAS",
+    "ARE", "DGX", "ESS", "MAA", "EXPD", "DG", "NVR",
+]
+
+
+IN_TICKERS = [
+    # Nifty 50 representative sample (NSE suffix)
+    "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "HINDUNILVR.NS",
+    "ICICIBANK.NS", "KOTAKBANK.NS", "SBIN.NS", "BHARTIARTL.NS", "ITC.NS",
+    "ASIANPAINT.NS", "AXISBANK.NS", "LT.NS", "BAJFINANCE.NS", "HCLTECH.NS",
+    "TITAN.NS", "WIPRO.NS", "ULTRACEMCO.NS", "NESTLEIND.NS", "SUNPHARMA.NS",
+    "ONGC.NS", "POWERGRID.NS", "NTPC.NS", "COALINDIA.NS", "TATASTEEL.NS",
+    "INDUSINDBK.NS", "TECHM.NS", "BAJAJFINSV.NS", "DIVISLAB.NS", "DRREDDY.NS",
+    "CIPLA.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "TATAMOTORS.NS", "M&M.NS",
+    "MARUTI.NS", "JSWSTEEL.NS", "GRASIM.NS", "ADANIPORTS.NS", "APOLLOHOSP.NS",
+]
+

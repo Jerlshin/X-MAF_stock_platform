@@ -17,12 +17,12 @@ from investment_research.analysis.fundamental.live_feature_builder import (
     LiveFeatureFrame,
     build_snapshot_factor_row,
 )
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.analysis.fundamental.sector_relative import (
     MIN_SECTOR_RELATIVE_PEERS,
     RAW_FACTOR_FEATURES,
     add_sector_relative_features,
-    canonicalize_india_sector,
 )
+from investment_research.data.reference.india_sectors import canonicalize_india_sector
 from investment_research.analysis.fundamental.price_features import (
     compute_price_feature_snapshot,
     normalize_external_price_history,

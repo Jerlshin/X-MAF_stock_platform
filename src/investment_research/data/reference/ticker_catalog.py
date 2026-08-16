@@ -33,6 +33,7 @@ from investment_research.data.reference.ticker_maintenance import (
 from investment_research.data.reference.universes import (
     DEFAULT_INDIA_TICKERS,
     DEFAULT_US_TICKERS,
+    US_TICKERS,
     INDIA_NIFTY_50_TICKERS,
     INDIA_NIFTY_BANK_TICKERS,
     INDIA_NIFTY_IT_TICKERS,
@@ -53,13 +54,8 @@ def _clean_text(value: Any) -> str:
 
 
 def _load_project_us_tickers() -> list[str]:
-    # Deferred: the full US universe is still declared inside the dataset
-    # builder, which pulls in the training stack. Falling back to the reference
-    # default keeps the catalog usable without it.
-    try:
-        from investment_research.data.fundamental.datasetBuilder import US_TICKERS
-    except Exception:
-        return list(DEFAULT_US_TICKERS)
+    """Return the project US universe with symbol churn already applied."""
+
     update = normalize_us_ticker_universe(list(US_TICKERS))
     return update.normalized_tickers or list(DEFAULT_US_TICKERS)
 

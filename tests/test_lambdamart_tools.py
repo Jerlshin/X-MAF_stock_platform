@@ -9,6 +9,10 @@ from unittest.mock import patch
 import pandas as pd
 
 from investment_research.data.fundamental import datasetBuilder
+# The regime downloads are resolved inside the acquisition module that owns
+# them, so that is where they must be patched; patching the dataset builder's
+# re-export would bind nothing and the test would hit the network.
+from investment_research.data.acquisition.us import regime_features as regime_features_module
 from investment_research.research.diagnostics.check_india_nsetools_history_coverage import (
     _detect_history_methods,
     _nsetools_symbol_from_ticker,
@@ -1067,8 +1071,10 @@ class LambdaMartToolsTests(unittest.TestCase):
         def fake_fred(series_id, _start, _end):
             return fred[datasetBuilder.REGIME_FRED_SERIES[series_id]]
 
-        with patch.object(datasetBuilder, "_download_close_prices", return_value=close), patch.object(
-            datasetBuilder,
+        with patch.object(
+            regime_features_module, "_download_close_prices", return_value=close
+        ), patch.object(
+            regime_features_module,
             "_download_fred_series",
             side_effect=fake_fred,
         ):
@@ -1087,8 +1093,10 @@ class LambdaMartToolsTests(unittest.TestCase):
             }
         )
 
-        with patch.object(datasetBuilder, "_download_close_prices", return_value=pd.DataFrame()), patch.object(
-            datasetBuilder,
+        with patch.object(
+            regime_features_module, "_download_close_prices", return_value=pd.DataFrame()
+        ), patch.object(
+            regime_features_module,
             "_download_fred_series",
             return_value=pd.Series(dtype=float),
         ):

@@ -31,8 +31,25 @@ CLOSURE_CEILINGS = [
     (f"{PACKAGE}.paths", 5),
     (f"{PACKAGE}.config.storage", 10),
     (f"{PACKAGE}.data.store.engine", 12),
-    (f"{PACKAGE}.orchestration.reports.retail_view", 25),
+    (f"{PACKAGE}.reporting.retail_view", 25),
 ]
+
+# Entry points whose *runtime* closure must contain no training module. This is
+# the by-execution half of the research boundary: the boundary test proves no
+# module names research/, and this proves none loads it.
+RESEARCH_FREE_ENTRY_POINTS = [
+    f"{PACKAGE}.pipeline.runner",
+    f"{PACKAGE}.interfaces.cli.report",
+    f"{PACKAGE}.interfaces.http.app",
+    f"{PACKAGE}.data.ingestion.india_pipeline",
+]
+
+_RESEARCH_PROBE = (
+    "import sys, importlib; importlib.import_module({mod!r}); "
+    "loaded = sorted(m for m in sys.modules "
+    "if m.startswith({pkg!r} + '.research') or 'datasetBuilder' in m); "
+    "print('|'.join(loaded))"
+)
 
 
 def _closure_size(module: str) -> int:
@@ -53,6 +70,30 @@ def test_import_closure_stays_bounded(module: str, ceiling: int) -> None:
         f"{module} now imports {size} internal modules (ceiling {ceiling}). "
         "Something added an eager import to a package __init__ or to a module "
         "on this path; import it lazily or move the dependency."
+    )
+
+
+@pytest.mark.parametrize("module", RESEARCH_FREE_ENTRY_POINTS)
+def test_entry_point_closure_contains_no_training_module(module: str) -> None:
+    """Importing a runtime entry point must not load research/ or the builder.
+
+    Static analysis can be satisfied by a deferred import that still runs on
+    every call. This measures what is actually in `sys.modules` after the
+    import, which is the claim that matters: the training stack — XGBoost
+    trainers, walk-forward harnesses, dataset builders — is not carried by the
+    runtime.
+    """
+
+    proc = subprocess.run(
+        [sys.executable, "-c", _RESEARCH_PROBE.format(mod=module, pkg=PACKAGE)],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    loaded = [name for name in proc.stdout.strip().split("|") if name]
+    assert not loaded, (
+        f"importing {module} loaded training modules: {loaded}. The runtime "
+        "closure must not contain research/ or data.fundamental.datasetBuilder."
     )
 
 
