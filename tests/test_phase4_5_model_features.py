@@ -33,7 +33,7 @@ from investment_research.data.model_integrity import (
     assess_runtime_model_frame,
 )
 from investment_research.data.ownership.model_features import build_ownership_model_features
-from investment_research.data.ownership.schemas import (
+from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,
     InstitutionalHolding,

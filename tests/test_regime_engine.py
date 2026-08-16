@@ -5,7 +5,7 @@ import pandas as pd
 
 from investment_research.orchestration.regime.engine import RegimeClassifierEngine
 from investment_research.orchestration.regime.feature_builder import build_regime_features
-from investment_research.orchestration.regime.schemas import RegimeFeatures
+from investment_research.contracts.regime import RegimeFeatures
 
 
 def make_price_frame(values):

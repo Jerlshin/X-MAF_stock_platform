@@ -14,7 +14,7 @@ from typing import Any, Sequence
 
 from sqlalchemy import Engine, select
 
-from investment_research.data.providers.base import FetchStatus, SUCCESSFUL_STATUSES
+from investment_research.contracts.coverage import FetchStatus, SUCCESSFUL_STATUSES
 from investment_research.data.store.base import utc_now
 from investment_research.data.store.engine import get_engine, session_scope
 from investment_research.data.store.models import (

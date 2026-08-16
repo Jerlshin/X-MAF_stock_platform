@@ -1,7 +1,7 @@
 """
 Weight engine — Step 15 (backtesting integration).
 
-Translates a :class:`~investment_research.xmaf.state_machine.nodes.sentiment_node.schemas.SentimentAlphaFactor`
+Translates a :class:`~investment_research.contracts.sentiment.SentimentAlphaFactor`
 dict (as emitted by ``SentimentNode``) into a signed portfolio weight contribution.
 
 Schema keys consumed

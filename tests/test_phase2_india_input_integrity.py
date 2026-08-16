@@ -15,7 +15,7 @@ from investment_research.data.fundamental.india_sectors import (
     resolve_india_sector,
 )
 from investment_research.data.store.records import EvidenceRecord
-from investment_research.xmaf.connectors.schemas import IngestionRequest
+from investment_research.contracts.evidence import IngestionRequest
 
 
 def test_reviewed_three_stock_sector_resolution_is_canonical_or_explicit() -> None:

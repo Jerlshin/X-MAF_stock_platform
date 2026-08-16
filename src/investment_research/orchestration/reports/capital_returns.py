@@ -8,8 +8,10 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 
 
-CAPITAL_RETURNS_POLICY_VERSION = "capital-returns-v1"
-WACC_POLICY_VERSION = "india-sector-wacc-range-v1-2026"
+from investment_research.contracts.versions import (
+    CAPITAL_RETURNS_POLICY_VERSION,
+    WACC_POLICY_VERSION,
+)
 INDIA_STATUTORY_TAX_FALLBACK = 0.25168
 INDIA_TAX_SOURCE_URL = "https://www.incometax.gov.in/iec/foportal/help/company/return-applicable"
 WACC_SOURCE_URL = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html"

@@ -6,7 +6,7 @@ from investment_research.orchestration.combiner.label_policy import (
     LabelPolicyStore,
     calibrate_band_half_width,
 )
-from investment_research.orchestration.combiner.schemas import ScoreContribution
+from investment_research.contracts.scoring import ScoreContribution
 
 
 def contribution(score: float) -> list[ScoreContribution]:

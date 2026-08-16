@@ -16,7 +16,7 @@ from investment_research.orchestration.reports.retail_view import (
     build_retail_report_view,
 )
 from investment_research.orchestration.reports.terminology import TERMS, format_metric_value, term_for
-from investment_research.orchestration.reports.view_models import (
+from investment_research.contracts.reporting import (
     CalloutView,
     RetailStockView,
     normalize_report_audience,

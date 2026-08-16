@@ -11,7 +11,7 @@ import pandas as pd
 from investment_research.agents.fundamental.feature_builder import build_feature_row
 from investment_research.data.fundamental.datasetBuilder import PriceLoader, SECFundamentalLoader
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 def complete_derived() -> dict:

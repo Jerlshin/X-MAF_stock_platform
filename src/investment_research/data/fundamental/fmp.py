@@ -24,7 +24,7 @@ from investment_research.config.fundamental import (
     MIN_ANNUAL_REVENUE_POINTS,
 )
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 FMP_STABLE_BASE_URL = "https://financialmodelingprep.com/stable"

@@ -1,8 +1,8 @@
 import unittest
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal, IngestionRequest
+from investment_research.contracts.evidence import IngestedSignal, IngestionRequest
 from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import SentimentAlphaFactor
+from investment_research.contracts.sentiment import SentimentAlphaFactor
 from tests.xmaf_fixtures import make_ingested_signal
 
 

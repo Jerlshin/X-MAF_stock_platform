@@ -20,7 +20,7 @@ pd = pytest.importorskip("pandas")
 pytest.importorskip("reportlab")
 pytest.importorskip("matplotlib")
 
-from investment_research.data.fundamental.schemas import (  # noqa: E402
+from investment_research.contracts.fundamentals import (  # noqa: E402
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )

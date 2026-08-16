@@ -1,105 +1,26 @@
-"""Pydantic contracts for combined recommendations."""
+"""Backward-compatible import path for `investment_research.contracts.scoring`.
 
-from __future__ import annotations
+SHIM: introduced by the architecture restructure so this path keeps resolving
+while callers migrate. Remove once no reference to `investment_research.orchestration.combiner.schemas`
+remains outside this file.
 
-from typing import Any, Literal
+Attribute access is forwarded rather than re-exported by name, so the shim
+cannot drift from the module it fronts — including for names that a star
+import would skip.
+"""
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
 
+from investment_research import contracts as _new_root  # noqa: F401
 
-RecommendationLabel = Literal["STRONG BUY", "BUY", "WATCHLIST", "HOLD", "AVOID"]
-ConfidenceLabel = Literal["high", "medium", "low"]
-AnalysisConfidenceLabel = Literal["very low", "low", "moderate", "high", "very high"]
+import importlib as _importlib
 
-
-class ScoreContribution(BaseModel):
-    """One exactly reconcilable contribution to the bounded combined score."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    key: str
-    category: Literal["base", "sentiment", "regime", "ownership", "cap"]
-    points: float
-    reason: str
-    source: str = "deterministic_rule"
+_target = _importlib.import_module("investment_research.contracts.scoring")
 
 
-class ConfidenceComponent(BaseModel):
-    """One evidence-sufficiency input and its weighted contribution."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    key: str
-    label: str
-    weight: float = Field(ge=0.0, le=1.0)
-    score: float = Field(ge=0.0, le=1.0)
-    contribution: float
-    status: str
-    reason: str
-    kind: Literal["weighted", "bonus", "cap"] = "weighted"
+def __getattr__(name: str) -> Any:
+    return getattr(_target, name)
 
 
-class ConfidenceAssessment(BaseModel):
-    """Evidence sufficiency and signal agreement; not predictive reliability."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    policy_version: str
-    evidence_sufficiency: float = Field(ge=0.0, le=1.0)
-    signal_agreement: float = Field(ge=0.0, le=1.0)
-    label: AnalysisConfidenceLabel
-    n_signals: int = Field(ge=0)
-    components: list[ConfidenceComponent] = Field(default_factory=list)
-    standardized_signals: dict[str, float] = Field(default_factory=dict)
-    limiting_factors: list[str] = Field(default_factory=list)
-    calibrated_hit_rate: float | None = None
-    calibration_basis: str | None = None
-
-
-class RecommendationRunDiff(BaseModel):
-    """Structured comparison with the preceding distinct evidence observation."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    previous_evidence_digest: str | None = None
-    current_evidence_digest: str
-    score_delta: float | None = None
-    raw_label_changed: bool = False
-    published_label_changed: bool = False
-    contribution_deltas: dict[str, float] = Field(default_factory=dict)
-    changed_inputs: list[str] = Field(default_factory=list)
-
-
-class CombinedRecommendation(BaseModel):
-    """Final recommendation after fundamentals, sentiment, and regime modifiers."""
-
-    ticker: str
-    base_label: RecommendationLabel
-    final_label: RecommendationLabel
-    alpha_score: float
-    raw_score: float
-    combined_score: float
-    raw_label: RecommendationLabel
-    published_label: RecommendationLabel
-    base_confidence: str
-    adjusted_confidence: ConfidenceLabel
-    confidence_assessment: ConfidenceAssessment
-    sentiment_score: float | None = None
-    sentiment_conviction: float | None = None
-    investment_horizon: Literal["long_term", "short_term", "intraday"] = "short_term"
-    regime_overall: str = "UNKNOWN"
-    regime_context: dict[str, str] = Field(default_factory=dict)
-    confidence_components: dict[str, str] = Field(default_factory=dict)
-    score_contributions: list[ScoreContribution] = Field(default_factory=list)
-    boundary_distances: dict[str, Any] = Field(default_factory=dict)
-    near_boundary: bool = False
-    label_policy_reason: str = "raw label published"
-    evidence_digest: str = ""
-    run_diff: RecommendationRunDiff | None = None
-    ownership_context: dict = Field(default_factory=dict)
-    modifiers: list[str] = Field(default_factory=list)
-    risk_warnings: list[str] = Field(default_factory=list)
-    explanation: str = ""
-    explanation_source: Literal["deterministic", "ollama", "fallback"] = "deterministic"
-    explanation_model: str | None = None
-    diagnostics: list[str] = Field(default_factory=list)
+def __dir__() -> list[str]:
+    return dir(_target)

@@ -20,7 +20,7 @@ from investment_research.data.adapters import (
     IndiaStoredEvidenceFeeder,
     PartialAdjustedPriceHistoryError,
 )
-from investment_research.data.providers.base import BudgetExhaustedError, ProviderError
+from investment_research.contracts.coverage import BudgetExhaustedError, ProviderError
 from investment_research.data.providers.india.indianapi_client import IndianApiClient
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
 from investment_research.data.ingestion.india_acceptance import run_live_acceptance
@@ -64,7 +64,7 @@ from investment_research.data.store.repositories import (
     ScreenerRepository,
     SymbolRepository,
 )
-from investment_research.xmaf.connectors.schemas import ContentType, IngestionRequest
+from investment_research.contracts.evidence import ContentType, IngestionRequest
 
 
 class _Response:

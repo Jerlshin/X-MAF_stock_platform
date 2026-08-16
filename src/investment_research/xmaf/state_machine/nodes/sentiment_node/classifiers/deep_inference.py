@@ -4,7 +4,7 @@ import logging
 import requests
 from typing import List, Dict, Any
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal
+from investment_research.contracts.evidence import IngestedSignal
 
 logger = logging.getLogger(__name__)
 

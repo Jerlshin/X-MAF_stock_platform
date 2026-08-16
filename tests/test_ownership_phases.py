@@ -12,7 +12,7 @@ from investment_research.data.ownership.india.nse import (
     parse_large_deals,
     parse_shareholding_rows,
 )
-from investment_research.data.ownership.schemas import (
+from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,
     OwnershipSnapshot,

@@ -5,13 +5,13 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from investment_research.data.fundamental.schemas import (
+from investment_research.contracts.fundamentals import (
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )
 from investment_research.orchestration.graph import build_graph
 from investment_research.orchestration.live_runner import run_live_pipeline
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
+from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.orchestration.run_manifest import (
     RunManifestV1,
     ScoringInputBundleV1,

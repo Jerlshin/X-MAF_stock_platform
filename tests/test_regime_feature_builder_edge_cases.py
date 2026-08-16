@@ -9,7 +9,7 @@ from investment_research.orchestration.regime.feature_builder import (
     build_regime_features,
 )
 from investment_research.orchestration.regime.rules import classify_rates, classify_volatility
-from investment_research.orchestration.regime.schemas import RegimeFeatures
+from investment_research.contracts.regime import RegimeFeatures
 
 
 def make_ohlc(values, start="2024-01-01"):

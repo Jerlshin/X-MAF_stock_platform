@@ -25,7 +25,7 @@ from investment_research.data.fundamental.interim_overlay import (
     SOURCE_OPERATOR_IMPORT,
     TIER_OPERATOR_IMPORT,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.ownership.signals import OwnershipRiskOverlay
 from investment_research.paths import CACHE_ROOT
 

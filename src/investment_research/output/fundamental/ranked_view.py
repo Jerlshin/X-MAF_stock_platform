@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Dict, Iterable, List
 
 from investment_research.config.fundamental import RANK_LABELS
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput
+from investment_research.contracts.fundamentals import FundamentalAgentOutput
 
 
 def assign_label(alpha_score: float) -> str:

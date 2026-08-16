@@ -24,7 +24,7 @@ from investment_research.orchestration.reports.terminology import (
     metric_key,
     term_for,
 )
-from investment_research.orchestration.reports.view_models import (
+from investment_research.contracts.reporting import (
     BusinessProfileView,
     CAPITAL_RETURNS_REPORT_VIEW_VERSION,
     LONG_TERM_REPORT_VIEW_VERSION,

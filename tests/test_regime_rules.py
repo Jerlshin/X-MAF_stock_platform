@@ -8,7 +8,7 @@ from investment_research.orchestration.regime.rules import (
     classify_rates,
     classify_volatility,
 )
-from investment_research.orchestration.regime.schemas import RegimeFeatures
+from investment_research.contracts.regime import RegimeFeatures
 
 
 class RegimeRulesTests(unittest.TestCase):

@@ -70,7 +70,7 @@ def main() -> None:
     # Imports deferred until after logging is configured so the optional-dependency
     # warnings emitted at module import time (FinBERT/spaCy/etc.) land in the log file.
     from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
-    from investment_research.xmaf.connectors.schemas import IngestionRequest
+    from investment_research.contracts.evidence import IngestionRequest
     from investment_research.xmaf.state_machine.nodes.sentiment_node.engine import SentimentNode
 
     ticker = args.ticker.upper()

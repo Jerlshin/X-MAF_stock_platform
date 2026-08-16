@@ -26,7 +26,7 @@ from typing import Any, Dict
 import pytest
 
 # ── Schema ─────────────────────────────────────────────────────────────────
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import (
+from investment_research.contracts.sentiment import (
     DeceptionBlock,
     EvidenceAnchor,
     InterpretabilityNarrative,
@@ -55,7 +55,7 @@ from investment_research.xmaf.backtesting.weight_engine import build_weight_vect
 from investment_research.xmaf.backtesting.post_trade_audit import audit_sentiment_prediction, batch_audit
 
 # ── Connectors (for mock signal construction) ───────────────────────────────
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal
+from investment_research.contracts.evidence import ContentType, IngestedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import AnnotatedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier2_llm import Tier2Driver, Tier2Result
 

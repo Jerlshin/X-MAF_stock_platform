@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from investment_research.config.india_data import IndiaDataSettings
 from investment_research.data.adapters.india_regime import IndiaRegimeAdapter
 from investment_research.data.ingestion.india_coordinator import IndiaIngestionCoordinator
-from investment_research.data.providers.base import ProviderError
+from investment_research.contracts.coverage import ProviderError
 from investment_research.data.providers.india.parsers.normalized import parse_indices
 from investment_research.data.providers.india.nse_indices import NseIndexHistoryProvider, NseIndexPayload
 from investment_research.data.providers.india.parsers.nse_indices import parse_nse_index_history

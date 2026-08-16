@@ -7,7 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from investment_research.config.fundamental import DISPLAY_ONLY_METRICS
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 MIN_ACCELERATION_BASE_RATIO = 0.05

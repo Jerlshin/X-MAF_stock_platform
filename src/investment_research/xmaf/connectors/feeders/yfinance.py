@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 from typing import List
 
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,
     IngestionRequest,

@@ -374,7 +374,7 @@ class TestLadderProvenance:
         )
 
     def test_screener_filled_field_is_marked_tier_three(self, tmp_path):
-        from investment_research.data.fundamental.schemas import FundamentalSnapshot
+        from investment_research.contracts.fundamentals import FundamentalSnapshot
         from investment_research.data.screener_import.store import merge_snapshot_with_import
 
         store, known_by = self._store_with_rows(tmp_path)

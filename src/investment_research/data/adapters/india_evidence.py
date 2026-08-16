@@ -6,7 +6,7 @@ from investment_research.data.news.aliases import CompanyAliasStore
 from investment_research.data.news.store import DEFAULT_NEWS_DB_PATH
 from investment_research.data.store.repositories.evidence import EvidenceRepository
 from investment_research.xmaf.connectors.feeders.base import BaseFeeder
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,
     IngestionRequest,

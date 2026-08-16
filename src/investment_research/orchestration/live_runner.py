@@ -40,7 +40,7 @@ from investment_research.data.fundamental.fmp import (
     merge_fundamental_snapshots,
 )
 from investment_research.data.fundamental.market_data import MarketDataService, RegimeMarketData
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.data.ownership.signals import build_ownership_overlay
@@ -59,7 +59,7 @@ from investment_research.data.model_integrity import (
     load_model_safety_policy,
 )
 from investment_research.data.ingestion.coverage import IndiaCoverageReport
-from investment_research.orchestration.reports.view_models import normalize_report_audience
+from investment_research.contracts.reporting import normalize_report_audience
 from investment_research.paths import (
     CACHE_ROOT,
     INDIA_DATASETS_ROOT,

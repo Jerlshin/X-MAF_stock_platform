@@ -5,7 +5,7 @@ Network-free: every external SDK / HTTP call is monkeypatched or replaced with
 a fake client attached directly to the feeder instance. These tests exercise
 the ``_fetch`` implementation of each feeder in isolation, verifying that the
 native payload shape of each source is correctly normalized into the
-:class:`~investment_research.xmaf.connectors.schemas.IngestedSignal` contract (cf. ``test_pipeline.py``,
+:class:`~investment_research.contracts.evidence.IngestedSignal` contract (cf. ``test_pipeline.py``,
 which covers the source-agnostic ``BaseFeeder.safe_fetch`` contract and
 aggregator dedup logic).
 """
@@ -21,7 +21,7 @@ from investment_research.xmaf.connectors.feeders.alpaca import AlpacaNewsFeeder
 from investment_research.xmaf.connectors.feeders.fmp import FMPTranscriptFeeder
 from investment_research.xmaf.connectors.feeders.reddit import RedditSocialFeeder
 from investment_research.xmaf.connectors.feeders.yfinance import YFinanceNewsFeeder
-from investment_research.xmaf.connectors.schemas import ContentType, IngestionRequest
+from investment_research.contracts.evidence import ContentType, IngestionRequest
 
 _NOW = datetime.now(timezone.utc)
 

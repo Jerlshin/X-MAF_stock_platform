@@ -1,8 +1,8 @@
 import unittest
 
 from investment_research.orchestration.combiner.rules import aggregate_sentiment_score, combine_signals
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput
+from investment_research.contracts.regime import RegimeNodeOutput
+from investment_research.contracts.fundamentals import FundamentalAgentOutput
 
 
 def make_fundamental(ticker="AAPL", alpha_score=56.0, confidence="medium", red_flags=None):

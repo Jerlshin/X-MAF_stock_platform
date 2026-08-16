@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 
-RUN_METRICS_VERSION = "run-metrics-v1"
+from investment_research.contracts.versions import RUN_METRICS_VERSION
 
 
 def _field(payload: Any, name: str, default: Any = None) -> Any:

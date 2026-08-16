@@ -23,7 +23,7 @@ from investment_research.data.fundamental.datasetBuilder import (
     build_alpha_factors,
     build_regime_feature_frame,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.factor_definitions import derive_statement_factors
 from investment_research.data.fundamental.india_bhavcopy_stores import (
     compute_price_feature_snapshot,

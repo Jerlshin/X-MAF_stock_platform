@@ -6,12 +6,12 @@ import math
 import statistics
 from typing import Any
 
-from investment_research.data.fundamental.interim_overlay import (
+from investment_research.contracts.periods import (
     BASIS_ANNUAL,
     BASIS_INTERIM,
     INTERIM_BASIS_CONFIDENCE_FACTOR,
 )
-from investment_research.orchestration.combiner.schemas import (
+from investment_research.contracts.scoring import (
     ConfidenceAssessment,
     ConfidenceComponent,
 )

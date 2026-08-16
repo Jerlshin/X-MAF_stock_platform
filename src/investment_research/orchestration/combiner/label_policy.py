@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from investment_research.orchestration.combiner.schemas import (
+from investment_research.contracts.scoring import (
     RecommendationRunDiff,
     ScoreContribution,
 )

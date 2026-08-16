@@ -250,7 +250,7 @@ class CompanyAliasStore:
 
         base = normalized.removesuffix(".NS").removesuffix(".BO")
         try:
-            from investment_research.xmaf.connectors.schemas import TICKER_ALIASES
+            from investment_research.contracts.evidence import TICKER_ALIASES
 
             static_aliases = tuple(TICKER_ALIASES.get(base, ()))
         except Exception:

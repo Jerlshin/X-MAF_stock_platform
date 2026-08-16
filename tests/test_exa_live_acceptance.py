@@ -11,7 +11,7 @@ from investment_research.data.news.aliases import CompanyAliasStore, build_defau
 from investment_research.data.news.store import NewsBudgetLedger, NewsStore
 from investment_research.data.web_search.exa import ExaSearchClient
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
-from investment_research.xmaf.connectors.schemas import IngestionRequest
+from investment_research.contracts.evidence import IngestionRequest
 
 
 RUN_LIVE = os.getenv("RUN_EXA_LIVE_ACCEPTANCE", "").strip().lower() in {"1", "true", "yes"}

@@ -20,7 +20,7 @@ from investment_research.config.india_data import IndiaDataSettings, load_india_
 from investment_research.config.storage import load_storage_settings
 from investment_research.data.ingestion.coverage import IndiaCoverageReport, validate_requirements
 from investment_research.data.ingestion.quality import audit_bar_records
-from investment_research.data.providers.base import BudgetExhaustedError, ItemStatus, ProviderError
+from investment_research.contracts.coverage import BudgetExhaustedError, ItemStatus, ProviderError
 from investment_research.data.providers.india.indianapi_client import IndianApiClient, PROVIDER_NAME
 from investment_research.data.providers.india.indianapi_endpoints import ENDPOINTS
 from investment_research.data.providers.india.nse_indices import NseIndexHistoryProvider

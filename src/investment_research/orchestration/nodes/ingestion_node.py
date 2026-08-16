@@ -7,7 +7,7 @@ from typing import Any
 
 from investment_research.orchestration.state import StockOrchestratorState
 from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
-from investment_research.xmaf.connectors.schemas import IngestionRequest
+from investment_research.contracts.evidence import IngestionRequest
 
 
 _DEFAULT_FEEDER: UnifiedDataFeeder | None = None

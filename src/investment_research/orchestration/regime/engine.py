@@ -13,7 +13,7 @@ from investment_research.orchestration.regime.rules import (
     classify_rates,
     classify_volatility,
 )
-from investment_research.orchestration.regime.schemas import RegimeFeatures, RegimeNodeOutput
+from investment_research.contracts.regime import RegimeFeatures, RegimeNodeOutput
 
 
 def _model_dump(model: RegimeFeatures) -> dict[str, float | None]:

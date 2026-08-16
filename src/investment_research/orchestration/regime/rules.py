@@ -7,7 +7,7 @@ from typing import Literal
 
 import pandas as pd
 
-from investment_research.orchestration.regime.schemas import RegimeFeatures
+from investment_research.contracts.regime import RegimeFeatures
 
 
 EquityTrendRegime = Literal["BULL", "BEAR", "SIDEWAYS", "UNKNOWN"]

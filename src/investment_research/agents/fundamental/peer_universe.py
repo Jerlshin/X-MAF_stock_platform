@@ -26,7 +26,7 @@ from investment_research.agents.fundamental.lambdamart_feature_contract import (
     get_market_contract_config,
     normalize_contract_market,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.data.fundamental.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.paths import INDIA_DATASETS_ROOT

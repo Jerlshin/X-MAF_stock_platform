@@ -1,7 +1,7 @@
 import logging
 from typing import List
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal
+from investment_research.contracts.evidence import IngestedSignal
 
 logger = logging.getLogger(__name__)
 

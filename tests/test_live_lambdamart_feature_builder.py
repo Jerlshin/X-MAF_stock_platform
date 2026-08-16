@@ -17,7 +17,7 @@ from investment_research.agents.fundamental.lambdamart_parity_harness import (
     build_live_style_frame_from_historical_query,
     run_historical_lambdamart_parity,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 def make_snapshot(ticker: str, sector: str = "Technology") -> FundamentalSnapshot:

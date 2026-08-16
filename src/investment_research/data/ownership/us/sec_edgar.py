@@ -11,7 +11,7 @@ from typing import Any, Iterable, Mapping
 
 import requests
 
-from investment_research.data.ownership.schemas import InsiderTransaction, InstitutionalHolding
+from investment_research.contracts.ownership import InsiderTransaction, InstitutionalHolding
 from investment_research.data.ownership.store import OwnershipStore
 
 

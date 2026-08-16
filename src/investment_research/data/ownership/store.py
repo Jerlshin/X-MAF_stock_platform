@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterable, Sequence, TypeVar
 
-from investment_research.data.ownership.schemas import (
+from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,
     InstitutionalHolding,

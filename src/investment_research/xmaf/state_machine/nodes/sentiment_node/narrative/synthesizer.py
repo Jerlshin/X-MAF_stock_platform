@@ -40,7 +40,7 @@ from investment_research.xmaf.state_machine.nodes.sentiment_node.config import (
     TIER2_LLM_MODEL,
     TIER2_LLM_URL,
 )
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import (
+from investment_research.contracts.sentiment import (
     EvidenceAnchor,
     InterpretabilityNarrative,
     NarrativeDriver,

@@ -10,7 +10,7 @@ from typing import Any, Literal, Mapping
 from investment_research.orchestration.reports.capital_returns import CapitalReturnsAnalysis
 
 
-VALUATION_POLICY_VERSION = "valuation-v1"
+from investment_research.contracts.versions import VALUATION_POLICY_VERSION
 VALUATION_SOURCE_URL = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/dcf.htm"
 
 

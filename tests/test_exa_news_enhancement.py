@@ -33,7 +33,7 @@ from investment_research.data.news.store import (
 )
 from investment_research.data.web_search.exa import ExaSearchClient
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal, IngestionRequest
+from investment_research.contracts.evidence import ContentType, IngestedSignal, IngestionRequest
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier0_gate import apply_tier0_gate
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import (
     AnnotatedSignal,

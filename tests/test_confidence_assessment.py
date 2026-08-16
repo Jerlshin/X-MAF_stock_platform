@@ -1,11 +1,11 @@
 import unittest
 
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput
+from investment_research.contracts.fundamentals import FundamentalAgentOutput
 from investment_research.orchestration.combiner.confidence import (
     assess_confidence,
     assign_confidence_label,
 )
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
+from investment_research.contracts.regime import RegimeNodeOutput
 
 
 def fundamental_fixture() -> FundamentalAgentOutput:

@@ -14,7 +14,7 @@ from investment_research.data.fundamental.interim_overlay import (
     annual_provenance,
     build_interim_overlay,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.fundamental.store import SnapshotStore
 from investment_research.paths import CACHE_ROOT
 

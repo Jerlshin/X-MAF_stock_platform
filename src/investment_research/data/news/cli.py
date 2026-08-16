@@ -11,7 +11,7 @@ from typing import Any, Sequence
 from investment_research.data.news.aliases import CompanyAliasStore, build_default_aliases
 from investment_research.data.news.store import DEFAULT_NEWS_DB_PATH, NewsBudgetLedger, NewsStore
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
-from investment_research.xmaf.connectors.schemas import IngestionRequest
+from investment_research.contracts.evidence import IngestionRequest
 
 
 def _parser() -> argparse.ArgumentParser:

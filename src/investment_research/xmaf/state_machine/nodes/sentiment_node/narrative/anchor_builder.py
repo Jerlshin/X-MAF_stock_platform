@@ -23,10 +23,10 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Literal
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal
+from investment_research.contracts.evidence import IngestedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import AnnotatedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier2_llm import Tier2Result
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import EvidenceAnchor, NarrativeDriver
+from investment_research.contracts.sentiment import EvidenceAnchor, NarrativeDriver
 from investment_research.xmaf.state_machine.nodes.sentiment_node.transcripts.answer_relevance import DeceptionScore
 
 logger = logging.getLogger(__name__)

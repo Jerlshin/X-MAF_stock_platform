@@ -29,7 +29,7 @@ from typing import Any, Iterable, Sequence
 
 from sqlalchemy import Engine, select
 
-from investment_research.data.providers.base import (
+from investment_research.contracts.coverage import (
     BudgetExhaustedError,
     ItemStatus,
     ProviderDisabledError,

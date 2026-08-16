@@ -1,7 +1,7 @@
 import unittest
 
 from investment_research.orchestration.nodes.regime_node import regime_node
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
+from investment_research.contracts.regime import RegimeNodeOutput
 
 
 class FakeRegimeEngine:

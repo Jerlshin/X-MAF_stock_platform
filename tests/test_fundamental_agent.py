@@ -6,7 +6,7 @@ import pandas as pd
 from investment_research.agents.fundamental.feature_builder import build_feature_row
 from investment_research.agents.fundamental.llm_explanation import LLMExplanationService
 from investment_research.agents.fundamental.pipeline import run_fundamental_agent
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 def make_snapshot(

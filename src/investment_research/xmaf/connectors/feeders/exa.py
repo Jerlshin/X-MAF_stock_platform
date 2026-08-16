@@ -20,7 +20,7 @@ from investment_research.data.news.store import (
 )
 from investment_research.data.web_search.exa import ExaSearchClient, ExaSearchResponse
 from investment_research.xmaf.connectors.feeders.base import BaseFeeder
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,
     IngestionRequest,

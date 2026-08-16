@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import DateTime, JSON, String
@@ -10,15 +10,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def ensure_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+# Re-exported so the many modules importing these from here keep working; the
+# definitions now live in the platform kernel so that contracts/ can use them
+# without depending on SQLAlchemy.
+from investment_research.platform.time import ensure_utc, utc_now
 
 
 class UTCDateTime(TypeDecorator[datetime]):

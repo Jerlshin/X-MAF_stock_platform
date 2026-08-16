@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from typing import List
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal, IngestionRequest
+from investment_research.contracts.evidence import IngestedSignal, IngestionRequest
 
 logger = logging.getLogger(__name__)
 

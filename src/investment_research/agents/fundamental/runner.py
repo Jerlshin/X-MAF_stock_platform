@@ -14,7 +14,7 @@ from investment_research.agents.fundamental.llm_explanation import (
 )
 from investment_research.agents.fundamental.model_scorer import ENSEMBLE_OUTPUT_FIELDS, ModelScoringService
 from investment_research.agents.fundamental.score_engine import score_feature_rows
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput, FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalAgentOutput, FundamentalSnapshot
 
 
 def _merge_model_scores(

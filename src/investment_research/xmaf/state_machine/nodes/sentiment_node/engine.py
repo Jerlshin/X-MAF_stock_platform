@@ -26,7 +26,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
 
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal
+from investment_research.contracts.evidence import ContentType, IngestedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier0_gate import apply_tier0_gate
 from investment_research.xmaf.state_machine.nodes.sentiment_node.cascade.tier1_finbert import (
     AnnotatedSignal,
@@ -61,7 +61,7 @@ from investment_research.xmaf.state_machine.nodes.sentiment_node.narrative.ancho
 from investment_research.xmaf.state_machine.nodes.sentiment_node.narrative.synthesizer import (
     synthesize_narrative,
 )
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import (
+from investment_research.contracts.sentiment import (
     DeceptionBlock,
     EvidenceAnchor,
     ModalityFactor,

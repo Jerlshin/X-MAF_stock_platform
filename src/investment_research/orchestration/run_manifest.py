@@ -13,27 +13,32 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from investment_research.data.fundamental.schemas import (
+from investment_research.contracts.fundamentals import (
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )
 from investment_research.data.ownership.signals import OwnershipRiskOverlay
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
+from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.paths import RUNTIME_MANIFEST_ROOT
-from investment_research.xmaf.connectors.schemas import IngestedSignal
-from investment_research.xmaf.state_machine.nodes.sentiment_node.schemas import (
+from investment_research.contracts.evidence import IngestedSignal
+from investment_research.contracts.sentiment import (
     SentimentAlphaFactor,
 )
 
 
-MANIFEST_SCHEMA_VERSION = "1.0"
-SCORING_INPUT_SCHEMA_VERSION = "1.0"
-MANIFEST_SCHEMA_VERSION_V2 = "2.0"
-SCORING_INPUT_SCHEMA_VERSION_V2 = "2.0"
-SCORE_POLICY_VERSION = "combiner-v3"
-FUNDAMENTAL_SCORE_POLICY_VERSION = "fundamental-rank-v3"
-CONFIDENCE_POLICY_VERSION = "confidence-v2"
-LABEL_POLICY_VERSION = "label-stability-v1"
+# Defined in contracts/versions.py so the full set can be enumerated and
+# pinned; re-exported here because callers have always imported them from this
+# module.
+from investment_research.contracts.versions import (
+    CONFIDENCE_POLICY_VERSION,
+    FUNDAMENTAL_SCORE_POLICY_VERSION,
+    LABEL_POLICY_VERSION,
+    MANIFEST_SCHEMA_VERSION,
+    MANIFEST_SCHEMA_VERSION_V2,
+    SCORE_POLICY_VERSION,
+    SCORING_INPUT_SCHEMA_VERSION,
+    SCORING_INPUT_SCHEMA_VERSION_V2,
+)
 
 
 def _jsonable(value: Any) -> Any:

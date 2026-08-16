@@ -18,7 +18,7 @@ from typing import Dict, List
 
 from typing_extensions import TypedDict
 
-from investment_research.xmaf.connectors.schemas import IngestedSignal
+from investment_research.contracts.evidence import IngestedSignal
 
 
 class RegimeState(TypedDict):

@@ -17,7 +17,7 @@ from investment_research.data.fundamental.interim_overlay import (
     build_interim_overlay,
     statement_age_days,
 )
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.store.repositories.company import CompanyRepository
 from investment_research.data.store.repositories.symbols import SymbolRepository
 

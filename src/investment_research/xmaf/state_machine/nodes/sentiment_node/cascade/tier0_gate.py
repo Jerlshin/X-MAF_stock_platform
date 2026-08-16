@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 from typing import List, Tuple
 
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal
+from investment_research.contracts.evidence import ContentType, IngestedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.config import LOWTRUST_SALIENCE_FLOOR
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ def apply_tier0_gate(
     Parameters
     ----------
     signals:
-        Raw list of :class:`~investment_research.xmaf.connectors.schemas.IngestedSignal` objects
+        Raw list of :class:`~investment_research.contracts.evidence.IngestedSignal` objects
         as produced by ``UnifiedDataFeeder``.
     lowtrust_salience_floor:
         Override for ``τ_lowtrust_floor``; defaults to the value in

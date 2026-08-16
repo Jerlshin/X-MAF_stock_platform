@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 import requests
 
-from investment_research.data.ownership.schemas import (
+from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,
     OwnershipSnapshot,

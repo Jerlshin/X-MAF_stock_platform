@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from investment_research.data.fundamental.schemas import (
+from investment_research.contracts.fundamentals import (
     FundamentalAgentOutput,
     FundamentalSnapshot,
 )
 from investment_research.orchestration.graph import build_graph
-from investment_research.orchestration.regime.schemas import RegimeNodeOutput
+from investment_research.contracts.regime import RegimeNodeOutput
 
 
 AS_OF_DATE = "2026-08-12"

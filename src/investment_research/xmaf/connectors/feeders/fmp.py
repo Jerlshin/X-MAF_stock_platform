@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple
 
 import requests
 
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,
     IngestionRequest,

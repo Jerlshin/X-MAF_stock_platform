@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from investment_research.data.fundamental.market_data import MarketDataService
-from investment_research.orchestration.regime.schemas import RegimeFeatures
+from investment_research.contracts.regime import RegimeFeatures
 
 
 def _to_float(value: Any) -> float | None:

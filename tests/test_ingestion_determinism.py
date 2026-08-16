@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     IngestedSignal,
     IngestionRequest,
 )

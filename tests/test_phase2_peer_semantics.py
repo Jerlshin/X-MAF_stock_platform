@@ -9,7 +9,7 @@ import pandas as pd
 from investment_research.agents.fundamental.score_engine import score_feature_rows
 from investment_research.agents.fundamental.peer_universe import materialize_india_peer_snapshots
 from investment_research.config.fundamental import DIMENSION_METRICS
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.orchestration.nodes.combiner_node import combiner_node
 
 

@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 from investment_research.config.india_data import IndiaDataSettings
 from investment_research.config.storage import StorageSettings, sqlite_database_url
-from investment_research.data.providers.base import (
+from investment_research.contracts.coverage import (
     AuthenticationError,
     BudgetExhaustedError,
     ItemStatus,

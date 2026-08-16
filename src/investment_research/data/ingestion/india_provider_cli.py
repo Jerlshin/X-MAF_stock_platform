@@ -27,7 +27,7 @@ from investment_research.data.ingestion.symbol_sync import (
     sync_symbols,
 )
 from investment_research.data.ingestion.india_acceptance import run_live_acceptance
-from investment_research.data.providers.base import ProviderError
+from investment_research.contracts.coverage import ProviderError
 from investment_research.data.providers.india.indianapi_client import (
     PROVIDER_NAME,
     IndianApiClient,

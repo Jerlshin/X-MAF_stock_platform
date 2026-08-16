@@ -51,25 +51,22 @@ MIN_FRESHNESS_GAIN_DAYS = 45
 # annual filing is never pushed onto a weaker basis for no freshness gain.
 MAX_FRESH_ANNUAL_AGE_DAYS = 120
 
-# Multiplier applied to the statement-freshness confidence component when the
-# effective view is unaudited interim data rather than an audited annual
-# statement.  Fresher, but not equivalent evidence.
-INTERIM_BASIS_CONFIDENCE_FACTOR = 0.90
-
-BASIS_ANNUAL = "audited_annual"
-BASIS_INTERIM = "unaudited_interim_ttm"
-BASIS_OPERATOR_IMPORT = "operator_imported_annual"
-
-# The provenance vocabulary for the whole fundamental data ladder. Every scored
-# value names one of these, so no substitution anywhere in the ladder is silent.
-SOURCE_ANNUAL = "yfinance:annual"
-SOURCE_TTM = "yfinance:quarterly_ttm"
-SOURCE_POINT = "yfinance:quarterly_point"
-SOURCE_OPERATOR_IMPORT = "screener_import:annual"
-
-TIER_ANNUAL = 1           # primary provider, audited annual statements
-TIER_INTERIM = 2          # same provider, unaudited quarterly / TTM
-TIER_OPERATOR_IMPORT = 3  # authorized operator-supplied file (Screener export)
+# The reporting-basis, provenance, and tier vocabulary is a cross-layer contract
+# and now lives in contracts/periods.py. Re-exported here because this module is
+# where callers have always imported it from.
+from investment_research.contracts.periods import (
+    BASIS_ANNUAL,
+    BASIS_INTERIM,
+    BASIS_OPERATOR_IMPORT,
+    INTERIM_BASIS_CONFIDENCE_FACTOR,
+    SOURCE_ANNUAL,
+    SOURCE_OPERATOR_IMPORT,
+    SOURCE_POINT,
+    SOURCE_TTM,
+    TIER_ANNUAL,
+    TIER_INTERIM,
+    TIER_OPERATOR_IMPORT,
+)
 
 # Flow fields: summed across the trailing four quarters.
 FLOW_FIELD_CANDIDATES: Dict[str, Tuple[str, List[str]]] = {

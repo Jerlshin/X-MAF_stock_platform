@@ -31,7 +31,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional
 
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal
+from investment_research.contracts.evidence import ContentType, IngestedSignal
 from investment_research.xmaf.state_machine.nodes.sentiment_node.config import (
     DUP_COSINE_THRESHOLD,
     EMBEDDING_MODEL_ID,

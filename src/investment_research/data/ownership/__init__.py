@@ -1,6 +1,6 @@
 """Point-in-time ownership and flow data contracts."""
 
-from investment_research.data.ownership.schemas import (
+from investment_research.contracts.ownership import (
     DealEvent,
     InsiderTransaction,
     InstitutionalHolding,

@@ -9,7 +9,7 @@ from investment_research.orchestration.combiner.confidence import (
     assess_confidence,
     legacy_confidence_label,
 )
-from investment_research.orchestration.combiner.schemas import (
+from investment_research.contracts.scoring import (
     ConfidenceAssessment,
     RecommendationRunDiff,
     ScoreContribution,

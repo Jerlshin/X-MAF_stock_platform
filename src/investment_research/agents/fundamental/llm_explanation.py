@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Iterable, Protocol
 
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput
+from investment_research.contracts.fundamentals import FundamentalAgentOutput
 from investment_research.agents.fundamental.llm_provider import (
     ChatTextClient,
     build_text_client,

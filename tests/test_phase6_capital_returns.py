@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.orchestration.reports.capital_returns import (
     INDIA_STATUTORY_TAX_FALLBACK,
     calculate_capital_returns,

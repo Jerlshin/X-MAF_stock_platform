@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from investment_research.data.providers.base import ItemStatus
+from investment_research.contracts.coverage import ItemStatus
 
 
 INDIA_REQUIREMENTS = frozenset({

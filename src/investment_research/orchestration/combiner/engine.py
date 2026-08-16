@@ -11,7 +11,7 @@ from investment_research.orchestration.combiner.llm_provider import (
     choose_ollama_model,
 )
 from investment_research.orchestration.combiner.rules import CombinationDecision, combine_signals
-from investment_research.orchestration.combiner.schemas import CombinedRecommendation
+from investment_research.contracts.scoring import CombinedRecommendation
 from investment_research.orchestration.combiner.label_policy import LabelPolicyStore
 
 

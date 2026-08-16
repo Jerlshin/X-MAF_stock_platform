@@ -12,7 +12,7 @@ from investment_research.orchestration.reports.capital_returns import CapitalRet
 from investment_research.orchestration.reports.valuation import ValuationAnalysis
 
 
-LONG_TERM_ANALYSIS_POLICY_VERSION = "long-term-analysis-v1"
+from investment_research.contracts.versions import LONG_TERM_ANALYSIS_POLICY_VERSION
 
 Availability = Literal["available", "partial", "unavailable", "not_applicable"]
 

@@ -15,7 +15,7 @@ from investment_research.data.web_search.exa import EXA_SEARCH_ENDPOINT, ExaSear
 from investment_research.environment import load_project_environment
 from investment_research.xmaf.connectors.aggregator import UnifiedDataFeeder
 from investment_research.xmaf.connectors.feeders.exa import ExaNewsFeeder
-from investment_research.xmaf.connectors.schemas import IngestionRequest
+from investment_research.contracts.evidence import IngestionRequest
 
 
 NOW = datetime(2026, 7, 21, 12, 0, tzinfo=timezone.utc)

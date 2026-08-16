@@ -13,7 +13,7 @@ from investment_research.data.store.repositories.evidence import (
     EvidenceRepository,
     stable_evidence_id,
 )
-from investment_research.xmaf.connectors.schemas import (
+from investment_research.contracts.evidence import (
     ContentType,
     IngestedSignal,
     IngestionRequest,

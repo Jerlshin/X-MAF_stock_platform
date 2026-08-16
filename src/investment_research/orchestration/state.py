@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, TypedDict
 
-from investment_research.data.fundamental.schemas import FundamentalAgentOutput, FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalAgentOutput, FundamentalSnapshot
 
 
 class StockOrchestratorState(TypedDict, total=False):

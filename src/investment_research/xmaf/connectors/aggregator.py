@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from investment_research.xmaf.connectors.schemas import ContentType, IngestedSignal, IngestionRequest
+from investment_research.contracts.evidence import ContentType, IngestedSignal, IngestionRequest
 from .feeders import (
     AlpacaNewsFeeder,
     ExaNewsFeeder,

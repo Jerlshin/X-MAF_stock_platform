@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from investment_research.data.fundamental.schemas import FundamentalSnapshot
+from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 class SnapshotStore:
