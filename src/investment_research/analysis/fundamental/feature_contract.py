@@ -10,9 +10,11 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from investment_research.research.models.compare_lambdamart_final_models import DEFAULT_PRIMARY_ARTIFACT_DIR
-from investment_research.research.panels.ownership_promotion import (
+from investment_research.analysis.fundamental.artifact_promotion import (
     validate_artifact_ownership_promotion,
+)
+from investment_research.platform.settings.model_artifacts import (
+    DEFAULT_PRIMARY_ARTIFACT_DIR,
 )
 from investment_research.contracts.market import normalize_market
 from investment_research.platform.paths import INDIA_MODEL_ARTIFACTS_ROOT

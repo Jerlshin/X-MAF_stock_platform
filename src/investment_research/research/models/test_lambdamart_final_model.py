@@ -10,7 +10,14 @@ from typing import Dict, Iterable
 
 import pandas as pd
 
-from investment_research.platform.native_runtime import NATIVE_THREAD_COUNT
+# Inference primitives live below this layer so that scoring a stock does not
+# import the training stack. The underscore names are kept as aliases because
+# this module's own harness and the comparison script both bind to them.
+from investment_research.analysis.fundamental.inference import (
+    load_model_json as _load_json,
+    score_frame as _score_frame,
+    validate_features as _validate_features,
+)
 from investment_research.platform.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
 
 try:
@@ -37,12 +44,6 @@ DEFAULT_TEST_DATA = str(_DEFAULT_DATA_DIR / "lambdamart_test.parquet")
 DEFAULT_OUTPUT_DIR = str(Path(DEFAULT_ARTIFACT_DIR) / "test_evaluation")
 
 
-def _load_json(path: Path) -> Dict:
-    if not path.exists():
-        raise FileNotFoundError(f"Missing JSON file: {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def _load_test_frame(path: Path, query_col: str, date_col: str) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"Test dataset not found: {path}")
@@ -62,26 +63,6 @@ def _load_test_frame(path: Path, query_col: str, date_col: str) -> pd.DataFrame:
     if "ticker" in df.columns:
         sort_cols.append("ticker")
     return df.sort_values(sort_cols).reset_index(drop=True)
-
-
-def _validate_features(df: pd.DataFrame, feature_cols: Iterable[str]) -> None:
-    missing = [feature for feature in feature_cols if feature not in df.columns]
-    if missing:
-        raise ValueError(f"Test dataset is missing model feature columns: {missing}")
-
-
-def _score_frame(model_path: Path, df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
-    try:
-        import xgboost as xgb
-    except ImportError as exc:
-        raise RuntimeError("xgboost is required for testing. Install it with `pip install xgboost`.") from exc
-
-    model = xgb.Booster(params={"nthread": NATIVE_THREAD_COUNT})
-    model.load_model(model_path)
-    dmatrix = xgb.DMatrix(df[feature_cols], feature_names=feature_cols)
-    scored = df.copy()
-    scored["prediction"] = model.predict(dmatrix)
-    return scored
 
 
 def _top_bottom_summary(scored: pd.DataFrame, label_col: str, date_col: str, k: int) -> Dict:

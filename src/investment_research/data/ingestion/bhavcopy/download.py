@@ -22,7 +22,6 @@ from typing import Iterable
 import pandas as pd
 import requests
 
-from investment_research.research.datasets.prepare_india_bhavcopy_stores import run as prepare_bhavcopy_stores
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
@@ -560,6 +559,16 @@ def run(args: argparse.Namespace) -> dict:
 
     store_manifest = None
     if args.prepare_stores:
+        # Deferred, and reachable only through the `--prepare-stores` flag on
+        # this tool's own CLI. Building the offline bhavcopy dataset stores is
+        # research, not ingestion: the runtime India pipeline sets
+        # prepare_stores=False (india_pipeline.py), so the training stack never
+        # enters the runtime import closure. Keeping it lazy is what makes that
+        # true rather than merely intended.
+        from investment_research.research.datasets.prepare_india_bhavcopy_stores import (
+            run as prepare_bhavcopy_stores,
+        )
+
         store_output_dir = Path(args.store_output_dir).expanduser().resolve()
         store_manifest = prepare_bhavcopy_stores(
             SimpleNamespace(

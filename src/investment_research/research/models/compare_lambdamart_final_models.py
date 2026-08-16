@@ -10,7 +10,23 @@ from typing import Dict, Iterable, List, Sequence
 
 import pandas as pd
 
-from investment_research.platform.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
+# The ensemble blend and the artifact locations are inference concerns and now
+# live below this layer. Imported back rather than duplicated: a transform that
+# differed between training and scoring would silently corrupt every score.
+from investment_research.analysis.fundamental.ensemble import (
+    ENSEMBLE_METHOD_WEIGHTS,
+    build_ensemble_predictions,
+    rank_normalize_by_query,
+    zscore_by_query,
+)
+from investment_research.platform.settings.model_artifacts import (
+    DEFAULT_CHALLENGER_ARTIFACT_DIR,
+    DEFAULT_OUTPUT_DIR,
+    DEFAULT_PRIMARY_ARTIFACT_DIR,
+    DEFAULT_TEST_DATA,
+    US_LAMBDAMART_ARTIFACT_ROOT as _US_LAMBDAMART_ARTIFACTS,
+    US_LAMBDAMART_DATA_ROOT as _US_LAMBDAMART_DATA,
+)
 
 try:
     from investment_research.research.models.lambdamart_metrics import evaluate_ranking_frame
@@ -41,20 +57,7 @@ except ModuleNotFoundError:
     )
 
 
-_US_LAMBDAMART_DATA = US_DATASETS_ROOT / "lambdamart" / "v2_sector_regime"
-_US_LAMBDAMART_ARTIFACTS = (
-    US_MODEL_ARTIFACTS_ROOT / "fundamental" / "lambdamart_v2_sector_regime"
-)
-DEFAULT_PRIMARY_ARTIFACT_DIR = _US_LAMBDAMART_ARTIFACTS / "final_model_artifacts_12m"
-DEFAULT_CHALLENGER_ARTIFACT_DIR = _US_LAMBDAMART_ARTIFACTS / "final_model_artifacts_blended"
-DEFAULT_TEST_DATA = _US_LAMBDAMART_DATA / "lambdamart_test.parquet"
-DEFAULT_OUTPUT_DIR = _US_LAMBDAMART_ARTIFACTS / "final_model_comparison"
 DEFAULT_EVALUATION_LABEL_COLS = "label_12m_excess,label_blended_6m12m_excess"
-ENSEMBLE_METHOD_WEIGHTS = {
-    "weighted_rank_50_50": (0.5, 0.5),
-    "weighted_rank_60_40": (0.6, 0.4),
-    "weighted_rank_70_30": (0.7, 0.3),
-}
 
 
 def _parse_csv(raw_value: str) -> List[str]:
@@ -104,69 +107,6 @@ def score_model_on_frame(df: pd.DataFrame, spec: Dict, preprocess_override: str 
 
 def _top_members(frame: pd.DataFrame, prediction_col: str, k: int) -> pd.DataFrame:
     return frame.sort_values(prediction_col, ascending=False).head(k).copy()
-
-
-def rank_normalize_by_query(
-    frame: pd.DataFrame,
-    prediction_col: str,
-    query_col: str = "query_id",
-) -> pd.Series:
-    """Normalize prediction ranks to [0, 1] within each query, where higher is better."""
-    group = frame.groupby(query_col, sort=False)[prediction_col]
-    ranks = group.rank(method="average", ascending=True)
-    sizes = group.transform("size")
-    denominator = sizes - 1
-    normalized = (ranks - 1.0) / denominator.where(denominator != 0, 1)
-    return normalized.where(denominator != 0, 1.0).astype(float)
-
-
-def zscore_by_query(
-    frame: pd.DataFrame,
-    prediction_col: str,
-    query_col: str = "query_id",
-) -> pd.Series:
-    """Z-normalize predictions within each query, returning 0 for constant groups."""
-
-    def _transform(series: pd.Series) -> pd.Series:
-        values = series.astype(float)
-        std = values.std(ddof=0)
-        if pd.isna(std) or std == 0:
-            return values.where(values.isna(), 0.0)
-        return (values - values.mean()) / std
-
-    return frame.groupby(query_col, sort=False)[prediction_col].transform(_transform).astype(float)
-
-
-def build_ensemble_predictions(
-    frame: pd.DataFrame,
-    primary_prediction_col: str,
-    challenger_prediction_col: str,
-    query_col: str = "query_id",
-) -> tuple[pd.DataFrame, Dict[str, str]]:
-    """Attach candidate ensemble score columns and return method-to-column mapping."""
-    scored = frame.copy()
-    scored["rank_norm_primary"] = rank_normalize_by_query(scored, primary_prediction_col, query_col=query_col)
-    scored["rank_norm_challenger"] = rank_normalize_by_query(scored, challenger_prediction_col, query_col=query_col)
-    scored["zscore_primary"] = zscore_by_query(scored, primary_prediction_col, query_col=query_col)
-    scored["zscore_challenger"] = zscore_by_query(scored, challenger_prediction_col, query_col=query_col)
-
-    method_columns: Dict[str, str] = {}
-    for method, (primary_weight, challenger_weight) in ENSEMBLE_METHOD_WEIGHTS.items():
-        column = f"ensemble_{method}"
-        scored[column] = (
-            primary_weight * scored["rank_norm_primary"]
-            + challenger_weight * scored["rank_norm_challenger"]
-        )
-        method_columns[method] = column
-
-    borda_column = "ensemble_borda_equal"
-    scored[borda_column] = scored["rank_norm_primary"] + scored["rank_norm_challenger"]
-    method_columns["borda_equal"] = borda_column
-
-    zscore_column = "ensemble_zscore_average_equal"
-    scored[zscore_column] = (scored["zscore_primary"] + scored["zscore_challenger"]) / 2.0
-    method_columns["zscore_average_equal"] = zscore_column
-    return scored, method_columns
 
 
 def sector_exposure(frame: pd.DataFrame, prediction_col: str, k_values: Sequence[int]) -> pd.DataFrame:

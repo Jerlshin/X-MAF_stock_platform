@@ -25,7 +25,7 @@ from investment_research.data.fundamental.datasetBuilder import (
 )
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.factor_definitions import derive_statement_factors
-from investment_research.research.datasets.india_bhavcopy_stores import (
+from investment_research.analysis.fundamental.price_features import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )

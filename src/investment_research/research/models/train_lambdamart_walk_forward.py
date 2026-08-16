@@ -15,6 +15,14 @@ import pandas as pd
 
 from investment_research.platform.paths import US_DATASETS_ROOT, US_MODEL_ARTIFACTS_ROOT
 
+# The cross-sectional transform is applied at both training and inference time,
+# so it lives below this layer and is imported back. Two copies would let the
+# two drift, and a drift there is invisible in every test that only trains.
+from investment_research.analysis.fundamental.inference import (
+    _transform_group,  # noqa: F401  (re-exported: the tests bind to this name)
+    apply_cross_sectional_preprocessing,
+)
+
 try:
     from investment_research.research.models.lambdamart_common import infer_feature_columns
     from investment_research.research.models.train_lambdamart import DEFAULT_PARAMS, _load_frame, build_xgb_params, train_model
@@ -253,61 +261,6 @@ def _subset_fold(
     query_set = set(str(query) for query in queries)
     subset = df[df[query_col].astype(str).isin(query_set)].copy()
     return _sort_for_ranking(subset, queries, query_col=query_col, date_col=date_col)
-
-
-def _transform_group(series: pd.Series, mode: str, clip_value: float | None) -> pd.Series:
-    values = series.astype(float).replace([np.inf, -np.inf], np.nan)
-    if mode == "zscore":
-        denom = values.std(ddof=0)
-        transformed = values - values.mean()
-        if pd.isna(denom) or denom == 0:
-            transformed = transformed.where(values.isna(), 0.0)
-        else:
-            transformed = transformed / denom
-    elif mode == "robust_zscore":
-        median = values.median()
-        mad = (values - median).abs().median()
-        denom = mad * 1.4826
-        transformed = values - median
-        if pd.isna(denom) or denom == 0:
-            transformed = transformed.where(values.isna(), 0.0)
-        else:
-            transformed = transformed / denom
-    elif mode == "rank":
-        transformed = (values.rank(method="average", pct=True) - 0.5) * 2.0
-    else:
-        raise ValueError(f"Unsupported cross-sectional preprocessing mode: {mode}")
-
-    if clip_value is not None and clip_value > 0:
-        transformed = transformed.clip(lower=-clip_value, upper=clip_value)
-    return transformed
-
-
-def apply_cross_sectional_preprocessing(
-    df: pd.DataFrame,
-    feature_cols: Iterable[str],
-    query_col: str = "query_id",
-    mode: str = "none",
-    clip_value: float | None = None,
-) -> pd.DataFrame:
-    """
-    Apply Qlib-style cross-sectional feature transforms within each rebalance query.
-
-    The default walk-forward baseline keeps this off. When enabled, each feature
-    is transformed only against stocks in the same rebalance period.
-    """
-    if mode == "none":
-        return df
-    if mode not in {"zscore", "robust_zscore", "rank"}:
-        raise ValueError("mode must be one of: none, zscore, robust_zscore, rank")
-
-    transformed = df.copy()
-    usable_features = [feature for feature in feature_cols if feature in transformed.columns]
-    for feature in usable_features:
-        transformed[feature] = transformed.groupby(query_col, sort=False)[feature].transform(
-            lambda series: _transform_group(series, mode=mode, clip_value=clip_value)
-        )
-    return transformed
 
 
 def _metric_stability(values: Sequence[float]) -> Dict[str, float]:
