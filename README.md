@@ -504,7 +504,7 @@ commands perform refresh and maintenance.
 The checkpointed pipeline downloads, parses, verifies, and imports official daily data:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+../venv/bin/investment-research-india-data \
   --lookback-years 10 \
   --workers 4
 ```
@@ -514,13 +514,13 @@ Stages are `database`, `download`, `parse`, `finalize`, `benchmark`, `membership
 
 ```bash
 # Inspect the calculated checkpoint without running work.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline --status
+../venv/bin/investment-research-india-data --status
 
 # Resume from a chosen stage or stop after one for inspection.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+../venv/bin/investment-research-india-data \
   --restart-stage database_import
 
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_pipeline \
+../venv/bin/investment-research-india-data \
   --stop-after final_verification
 ```
 
@@ -533,21 +533,21 @@ bootstrap, restore, or retention run.
 
 ```bash
 # Local health/run status; no refresh.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler status
+../venv/bin/investment-research-india-ops status
 
 # Official/current refresh paths.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler intraday --symbol TCS
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler post-close
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler regime-refresh
+../venv/bin/investment-research-india-ops intraday --symbol TCS
+../venv/bin/investment-research-india-ops post-close
+../venv/bin/investment-research-india-ops regime-refresh
 
 # Build the current Nifty 500 peer cache. Provider calls require explicit acknowledgement.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler peer-refresh \
+../venv/bin/investment-research-india-ops peer-refresh \
   --as-of-date 2026-08-13 --execute-live
 
 # Database operations.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler backup
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler retention --dry-run
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler repair-price-quality --dry-run
+../venv/bin/investment-research-india-ops backup
+../venv/bin/investment-research-india-ops retention --dry-run
+../venv/bin/investment-research-india-ops repair-price-quality --dry-run
 ```
 
 `restore` requires an explicit source and supports a guarded `--force`; follow the runbook rather
@@ -557,13 +557,13 @@ than treating it as a routine report command.
 
 ```bash
 # Local coverage only; no provider calls.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli status
+../venv/bin/investment-research-india-provider status
 
 # Explicit provider operations.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli ping
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli usage
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli symbols
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.india_provider_cli \
+../venv/bin/investment-research-india-provider ping
+../venv/bin/investment-research-india-provider usage
+../venv/bin/investment-research-india-provider symbols
+../venv/bin/investment-research-india-provider \
   acceptance --execute-live --batch-symbol TCS --batch-symbol RELIANCE
 ```
 
@@ -578,19 +578,19 @@ The default ownership database is `runtime/cache/ownership_live.sqlite`.
 
 ```bash
 # India filed evidence.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+../venv/bin/investment-research-ownership \
   nse-shareholding --ticker RELIANCE
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+../venv/bin/investment-research-ownership \
   nse-deals --ticker RELIANCE
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+../venv/bin/investment-research-ownership \
   nse-insider --ticker RELIANCE --since 2026-04-27 --until 2026-07-26
 
 # US Form 4 evidence; SEC_USER_AGENT must identify the application/contact.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+../venv/bin/investment-research-ownership \
   sec-form4 --ticker AAPL --cik 320193 --since 2026-01-01
 
 # Read-only PIT coverage.
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ownership.cli \
+../venv/bin/investment-research-ownership \
   status --as-of 2026-08-13 --tickers RELIANCE.NS,TCS.NS
 ```
 
@@ -605,14 +605,14 @@ plan, exact-timestamp and entity gates, duplicate/coverage checkpoints, and a de
 of USD 1.00.
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli \
+../venv/bin/investment-research-news \
   aliases build --operator-csv config/company_aliases.csv
 
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli \
+../venv/bin/investment-research-news \
   fetch AARTIPHARM.NS RELIANCE.NS --lookback-days 30
 
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli status
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.news.cli costs
+../venv/bin/investment-research-news status
+../venv/bin/investment-research-news costs
 ```
 
 `config/news_domain_policy.json` controls official/high/low-credibility and blocked domains. News
@@ -631,13 +631,13 @@ The system does not scrape Screener pages. Operators may import licensed/authori
 exports into `runtime/cache/screener_import.sqlite`:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli \
+../venv/bin/investment-research-screener-import \
   import /path/to/fundamentals.csv --kind fundamentals
 
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli \
+../venv/bin/investment-research-screener-import \
   import /path/to/shareholding.csv --kind shareholding
 
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.screener_import.cli status
+../venv/bin/investment-research-screener-import status
 ```
 
 Imported values fill missing runtime fields only, retain the actual import availability date, and
@@ -658,7 +658,7 @@ reported rather than silently overwritten.
 Audit a panel before training or promotion:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.model_integrity \
+../venv/bin/investment-research-audit-panel \
   --market INDIA \
   --panel data/datasets/india/lambdamart/v3_bhavcopy/training_inputs/lambdamart_raw_IN_prepared.parquet \
   --decision-date 2026-08-13

@@ -19,7 +19,7 @@ from investment_research.analysis.fundamental.live_feature_builder import (
 from investment_research.analysis.fundamental.live_india_feature_builder import (
     build_live_india_model_frame,
 )
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     PriceLoader,
     build_pit_fundamental_features,
 )

@@ -6,7 +6,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from investment_research.data.news.aliases import CompanyAlias
+from investment_research.data.reference.aliases import CompanyAlias
 
 
 QUERY_VERSION = "exa-news-v2"

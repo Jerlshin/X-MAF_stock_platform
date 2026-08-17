@@ -53,7 +53,7 @@ def test_modules_that_re_export_versions_agree_with_the_source() -> None:
     """Re-export sites must not shadow the canonical value with a literal."""
 
     from investment_research.contracts import reporting
-    from investment_research.orchestration import metrics, run_manifest
+    from investment_research.pipeline import manifest as run_manifest, metrics
 
     assert run_manifest.SCORE_POLICY_VERSION == versions.SCORE_POLICY_VERSION
     assert run_manifest.CONFIDENCE_POLICY_VERSION == versions.CONFIDENCE_POLICY_VERSION

@@ -17,7 +17,7 @@ from investment_research.analysis.fundamental.feature_contract import (
     LambdamartFeatureContract,
     load_default_lambdamart_feature_contract,
 )
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     RAW_FACTOR_FEATURES,
     add_sector_relative_features,
     build_alpha_factors,

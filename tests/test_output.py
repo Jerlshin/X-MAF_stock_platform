@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pandas as pd
 
-from investment_research.agents.fundamental.pipeline import run_fundamental_agent
+from investment_research.analysis.fundamental.runner import run_fundamental_agent
 from investment_research.reporting.ranked_table import build_ranked_rows
 from tests.test_fundamental_agent import make_snapshot
 

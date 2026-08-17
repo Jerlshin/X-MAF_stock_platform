@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from investment_research.scoring.labels import assign_label
-from investment_research.pipeline.state import StockOrchestratorState
+
+if TYPE_CHECKING:
+    # Annotation-only: the renderer is handed the scored state but must not
+    # depend on the execution layer that produced it. Reporting reads; it does
+    # not participate in the pipeline.
+    from investment_research.pipeline.state import StockOrchestratorState
 
 
 def _metric_summary(metric) -> str:

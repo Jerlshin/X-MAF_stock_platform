@@ -6,9 +6,13 @@ in is only safe if its signature is untouched, so the signature is asserted
 here by value rather than by review — a renamed or reordered parameter is a
 breaking change for a caller this repository does not contain.
 
-The old import path is asserted too. `orchestration/live_runner` is a shim
-scheduled for removal in Phase 9, and until then it must resolve every name it
-used to export, from whichever successor module now owns it.
+Completeness is asserted too. Phase 9 removed the compatibility shims, so what
+must hold is no longer "the old path resolves" but the stronger claim that
+nothing was lost in the split: every name the pre-split module exported still
+exists, at exactly one place, and that place is the boundary responsible for
+it. The pre-migration paths are asserted *gone*, because a shim that outlives
+its migration keeps two spellings alive and lets a string patch bind nothing
+while its test keeps passing.
 """
 
 from __future__ import annotations
@@ -53,39 +57,67 @@ EXPECTED_SIGNATURE: tuple[tuple[str, str, object], ...] = (
     ("india_coordinator", "KEYWORD_ONLY", None),
 )
 
-# Every name the old module exported that something outside it referenced.
-SHIM_NAMES = (
-    "run_live_pipeline",
-    "LivePipelineResult",
-    "prepare_india_coverage",
-    "parse_tickers",
-    "normalize_market",
-    "load_fundamental_snapshots",
-    "load_regime_market_data",
-    "load_model_feature_frame",
-    "resolve_model_feature_frame",
-    "default_model_feature_panel_for_market",
-    "ModelFeatureResolution",
-    "load_ownership_overlays",
-    "refresh_india_ownership_data",
-    "available_us_tickers",
-    "available_india_tickers",
-    "available_market_tickers",
-    "DEFAULT_DB_PATH",
-    "DEFAULT_OWNERSHIP_DB_PATH",
-    "DEFAULT_REPORT_DIR",
-    "DEFAULT_TICKERS",
-    "DEFAULT_INDIA_MODEL_FEATURE_PANEL",
-    "DEFAULT_US_MODEL_FEATURE_PANEL",
-    "DEFAULT_MODEL_FEATURE_PANELS",
-    "COMPANY_NAME_OVERRIDES",
-)
-
+# Every name the pre-split live_runner exported, mapped to the module that owns
+# it now. The old path was removed in Phase 9, so what must hold is not that a
+# shim resolves but that nothing was lost in the split: each name still exists,
+# at exactly one place, and that place is the boundary responsible for it.
+OWNED_NAMES: dict[str, tuple[str, ...]] = {
+    "investment_research.pipeline.runner": (
+        "run_live_pipeline",
+        "LivePipelineResult",
+    ),
+    "investment_research.pipeline.assembly.config": ("RunRequest", "ResolvedRun"),
+    "investment_research.pipeline.assembly.inputs": (
+        "prepare_india_coverage",
+        "load_fundamental_snapshots",
+        "load_regime_market_data",
+    ),
+    "investment_research.pipeline.assembly.model_features": (
+        "load_model_feature_frame",
+        "resolve_model_feature_frame",
+        "default_model_feature_panel_for_market",
+        "ModelFeatureResolution",
+    ),
+    "investment_research.pipeline.assembly.ownership": ("load_ownership_overlays",),
+    "investment_research.pipeline.assembly.artifacts": (
+        "make_run_id",
+        "write_markdown_report",
+        "write_pdf_report",
+    ),
+    "investment_research.data.ingestion.ownership_refresh": (
+        "refresh_india_ownership_data",
+    ),
+    "investment_research.data.reference.ticker_catalog": (
+        "available_us_tickers",
+        "available_india_tickers",
+        "available_market_tickers",
+    ),
+    "investment_research.data.reference.company_names": ("COMPANY_NAME_OVERRIDES",),
+    "investment_research.data.reference.universes": ("DEFAULT_TICKERS", "US_TICKERS"),
+    "investment_research.contracts.market": ("parse_tickers", "normalize_market"),
+    "investment_research.platform.settings.runtime": (
+        "DEFAULT_DB_PATH",
+        "DEFAULT_OWNERSHIP_DB_PATH",
+        "DEFAULT_REPORT_DIR",
+        "DEFAULT_INDIA_MODEL_FEATURE_PANEL",
+        "DEFAULT_US_MODEL_FEATURE_PANEL",
+        "DEFAULT_MODEL_FEATURE_PANELS",
+    ),
+}
 
 # Defaults that resolve to an absolute path from the deployment root, so their
 # value differs per checkout. `...` above means "unchanged and non-empty".
 PATH_DEFAULTS = frozenset(
     {"db_path", "ownership_db_path", "screener_import_db_path", "report_dir"}
+)
+
+REMOVED_LEGACY_MODULES = (
+    "investment_research.orchestration.live_runner",
+    "investment_research.orchestration.run_manifest",
+    "investment_research.orchestration.graph",
+    "investment_research.orchestration.reports.retail_view",
+    "investment_research.cli",
+    "investment_research.data.fundamental.datasetBuilder",
 )
 
 
@@ -109,22 +141,44 @@ def test_run_live_pipeline_signature_is_unchanged() -> None:
     )
 
 
-@pytest.mark.parametrize("name", SHIM_NAMES)
-def test_legacy_live_runner_path_still_resolves(name: str) -> None:
-    """The Phase 9 shim fronts seven successors and must cover all of them."""
+@pytest.mark.parametrize(
+    ("module", "name"),
+    [(module, name) for module, names in OWNED_NAMES.items() for name in names],
+)
+def test_every_split_name_still_exists_at_its_new_home(module: str, name: str) -> None:
+    """Nothing was dropped when the composition root was split seven ways."""
 
-    from investment_research.orchestration import live_runner
+    import importlib
 
-    assert getattr(live_runner, name) is not None
+    assert getattr(importlib.import_module(module), name) is not None
 
 
-def test_legacy_live_runner_path_rejects_unknown_names() -> None:
-    """A forwarding shim must still raise AttributeError for a real typo."""
+@pytest.mark.parametrize("module", REMOVED_LEGACY_MODULES)
+def test_pre_migration_module_paths_are_gone(module: str) -> None:
+    """Phase 9 removed the compatibility shims; they must not creep back.
 
-    from investment_research.orchestration import live_runner
+    A shim that outlives its migration is worse than no shim: it keeps two
+    spellings alive, and a `patch("<old path>.name")` against one of them binds
+    nothing while the test keeps passing.
+    """
 
-    with pytest.raises(AttributeError):
-        live_runner.definitely_not_a_real_name
+    import importlib
+
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module(module)
+
+
+def test_the_documented_asgi_path_still_resolves() -> None:
+    """`uvicorn investment_research.api:app` is documented, so it is not a shim.
+
+    It is a stable alias for the delivery surface and is deliberately retained;
+    plan §14.6 lists the permitted breaking changes and this is not one.
+    """
+
+    from investment_research import api
+    from investment_research.interfaces.http.app import app
+
+    assert api.app is app
 
 
 def test_run_request_defaults_match_the_public_signature() -> None:

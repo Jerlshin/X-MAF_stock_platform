@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import requests
 
-from investment_research.data.news.aliases import (
+from investment_research.data.reference.aliases import (
     CompanyAliasStore,
     aliases_from_nse_metadata,
     aliases_from_operator_csv,

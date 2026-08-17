@@ -19,7 +19,7 @@ from typing import Optional
 import pandas as pd
 import yfinance as yf
 
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     ALPHA_VANTAGE_BASE_URL,
     ALPHA_VANTAGE_DEFAULT_CACHE_DIR,
     ALPHA_VANTAGE_DEFAULT_REQUESTS_PER_MINUTE,

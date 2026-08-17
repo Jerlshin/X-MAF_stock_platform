@@ -9,10 +9,11 @@ It is deliberately import-free with respect to the package under test: every
 answer comes from parsing source with ``ast``, so the rules can be checked
 without loading pandas, XGBoost, or any provider client.
 
-The layer map covers **both** the current module locations and their post-
-migration targets. That is what lets one checked-in rule set apply before,
-during, and after the restructure described in
-``docs/ARCHITECTURE_RESTRUCTURE_MASTER_PLAN.md``.
+The layer map names only the delivered boundaries. It used to carry the
+pre-migration locations alongside their targets so one rule set could apply
+throughout the restructure; those paths no longer exist, and keeping dead
+prefixes would let a module quietly reappear at an old location and still be
+classified.
 """
 
 from __future__ import annotations
@@ -118,104 +119,40 @@ ALLOWED: dict[str, frozenset[str]] = {
 # Longest-prefix-wins map from module path to layer. Order does not matter;
 # resolution picks the most specific matching prefix.
 _LAYER_PREFIXES: tuple[tuple[str, str], ...] = (
-    # --- platform kernel (current locations, then target) ---
-    ("paths", "platform"),
-    ("environment", "platform"),
-    ("native_runtime", "platform"),
+    # --- platform kernel ---
     ("platform", "platform"),
-    ("config.storage", "platform"),
-    ("config.india_data", "platform"),
     # --- contracts ---
     ("contracts", "contracts"),
-    # config/fundamental.py is scoring policy wearing a config filename (W9).
-    ("config.fundamental", "scoring"),
-    ("config", "platform"),
     # --- data plane ---
     ("data.store", "data.store"),
     ("data.reference", "data.reference"),
-    ("data.market_screener", "data.store"),
-    ("data.providers", "data.acquisition"),
     ("data.acquisition", "data.acquisition"),
-    ("data.web_search", "data.acquisition"),
-    ("data.adapters", "data.projection"),
     ("data.projection", "data.projection"),
     ("data.ingestion", "data.ingestion"),
     ("data.snapshots", "data.domain"),
     ("data.evidence", "data.domain"),
-    ("data.news", "data.domain"),
     ("data.imports", "data.domain"),
-    ("data.screener_import", "data.domain"),
-    ("data.ownership.signals", "analysis"),
-    ("data.ownership.model_features", "analysis"),
     ("data.ownership.india", "data.acquisition"),
     ("data.ownership.us", "data.acquisition"),
     ("data.ownership.discovery", "data.acquisition"),
-    ("data.ownership.cli", "interfaces"),
     ("data.ownership", "data.domain"),
+    # model_integrity is the runtime model-safety gate, not a store.
     ("data.model_integrity", "analysis"),
-    # data/fundamental/ is the largest misfiled package: runtime data access,
-    # reference data, ingestion, and offline research all share one directory.
-    ("data.fundamental.schemas", "contracts"),
-    ("data.fundamental.india_sectors", "data.reference"),
-    ("data.fundamental.sector_fallbacks", "data.reference"),
-    ("data.fundamental.fmp", "data.acquisition"),
-    ("data.fundamental.market_data", "data.acquisition"),
-    ("data.fundamental.download_india_nse_data", "data.ingestion"),
-    ("data.fundamental.build_india_price_store", "data.ingestion"),
-    ("data.fundamental.datasetBuilder", "research"),
-    ("data.fundamental.india_bhavcopy_stores", "research"),
-    ("data.fundamental.prepare_india_bhavcopy_stores", "research"),
-    ("data.fundamental.build_india_membership_store", "research"),
-    ("data.fundamental.evaluate_india_dataset", "research"),
-    ("data.fundamental.check_india_dataset_readiness", "research"),
-    ("data.fundamental.check_india_fmp_coverage", "research"),
-    ("data.fundamental.check_india_nsetools_history_coverage", "research"),
-    ("data.fundamental.check_india_provider_coverage", "research"),
-    ("data.fundamental.check_india_yfinance_coverage", "research"),
-    ("data.fundamental.check_us_forex_provider_coverage", "research"),
-    ("data.fundamental", "data.domain"),
     ("data", "data.domain"),
     # --- analysis ---
-    ("agents", "analysis"),
     ("analysis", "analysis"),
-    ("orchestration.regime.schemas", "contracts"),
-    ("orchestration.regime.regime_cli", "interfaces"),
-    ("orchestration.regime", "analysis"),
-    ("orchestration.regime_cli", "interfaces"),
     # --- scoring ---
-    ("orchestration.combiner.schemas", "contracts"),
-    ("orchestration.combiner", "scoring"),
     ("scoring", "scoring"),
-    ("output", "scoring"),
     # --- reporting ---
-    ("orchestration.reports.view_models", "contracts"),
-    ("orchestration.reports.capital_returns", "analysis"),
-    ("orchestration.reports.valuation", "analysis"),
-    ("orchestration.reports.long_term_analysis", "analysis"),
-    ("orchestration.reports", "reporting"),
     ("reporting", "reporting"),
     # --- pipeline ---
-    ("orchestration", "pipeline"),
     ("pipeline", "pipeline"),
-    # --- xmaf: an absorbed project spanning three target layers ---
-    ("xmaf.connectors.schemas", "contracts"),
-    ("xmaf.connectors", "data.acquisition"),
-    ("xmaf.state_machine.nodes.sentiment_node.schemas", "contracts"),
-    ("xmaf.state_machine.nodes.sentiment_node", "analysis"),
-    ("xmaf.state_machine", "pipeline"),
-    ("xmaf.backtesting", "research"),
-    ("xmaf.computational_engines", "analysis"),
-    ("xmaf.output_layer", "reporting"),
-    ("xmaf.main", "interfaces"),
-    ("xmaf", "analysis"),
-    # --- research ---
-    ("models", "research"),
-    ("research", "research"),
     # --- interfaces ---
-    ("cli", "interfaces"),
+    ("interfaces", "interfaces"),
     ("api", "interfaces"),
     ("__main__", "interfaces"),
-    ("interfaces", "interfaces"),
+    # --- research ---
+    ("research", "research"),
 )
 
 

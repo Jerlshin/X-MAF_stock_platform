@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from investment_research.contracts.versions import (
     CAPITAL_RETURNS_REPORT_VIEW_VERSION,
@@ -12,12 +12,15 @@ from investment_research.contracts.versions import (
     VALUATION_REPORT_VIEW_VERSION,
 )
 
-# BOUNDARY DEBT: these three result types are contracts, but they are defined
-# alongside the engines that compute them in orchestration/reports/. They move
-# into contracts/ when those engines move to analysis/ (plan Phase 7, H4).
-from investment_research.analysis.capital_returns import CapitalReturnsAnalysis
-from investment_research.analysis.valuation import ValuationAnalysis
-from investment_research.analysis.long_term import LongTermAnalysis
+if TYPE_CHECKING:
+    # Annotation-only. The three display-only result types are defined beside
+    # the engines that compute them, and contracts/ performs no I/O and imports
+    # no analysis at runtime — so the view can name them without the type
+    # package depending on the analytics package. Relocating the dataclasses
+    # themselves into contracts/ is a larger move than the boundary needs.
+    from investment_research.analysis.capital_returns import CapitalReturnsAnalysis
+    from investment_research.analysis.long_term import LongTermAnalysis
+    from investment_research.analysis.valuation import ValuationAnalysis
 
 
 ReportAudience = Literal["retail", "analyst"]

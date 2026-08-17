@@ -20,7 +20,7 @@ import zipfile
 import pandas as pd
 import requests
 
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     _dedupe_tickers,
     load_india_universe_metadata,
 )

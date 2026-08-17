@@ -28,7 +28,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from investment_research.data.news.aliases import CompanyAliasStore
+from investment_research.data.reference.aliases import CompanyAliasStore
 from investment_research.data.evidence.planner import NewsQueryPlanner
 from investment_research.data.evidence.store import (
     DEFAULT_NEWS_DB_PATH,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from investment_research.data.news.aliases import CompanyAliasStore
+from investment_research.data.reference.aliases import CompanyAliasStore
 from investment_research.data.evidence.store import DEFAULT_NEWS_DB_PATH
 from investment_research.data.store.repositories.evidence import EvidenceRepository
 from investment_research.data.acquisition.feeds.feeders.base import BaseFeeder

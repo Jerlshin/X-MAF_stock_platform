@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from investment_research.data.fundamental import datasetBuilder
+from investment_research.research.datasets import builder as datasetBuilder
 # The regime downloads are resolved inside the acquisition module that owns
 # them, so that is where they must be patched; patching the dataset builder's
 # re-export would bind nothing and the test would hit the network.
@@ -38,7 +38,7 @@ from investment_research.data.ingestion.bhavcopy.download import (
     sec_bhavdata_urls,
 )
 from investment_research.research.datasets.prepare_india_bhavcopy_stores import run as run_bhavcopy_store_prep
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     AlphaVantageClient,
     SECFundamentalLoader,
     US_SECTOR_ETFS,

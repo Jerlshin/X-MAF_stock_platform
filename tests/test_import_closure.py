@@ -28,8 +28,8 @@ _PROBE = (
 # Ceilings are set just above the measured value so an accidental eager import
 # is caught, without failing on a legitimate one-module addition.
 CLOSURE_CEILINGS = [
-    (f"{PACKAGE}.paths", 5),
-    (f"{PACKAGE}.config.storage", 10),
+    (f"{PACKAGE}.platform.paths", 5),
+    (f"{PACKAGE}.platform.settings.storage", 10),
     (f"{PACKAGE}.data.store.engine", 12),
     (f"{PACKAGE}.reporting.retail_view", 25),
 ]

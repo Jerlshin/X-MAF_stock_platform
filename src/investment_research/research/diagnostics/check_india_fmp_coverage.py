@@ -25,7 +25,7 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     _dedupe_tickers,
     load_india_universe_metadata,
 )

@@ -40,8 +40,8 @@ macro-growth classifier is required—exact 2-year and 10-year Government-securi
 Refresh and validate only the market-wide regime resources:
 
 ```bash
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler regime-refresh
-PYTHONPATH=src ../venv/bin/python -m investment_research.data.ingestion.scheduler status --limit 50
+../venv/bin/investment-research-india-ops regime-refresh
+../venv/bin/investment-research-india-ops status --limit 50
 ```
 
 ## Bootstrap and migrations

@@ -293,7 +293,7 @@ def run(args: argparse.Namespace) -> dict:
         }
 
     manifest["dataset_builder_command"] = (
-        "venv/bin/python -m investment_research.data.fundamental.datasetBuilder "
+        "venv/bin/python -m investment_research.research.datasets.builder "
         "--market IN --price-provider bhavcopy "
         f"--bhavcopy-price-store {output_dir / 'bhavcopy_prices.parquet'} "
         f"--india-membership-history {output_dir / 'pit_membership.parquet'} "

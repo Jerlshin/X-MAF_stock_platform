@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from investment_research.data.fundamental.datasetBuilder import (
+from investment_research.research.datasets.builder import (
     INDIA_PRICE_SECTOR_FEATURES,
     RAW_FACTOR_FEATURES,
 )

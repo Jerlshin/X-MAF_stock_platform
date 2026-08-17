@@ -2,7 +2,9 @@ import unittest
 
 import pandas as pd
 
-from investment_research.orchestration.regime.macro_fetcher import fetch_macro_frame
+from investment_research.data.acquisition.us.market_data import (
+    fetch_fred_macro_frame as fetch_macro_frame,
+)
 
 
 class RegimeMacroFetcherTests(unittest.TestCase):
