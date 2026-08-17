@@ -14,6 +14,10 @@ runtime/cache/**
 runtime/backups/**
 runtime/logs/**
 runtime/reports/**
+# Resumable ingestion state: regenerable, machine-specific, and rewritten by
+# every bootstrap run. Untracked per plan §12.12. `runtime/decision_history
+# .sqlite` is deliberately NOT here — see docs/ARCHITECTURE_MIGRATION_STATUS.md.
+runtime/checkpoints/**
 !runtime/cache/.gitkeep
 !runtime/logs/.gitkeep
 !runtime/reports/.gitkeep

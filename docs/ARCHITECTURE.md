@@ -1,11 +1,11 @@
 # Architecture
 
-**Status:** living document. Updated at the end of each migration phase.
+**Status:** living document. Describes the architecture **as it exists**, not as planned.
 **Target:** `docs/ARCHITECTURE_RESTRUCTURE_MASTER_PLAN.md`
-**Progress:** `docs/ARCHITECTURE_MIGRATION_STATUS.md`
+**Progress and open decisions:** `docs/ARCHITECTURE_MIGRATION_STATUS.md`
 
-This file describes the architecture **as it currently exists**, not as it is planned to exist.
-Anything not yet delivered is marked as such.
+All nine boundaries of the plan now exist. What remains is listed in §6 and is
+dependency cleanup within the delivered structure, not further relocation.
 
 ---
 
@@ -30,19 +30,19 @@ rule a test can check. Subject-scoped boundaries can express none of them.
 Secondary principle: **the market axis is confined to acquisition, projection, and reference.**
 Analysis, scoring, reporting, and pipeline are market-neutral.
 
-## 3. Target layer order
+## 3. Layer order
 
 ```text
  9  research/          offline; nothing below may import it
  ────────────────────────────────────────────────────────────
- 8  interfaces/        cli · http · web
- 7  pipeline/          state · graph · nodes · assembly · manifest · replay · metrics
+ 8  interfaces/        cli · http
+ 7  pipeline/          state · graph · nodes · assembly · runner · manifest · replay · metrics
  ────────────────────────────────────────────────────────────
  6  reporting/         view models · terminology · renderers          [no I/O]
- 5  scoring/           combiner · rules · horizon · confidence · labels [contracts only]
+ 5  scoring/           combiner · rules · confidence · labels          [contracts only]
  4  analysis/          fundamental · regime · sentiment · ownership · capital · valuation
  ────────────────────────────────────────────────────────────
- 3  data/              store · acquisition · ingestion · projection · reference
+ 3  data/              store · acquisition · ingestion · projection · reference · domain stores
  2  contracts/         all cross-boundary types + version constants    [no I/O]
  1  platform/          paths · env · settings · time · serialization   [stdlib only]
 ```
@@ -62,83 +62,114 @@ Analysis, scoring, reporting, and pipeline are market-neutral.
 | `interfaces/` | `platform`, `contracts`, `pipeline`, `data` (read-only query services) |
 | `research/` | `platform`, `contracts`, `data`, `analysis` |
 
-## 4. Delivered so far
+## 4. The boundaries as delivered
 
-| Boundary | Status |
+| Boundary | Contents |
 |---|---|
-| `platform/` | **Delivered.** `paths`, `environment`, `native_runtime`, `time`, `settings/{storage,india_provider,runtime}`. |
-| `contracts/` | **Delivered.** `evidence`, `fundamentals`, `regime`, `scoring`, `sentiment`, `ownership`, `reporting`, `coverage`, `periods`, `market`, `narration`, `versions`. |
-| `data/` | **Delivered structurally.** `store/`, `reference/`, `acquisition/{india,us,feeds,web_search}`, `projection/india/`, `ingestion/{bhavcopy,…}`, `snapshots/`, `evidence/`, `ownership/`, `imports/`. Four canonical-store bypasses remain open. |
-| `analysis/` | **Delivered.** `fundamental/`, `regime/`, `sentiment/`, `ownership/`, `narration/`, plus reserved `chart/ macro/ risk/ portfolio/`. |
-| `scoring/` | **Delivered and enforced.** Imports only `contracts/` and `platform/`. |
-| `reporting/` | **Not yet extracted.** Lives as `orchestration/reports/`, and still performs I/O. |
-| `pipeline/` | **Not yet extracted.** Lives as `orchestration/`, with `live_runner.py` still a god-module. |
-| `interfaces/` | **Not yet extracted.** `cli.py` and `api.py` at package root; 8 CLIs embedded in data modules. |
-| `research/` | **Delivered structurally.** `models/`, `panels/`, `datasets/`, `evaluation/`, `diagnostics/`, `backtesting/`. Not yet isolated — 16 runtime modules still import it. |
+| `platform/` | `paths`, `environment`, `native_runtime`, `time`, `serialization`, `cli_support`, `settings/{storage,india_provider,runtime,model_artifacts}` |
+| `contracts/` | `evidence`, `fundamentals`, `regime`, `scoring`, `sentiment`, `ownership`, `reporting`, `coverage`, `periods`, `market`, `narration`, `versions` |
+| `data/` | `store/`, `reference/`, `acquisition/{india,us,feeds,web_search}`, `projection/india/`, `ingestion/{bhavcopy,…}`, `snapshots/`, `evidence/`, `ownership/`, `imports/` |
+| `analysis/` | `fundamental/`, `regime/`, `sentiment/`, `ownership/`, `narration/`, `capital_returns`, `valuation`, `long_term`, plus reserved `chart/ macro/ risk/ portfolio/` |
+| `scoring/` | `engine`, `rules`, `confidence`, `label_policy`, `labels`, `dimensions` |
+| `reporting/` | `retail_view`, `terminology`, `health_bands`, `quality`, `news_digest`, `render/{markdown,pdf_primitives,pdf_layout}` |
+| `pipeline/` | `state`, `graph`, `nodes/`, `metrics`, `manifest`, `replay`, `runner`, `assembly/{config,inputs,model_features,ownership,evidence,artifacts,diagnostics}` |
+| `interfaces/` | `cli/` (10 entry points), `http/{app,schemas,worker,deps,routers/}` |
+| `research/` | `models/`, `panels/`, `datasets/`, `evaluation/`, `diagnostics/`, `backtesting/` |
+
+`investment_research.api` is retained as a **stable alias**, not a shim:
+`uvicorn investment_research.api:app` is documented and is not one of the
+breaking changes the plan permits.
 
 ### Measured effect
 
-| Module | Top-level import closure before | after |
+Top-level import closure, in internal modules:
+
+| Module | Before the restructure | Now |
 |---|---:|---:|
-| `paths` | 159 | 5 |
-| `config.storage` | 159 | 9 |
+| `platform.paths` | 159 | 4 |
+| `platform.settings.storage` | 159 | 6 |
 | `data.store.engine` | 159 | 9 |
-| `orchestration.reports.retail_view` | 162 | 15 |
-| `data.news.cli` | 160 | 27 |
-| `data.ingestion.india_pipeline` | 164 | 38 |
+| `reporting.retail_view` | 162 | 15 |
+| `interfaces.cli.news` | 160 | 32 |
+| `data.ingestion.india_pipeline` | 164 | 35 |
+| `interfaces.http.app` | — | 53 |
+| `pipeline.runner` | — | 174 |
 
-Recorded architectural violations: **84 → 71**. Deferred internal imports:
-**52 → 48**.
+**No runtime entry point loads any module from `research/` or the dataset
+builder.** That is measured by execution, not inference:
+`tests/test_import_closure.py` imports `pipeline.runner`, the report CLI, the
+HTTP app, and the India ingestion pipeline in fresh subprocesses and asserts
+`sys.modules` contains none.
 
-### Enforcement status
+Recorded architectural violations: **84 → 53**. Deferred internal imports: **52 → 46**.
+Compatibility shims: **110 → 0**.
+
+### Enforcement
 
 | Mechanism | Status |
 |---|---|
-| Import-boundary test | **Delivered** — `tests/test_architecture_boundaries.py`, recording mode + hard rule for `scoring/` |
-| Import-closure test | **Delivered** — `tests/test_import_closure.py` |
-| Import side-effect test | **Delivered and enforced with no exceptions** — `tests/test_no_import_side_effects.py` |
-| Version pinning | **Delivered** — `tests/test_contract_versions.py` |
-| Linter | **Delivered** — `[tool.ruff]`, check-only, `select = ["F"]` |
-| Type checker | Not configured (planned, non-blocking) |
+| Import-boundary test | `tests/test_architecture_boundaries.py` — recording mode, hard rule for `scoring/`, hard rule for `research/` with a one-entry allow-list |
+| I/O-free layers | `contracts/` and `reporting/` may import no database, HTTP, or provider library |
+| Import-closure test | `tests/test_import_closure.py` — per-module ceilings plus the research-free entry-point check |
+| Import side-effect test | `tests/test_no_import_side_effects.py` — enforced with no exceptions |
+| Version pinning | `tests/test_contract_versions.py` — all 17 constants |
+| Replay invariance | `tests/test_replay_corpus.py` — the 7 committed manifests, by value |
+| Public surface | `tests/test_pipeline_public_surface.py`, `tests/test_http_surface.py`, `tests/test_console_scripts.py` |
+| Graph backends | `tests/test_graph_backend_equivalence.py` — LangGraph and the fallback run the same node order |
+| Linter | `[tool.ruff]`, check-only, `select = ["F"]` |
+| Type checker | Not configured |
 
 ## 5. Invariants that constrain every change
-
-These hold today and must survive every phase.
 
 - **Cache-first.** No provider call without an explicit request. Scheduled jobs own refresh.
 - **Point-in-time.** Period end, filing/availability date, membership period, sector availability,
   and price as-of are distinct fields; every decision-date lookup applies `filing_date <= decision_date`.
 - **Fail closed.** Missing evidence stays unavailable — never zero, never backfilled from current data.
 - **Presentation ≠ scoring.** Phase 6–8 output is display-only and must not change the combined
-  score, published label, or canonical digest.
+  score, published label, or canonical digest. This is now structural: `scoring/` imports only
+  `contracts/` and `platform/`, so the code that computes a published score cannot reach the
+  capital-returns, valuation, or long-term engines at all.
 - **Replay determinism.** Manifests capture scoring inputs, component hashes, evidence digests, and
-  policy versions; replay verifies the expected digest with zero provider calls.
+  policy versions; replay makes zero provider calls and verifies its digest.
 - **One typed view.** Retail, analyst, API, and PDF render from one view model; audience changes
   detail, never score.
+- **Reporting performs no I/O.** No database read, no provider construction, no network. Evidence a
+  report needs is gathered by `pipeline/assembly/evidence.py` and passed in.
+- **Research is one-way.** Nothing outside `research/` imports it, with one recorded exception that
+  must stay deferred.
 - **Version bumps.** A semantic change to scoring/confidence/label policy or a serialized view
   requires bumping its version constant. **A structural move is not a semantic change** — the
-  restructure bumps nothing.
+  restructure bumped nothing.
 - **Native runtime.** `configure_native_runtime()` runs at package import, before any scientific
   import, and caps OpenMP/BLAS threads. This fixes a real macOS process abort and must not be
   deferred or reordered.
 
 ## 6. Known deviations from the target
 
-Tracked in `docs/ARCHITECTURE_MIGRATION_STATUS.md`. The load-bearing ones today:
+Full detail, including the decision record, is in `docs/ARCHITECTURE_MIGRATION_STATUS.md`.
 
-- `orchestration/live_runner.py` is still the composition root **and** model-safety
-  gating, an ownership write path, artifact writing, and the API's ticker catalog.
-- `orchestration/reports/` still reads databases and constructs a network provider
-  during rendering.
-- 16 runtime modules still import `research/`, so the training stack has not left
-  the runtime import closure.
-- 78 compatibility shims remain at old module paths, each marked `SHIM`.
-- Four canonical-store bypasses remain open (regime fallback, PDF chart provider,
-  ownership refresh during a report run, India live model features).
+- **53 recorded boundary violations remain**, concentrated in `analysis/ → data/`
+  (23 edges). Closing those means giving the analytical engines injected readers
+  instead of direct store access — a consolidation pass, not a relocation, and
+  deliberately not started here.
+- `reporting/retail_view.py` computes the three display-only analytics inline
+  rather than reading them from state, so it imports `analysis/`. Moving the
+  computation into the report node changes *when* they are computed for every
+  caller of `build_retail_report_view`.
+- Four canonical-store bypasses remain open (regime fallback, PDF chart
+  provider, ownership refresh during a report run, India live model features).
+  The last one changes published scores and is data-gated.
+- `data/datasets/` was **not** renamed to `datasets/`. See the decision record.
 
-## 7. File-size exemption
+## 7. File-size exemptions
 
-The target sets an 800-line ceiling per source file. One exemption is anticipated:
-`reporting/render/pdf_layout.py` (currently `orchestration/reports/layered_pdf_report.py`, 1,632
-lines), because it is a single cohesive page-layout routine whose split would obscure rather than
-clarify. No other file carries an exemption.
+The target sets an 800-line ceiling per source file. Four files exceed it:
+
+| File | Lines | Why |
+|---|---:|---|
+| `research/datasets/builder.py` | 3,723 | Offline dataset builder. Off every runtime import closure; its split is research-internal work with no runtime payoff. |
+| `reporting/render/pdf_layout.py` | 1,632 | One cohesive page-layout routine; splitting would obscure rather than clarify. The plan anticipated this exemption. |
+| `reporting/render/pdf_primitives.py` | 1,292 | Drawing primitives for the same document. |
+| `research/evaluation/india_dataset.py` | 1,235 | Offline evaluation report. Off every runtime closure. |
+| `reporting/retail_view.py` | 1,234 | The single typed view every audience renders from. |
+| `data/ingestion/india_pipeline.py` | 853 | Stage sequencing for the bootstrap pipeline. |
