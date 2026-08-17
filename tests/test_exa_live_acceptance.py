@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from investment_research.data.reference.aliases import CompanyAliasStore, build_default_aliases
+from investment_research.data.evidence.aliases import CompanyAliasStore, build_default_aliases
 from investment_research.data.evidence.store import NewsBudgetLedger, NewsStore
 from investment_research.data.acquisition.web_search.exa import ExaSearchClient
 from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder

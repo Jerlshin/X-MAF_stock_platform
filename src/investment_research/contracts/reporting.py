@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
-from investment_research.contracts.versions import (
+# The three progressive view versions are re-exported deliberately: every
+# renderer reads its view version from the view module it renders, and
+# `tests/test_contract_versions.py` asserts the alias equals the constant so the
+# two spellings cannot drift. `REPORT_VIEW_VERSION` is used directly below.
+from investment_research.contracts.versions import (  # noqa: F401
     CAPITAL_RETURNS_REPORT_VIEW_VERSION,
     LONG_TERM_REPORT_VIEW_VERSION,
     REPORT_VIEW_VERSION,

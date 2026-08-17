@@ -1,4 +1,10 @@
-"""Point-in-time ownership features for experimental model panels."""
+"""Point-in-time ownership features for experimental model panels.
+
+The reader is typed against `contracts.ownership.OwnershipEvidenceReader`, not
+against the concrete SQLite store. The store was already injected — only the
+annotation named it — so the analysis layer was importing a database client to
+spell a parameter type.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from investment_research.data.ownership.store import OwnershipStore
+from investment_research.contracts.ownership import OwnershipEvidenceReader
 
 
 OWNERSHIP_MODEL_FEATURES = (
@@ -102,7 +108,7 @@ def _institutional_period_totals(holdings):
 
 
 def build_ownership_model_features(
-    store: OwnershipStore,
+    store: OwnershipEvidenceReader,
     ticker: str,
     decision_date: str | date | datetime | pd.Timestamp,
 ) -> dict[str, Any]:
@@ -189,7 +195,7 @@ def build_ownership_model_features(
 
 def enrich_panel_with_ownership(
     frame: pd.DataFrame,
-    store: OwnershipStore,
+    store: OwnershipEvidenceReader,
     *,
     ticker_col: str = "ticker",
     decision_date_col: str = "rebalance_date",

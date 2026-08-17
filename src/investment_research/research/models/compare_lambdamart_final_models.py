@@ -13,13 +13,18 @@ import pandas as pd
 # The ensemble blend and the artifact locations are inference concerns and now
 # live below this layer. Imported back rather than duplicated: a transform that
 # differed between training and scoring would silently corrupt every score.
-from investment_research.analysis.fundamental.ensemble import (
+# `ENSEMBLE_METHOD_WEIGHTS`, `rank_normalize_by_query`, and `zscore_by_query`
+# are re-exported, not used here: `tests/test_lambdamart_tools.py` imports them
+# through this module to assert that the comparison tool and the runtime scorer
+# share one blend implementation. The artifact roots are re-exported for the
+# same reason.
+from investment_research.analysis.fundamental.ensemble import (  # noqa: F401
     ENSEMBLE_METHOD_WEIGHTS,
     build_ensemble_predictions,
     rank_normalize_by_query,
     zscore_by_query,
 )
-from investment_research.platform.settings.model_artifacts import (
+from investment_research.platform.settings.model_artifacts import (  # noqa: F401
     DEFAULT_CHALLENGER_ARTIFACT_DIR,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_PRIMARY_ARTIFACT_DIR,

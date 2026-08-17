@@ -13,6 +13,8 @@ from typing import Any, Iterable
 import numpy as np
 import pandas as pd
 
+from investment_research.contracts.market import normalize_ticker_for_market
+
 
 TICKER_COLUMNS = ("ticker", "symbol", "nse_symbol")
 PERIOD_COLUMNS = ("fundamental_period_end", "period_end", "fiscal_period_end", "as_of_date")
@@ -31,12 +33,20 @@ def _first_column(frame: pd.DataFrame, candidates: Iterable[str]) -> str | None:
 
 
 def _normalize_ticker(value: Any) -> str:
+    """Apply the India symbol convention to a PIT history key.
+
+    The India suffix is applied unconditionally, which is a real constraint on
+    this store rather than an oversight: every PIT fundamental history built so
+    far is an NSE panel keyed by bare NSE symbols. Spelling it with the shared
+    rule makes the assumption visible — a US panel would arrive here with
+    suffix-free symbols and be silently rewritten, so a second market needs a
+    market column here before it needs anything else.
+    """
+
     ticker = str(value or "").strip().upper()
     if not ticker or ticker == "NAN":
         return ""
-    if "." not in ticker:
-        return f"{ticker}.NS"
-    return ticker
+    return normalize_ticker_for_market(ticker, "INDIA")
 
 
 def _read_table(path: str | Path) -> pd.DataFrame:

@@ -1,4 +1,4 @@
-"""Graph node that loads X-MAF's normalized sentiment inputs."""
+"""Graph node that loads the normalized evidence stream the sentiment node scores."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _as_of_boundary(value: Any) -> datetime:
 
 
 def ingestion_node(state: StockOrchestratorState) -> StockOrchestratorState:
-    """Fetch one normalized X-MAF signal stream per ticker.
+    """Fetch one normalized `IngestedSignal` stream per ticker.
 
     A ticker already present in ``text_corpus_stream`` is treated as caller-
     supplied input, including an explicitly empty list. This keeps the node

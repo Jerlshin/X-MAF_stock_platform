@@ -38,7 +38,8 @@ PYTHONPATH=src ../venv/bin/python -m investment_research --help
 ../venv/bin/python -m alembic upgrade head
 ```
 
-`ruff` is configured check-only (`select = ["F"]`); there is no formatter, deliberately. The 11
+`ruff` is configured check-only (`select = ["F"]`, F401 enforced, F841 still ignored); there is
+no formatter, deliberately. The 11
 console scripts (`investment-research`, `investment-research-india-data`, …) are declared in
 `pyproject.toml` and only exist after an editable install. Operator tools are invoked by **script
 name**, not by `python -m` — the module paths behind them are internal.
@@ -61,10 +62,10 @@ research/      offline ML lifecycle; nothing below may import it
 interfaces/    cli · http
 pipeline/      state · graph · nodes · assembly · runner · manifest · replay
 reporting/     view models · renderers                [no I/O of any kind]
-scoring/       combiner · confidence · labels         [contracts + platform only]
+scoring/       combiner · rules · confidence · labels  [contracts + platform only]
 analysis/      fundamental · regime · sentiment · ownership · valuation
 data/          store · acquisition · ingestion · projection · reference
-contracts/     every cross-boundary type + version constants   [no I/O]
+contracts/     every cross-boundary type + factor formulas + version constants  [no I/O]
 platform/      paths · env · settings · time · serialization   [stdlib only]
 ```
 
@@ -73,8 +74,10 @@ compares against a recorded inventory. A *new* violation fails; a *fixed* one fa
 inventory shrinks deliberately. Regenerate it with
 `python -m tests.test_architecture_boundaries --record` and review the diff.
 
-`scoring/` and `research/` are hard-enforced with no grandfathered entries. `contracts/` and
-`reporting/` may import no I/O library at all.
+`scoring/` and `research/` are hard-enforced with no grandfathered entries. `contracts/`,
+`reporting/`, and `data/reference/` may import no I/O library at all. Every recorded violation that
+remains carries a written reason in `VIOLATION_REASONS`; adding one without a reason fails the
+build, and so does leaving a reason behind for an edge that was fixed.
 
 ### One convergence point
 
@@ -183,7 +186,7 @@ These are enforced by tests and are the usual reason a change breaks something f
 `config/model_safety.json` is a separate policy from the LambdaMART feature-column contract. US
 artifacts are **quarantined** (PIT metadata leakage + unverified survivorship), India is
 **conditional** with a 120-day panel freshness ceiling and required lineage columns. Runtime
-enforcement is `data/model_integrity.py` (`assess_runtime_model_frame`), called from
+enforcement is `analysis/model_integrity.py` (`assess_runtime_model_frame`), called from
 `pipeline/assembly/model_features.py`. Artifact promotion evidence is verified by
 `analysis/fundamental/artifact_promotion.py` every time a bundle is loaded. Training successfully
 does not promote a model: promotion needs a panel audit, historical/live feature parity
@@ -212,7 +215,7 @@ run; that is expected, and the reasoning is in `docs/ARCHITECTURE_MIGRATION_STAT
 ## Testing conventions
 
 Tests are grouped by behavior, not by source file. Deterministic fixtures live in `tests/fixtures/`
-with builders in `tests/report_golden_fixture.py` and `tests/xmaf_fixtures.py`. There is no
+with builders in `tests/report_golden_fixture.py` and `tests/sentiment_fixtures.py`. There is no
 `conftest.py`. `tests/release/` holds acceptance validators that produce dated release evidence;
 they are named `validate_*` so the default suite does not collect them.
 

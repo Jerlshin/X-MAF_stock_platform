@@ -27,7 +27,9 @@ PACKAGE_ROOT = SOURCE_ROOT / PACKAGE
 ENV_MUTATION_ALLOWED = {
     # Thread caps must be applied before NumPy/XGBoost initialise. Documented
     # in native_runtime.py and in docs/ARCHITECTURE.md §5.
-    f"{PACKAGE}.native_runtime": "native thread caps must precede scientific imports",
+    f"{PACKAGE}.platform.native_runtime": (
+        "native thread caps must precede scientific imports"
+    ),
     f"{PACKAGE}": "package root calls configure_native_runtime()",
 }
 
@@ -66,6 +68,15 @@ def _candidate_modules() -> list[str]:
             continue
         modules.append(module)
     return modules
+
+
+def _module_exists(module: str) -> bool:
+    relative = module.removeprefix(PACKAGE).lstrip(".").replace(".", "/")
+    if not relative:
+        return (PACKAGE_ROOT / "__init__.py").exists()
+    return (PACKAGE_ROOT / f"{relative}.py").exists() or (
+        PACKAGE_ROOT / relative / "__init__.py"
+    ).exists()
 
 
 def _env_changes(module: str) -> list[str] | None:
@@ -187,32 +198,77 @@ def test_no_undeclared_module_mutates_environment_at_import() -> None:
     )
 
 
+# One module per architectural layer. The full tree is too slow to probe on
+# every run (one subprocess per module), so this is the dynamic spot-check that
+# backs up the static rule above.
+#
+# Every entry named a pre-migration path until the consolidation pass: eight of
+# the nine modules listed here no longer existed, `_env_changes` returned None
+# for each of them, and the test passed while asserting nothing at all. That is
+# the module-list form of the stale-`patch()` defect the migration plan warns
+# about, so `test_representative_modules_still_exist` now fails loudly if the
+# list goes stale again instead of quietly emptying itself.
+REPRESENTATIVE_MODULES = [
+    f"{PACKAGE}.platform.paths",
+    f"{PACKAGE}.platform.environment",
+    f"{PACKAGE}.platform.settings.storage",
+    f"{PACKAGE}.contracts.fundamentals",
+    f"{PACKAGE}.data.store.engine",
+    f"{PACKAGE}.data.reference.universes",
+    f"{PACKAGE}.data.snapshots.store",
+    f"{PACKAGE}.analysis.regime.engine",
+    f"{PACKAGE}.scoring.rules",
+    f"{PACKAGE}.reporting.retail_view",
+    f"{PACKAGE}.pipeline.state",
+    f"{PACKAGE}.interfaces.http.schemas",
+]
+
+
+def test_representative_modules_still_exist() -> None:
+    """A module that no longer exists makes the probe below vacuous."""
+
+    missing = [module for module in REPRESENTATIVE_MODULES if not _module_exists(module)]
+    assert not missing, (
+        "REPRESENTATIVE_MODULES names modules that no longer exist, so the "
+        "environment probe silently skips them:\n  " + "\n  ".join(missing)
+    )
+
+
 def test_representative_modules_do_not_mutate_environment() -> None:
-    """A sample of layer-representative modules must import cleanly.
+    """A sample of layer-representative modules must import cleanly."""
 
-    The full tree is too slow to probe on every run (one subprocess per
-    module), so this covers one module per architectural layer plus the
-    package root.
-    """
-
-    sample = [
-        f"{PACKAGE}.paths",
-        f"{PACKAGE}.environment",
-        f"{PACKAGE}.config.storage",
-        f"{PACKAGE}.data.store.engine",
-        f"{PACKAGE}.data.fundamental.schemas",
-        f"{PACKAGE}.orchestration.regime.schemas",
-        f"{PACKAGE}.orchestration.combiner.schemas",
-        f"{PACKAGE}.orchestration.reports.view_models",
-        f"{PACKAGE}.xmaf.connectors.schemas",
-    ]
     offenders: list[str] = []
-    for module in sample:
+    unimportable: list[str] = []
+    for module in REPRESENTATIVE_MODULES:
         changed = _env_changes(module)
+        if changed is None:
+            unimportable.append(module)
+            continue
         if changed:
             offenders.append(f"{module} changed {changed}")
     assert not offenders, (
         "Importing these modules mutated os.environ:\n  " + "\n  ".join(offenders)
+    )
+    # A module that exists but will not import is a missing optional dependency,
+    # not an environment mutation — but every one of them weakens this probe, so
+    # at least one layer representative must actually have been measured.
+    assert len(unimportable) < len(REPRESENTATIVE_MODULES), (
+        "No representative module could be imported, so nothing was measured: "
+        + ", ".join(unimportable)
+    )
+
+
+def test_allow_list_names_real_modules() -> None:
+    """An exception for a module that does not exist is not an exception."""
+
+    missing = [
+        module
+        for module in ENV_MUTATION_ALLOWED
+        if module != PACKAGE and not _module_exists(module)
+    ]
+    assert not missing, (
+        "ENV_MUTATION_ALLOWED names modules that do not exist, so the rule "
+        "below is not actually granting them anything:\n  " + "\n  ".join(missing)
     )
 
 

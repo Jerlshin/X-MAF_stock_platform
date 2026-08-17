@@ -5,21 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from math import isnan
-from pathlib import Path
 from typing import Any, Dict, Optional
 
-from investment_research.scoring.dimensions import (
+from investment_research.contracts.fundamentals import (
     CORE_FIELDS,
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,
+    FundamentalSnapshot,
 )
 from investment_research.contracts.market import MARKET_BENCHMARKS
-from investment_research.data.snapshots.factor_definitions import derive_statement_factors
+from investment_research.contracts.factor_definitions import derive_statement_factors
 from investment_research.data.snapshots.interim_overlay import (
     annual_provenance,
     build_interim_overlay,
 )
-from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.store import SnapshotStore
 from investment_research.platform.paths import CACHE_ROOT
 

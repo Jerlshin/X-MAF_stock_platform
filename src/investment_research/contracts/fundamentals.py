@@ -6,6 +6,41 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 
+# --- Snapshot adequacy -------------------------------------------------------
+#
+# When a `FundamentalSnapshot` is complete enough to be scored at all. This is
+# part of the snapshot contract rather than scoring policy: the three callers
+# are all snapshot *producers* — the FMP provider, the ingestion service, and
+# the operator-import store — and none of them scores anything. They previously
+# reached into `scoring/dimensions.py` for these three names, which put a
+# provider client on the scorer's import path for a completeness check.
+#
+# The values are frozen by `fundamental-rank-v3` in the same way the dimension
+# weights are: relaxing one admits companies that are currently withheld, which
+# is a fail-closed policy change and needs promotion evidence.
+
+#: Statement fields that must be present for a snapshot to be scoreable.
+CORE_FIELDS = [
+    "latest_revenue",
+    "latest_operating_income",
+    "latest_net_income",
+    "latest_free_cash_flow",
+    "latest_operating_cash_flow",
+    "latest_total_debt",
+    "latest_cash",
+    "latest_equity",
+    "latest_current_assets",
+    "latest_current_liabilities",
+    "market_cap",
+]
+
+#: Minimum usable annual revenue observations before a snapshot is eligible.
+MIN_ANNUAL_REVENUE_POINTS = 3
+
+#: Fraction of `CORE_FIELDS` that may be missing before a snapshot is withheld.
+MAX_CORE_MISSING_RATIO = 0.35
+
+
 @dataclass
 class FundamentalSnapshot:
     ticker: str

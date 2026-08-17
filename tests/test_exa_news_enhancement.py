@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import requests
 
-from investment_research.data.reference.aliases import (
+from investment_research.data.evidence.aliases import (
     CompanyAliasStore,
     aliases_from_nse_metadata,
     aliases_from_operator_csv,
@@ -36,7 +36,6 @@ from investment_research.data.acquisition.feeds.feeders.exa import ExaNewsFeeder
 from investment_research.contracts.evidence import ContentType, IngestedSignal, IngestionRequest
 from investment_research.analysis.sentiment.cascade.tier0_gate import apply_tier0_gate
 from investment_research.analysis.sentiment.cascade.tier1_finbert import (
-    AnnotatedSignal,
     apply_tier1_finbert,
 )
 from investment_research.analysis.sentiment.narrative.anchor_builder import (

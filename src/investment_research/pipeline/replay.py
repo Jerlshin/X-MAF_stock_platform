@@ -23,7 +23,7 @@ from investment_research.contracts.fundamentals import (
 )
 from investment_research.contracts.regime import RegimeNodeOutput
 from investment_research.contracts.sentiment import SentimentAlphaFactor
-from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
+from investment_research.contracts.ownership import OwnershipRiskOverlay
 from investment_research.pipeline.manifest import (
     RunManifestV1,
     RunManifestV2,

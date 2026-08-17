@@ -5,7 +5,6 @@ or tested through safe_fetch's error-handling contract.
 """
 from datetime import datetime, timezone
 
-import pytest
 
 from investment_research.data.acquisition.feeds.aggregator import UnifiedDataFeeder
 from investment_research.data.acquisition.feeds.feeders.base import BaseFeeder

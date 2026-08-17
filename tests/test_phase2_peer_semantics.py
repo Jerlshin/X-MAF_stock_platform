@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pandas as pd
 
 from investment_research.analysis.fundamental.score_engine import score_feature_rows
-from investment_research.analysis.fundamental.peer_universe import materialize_india_peer_snapshots
-from investment_research.scoring.dimensions import DIMENSION_METRICS
+from investment_research.data.ingestion.peer_refresh import materialize_india_peer_snapshots
+from investment_research.analysis.fundamental.dimensions import DIMENSION_METRICS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.pipeline.nodes.combiner_node import combiner_node
 

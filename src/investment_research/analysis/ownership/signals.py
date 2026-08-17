@@ -1,45 +1,18 @@
-"""Derive bounded runtime ownership overlays without turning them into model features."""
+"""Derive bounded runtime ownership overlays without turning them into model features.
+
+The overlay *type* is a contract — the data plane and `pipeline/` both name it —
+so it lives in `contracts/ownership.py`. What stays here is the computation: how
+filed evidence available on a decision date becomes an overlay.
+"""
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 
-from investment_research.contracts.ownership import OwnershipEvidenceReader
-
-
-@dataclass(frozen=True)
-class OwnershipRiskOverlay:
-    ticker: str
-    decision_date: str
-    latest_as_of_date: str | None = None
-    latest_filing_date: str | None = None
-    promoter_pct: float | None = None
-    promoter_holding_change_qoq: float | None = None
-    promoter_pledge_pct: float | None = None
-    promoter_pledge_change_qoq: float | None = None
-    net_bulk_deal_flow_30d: float | None = None
-    bulk_deal_count_30d: int = 0
-    insider_net_buy_90d: float | None = None
-    insider_transaction_count_90d: int = 0
-    evidence_urls: tuple[str, ...] = ()
-    diagnostics: tuple[str, ...] = field(default_factory=tuple)
-
-    @property
-    def has_evidence(self) -> bool:
-        return any(
-            value is not None
-            for value in (
-                self.promoter_pct,
-                self.promoter_holding_change_qoq,
-                self.promoter_pledge_pct,
-                self.net_bulk_deal_flow_30d,
-                self.insider_net_buy_90d,
-            )
-        )
-
-    def to_dict(self) -> dict:
-        return asdict(self)
+from investment_research.contracts.ownership import (
+    OwnershipEvidenceReader,
+    OwnershipRiskOverlay,
+)
 
 
 def _iso_date(value: str | date | datetime) -> str:

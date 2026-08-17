@@ -57,15 +57,11 @@ MAX_FRESH_ANNUAL_AGE_DAYS = 120
 from investment_research.contracts.periods import (
     BASIS_ANNUAL,
     BASIS_INTERIM,
-    BASIS_OPERATOR_IMPORT,
-    INTERIM_BASIS_CONFIDENCE_FACTOR,
     SOURCE_ANNUAL,
-    SOURCE_OPERATOR_IMPORT,
     SOURCE_POINT,
     SOURCE_TTM,
     TIER_ANNUAL,
     TIER_INTERIM,
-    TIER_OPERATOR_IMPORT,
 )
 
 # Flow fields: summed across the trailing four quarters.

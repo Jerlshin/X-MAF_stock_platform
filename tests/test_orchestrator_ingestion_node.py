@@ -1,7 +1,7 @@
 import unittest
 
 from investment_research.pipeline.nodes.ingestion_node import ingestion_node
-from tests.xmaf_fixtures import make_ingested_signal
+from tests.sentiment_fixtures import make_ingested_signal
 
 
 class FakeFeeder:

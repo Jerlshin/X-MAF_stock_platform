@@ -1,8 +1,8 @@
 import unittest
 
-from investment_research.pipeline.nodes.sentiment_node import sentiment_node, xmaf_regime_context
+from investment_research.pipeline.nodes.sentiment_node import sentiment_node, sentiment_regime_context
 from investment_research.contracts.regime import RegimeNodeOutput
-from tests.xmaf_fixtures import make_ingested_signal, make_sentiment_factor
+from tests.sentiment_fixtures import make_ingested_signal, make_sentiment_factor
 
 
 class FakeSentimentProcessor:
@@ -78,7 +78,7 @@ class OrchestratorSentimentNodeTests(unittest.TestCase):
         self.assertIn("sentiment_node: scored 0/1 tickers", state["diagnostics"])
 
     def test_regime_mapping_prioritizes_high_volatility_panic(self):
-        context = xmaf_regime_context(
+        context = sentiment_regime_context(
             _regime(
                 equity_trend_regime="BEAR",
                 volatility_regime="HIGH_VOL",

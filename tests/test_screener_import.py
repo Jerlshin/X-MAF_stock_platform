@@ -18,7 +18,7 @@ from investment_research.analysis.fundamental.feature_builder import build_featu
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.data.snapshots.store import SnapshotStore
 from investment_research.contracts.ownership import OwnershipSnapshot
-from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
+from investment_research.contracts.ownership import OwnershipRiskOverlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.interfaces.cli.imports import main as screener_cli_main
 from investment_research.data.imports.store import (

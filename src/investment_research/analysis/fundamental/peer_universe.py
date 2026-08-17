@@ -11,17 +11,19 @@ rebalance query. This module reproduces that at request time: a scheduled
 refresh keeps snapshots for the peer universe warm in the SQLite store, and the
 live path unions those peers with the user's freshly fetched tickers before
 building features.
+
+This module is read-only. The refresh itself — provider calls and snapshot
+writes — is `data/ingestion/peer_refresh.py`.
 """
 
 from __future__ import annotations
 
-import argparse
-import json
-from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from investment_research.analysis.fundamental.dimensions import MIN_SECTOR_PEER_COUNT
 from investment_research.analysis.fundamental.feature_contract import (
     get_market_contract_config,
     normalize_contract_market,
@@ -54,26 +56,6 @@ FALLBACK_US_PEER_TICKERS = (
 
 class PeerUniverseUnsupported(RuntimeError):
     """Raised when a market has no snapshot-derived peer universe."""
-
-
-@dataclass(frozen=True)
-class PeerRefreshResult:
-    """Outcome of a scheduled peer-universe refresh."""
-
-    market: str
-    requested: int
-    refreshed: int
-    failed: int
-    errors: dict[str, str] = field(default_factory=dict)
-
-    def to_dict(self) -> dict:
-        return {
-            "market": self.market,
-            "requested": self.requested,
-            "refreshed": self.refreshed,
-            "failed": self.failed,
-            "errors": self.errors,
-        }
 
 
 @dataclass(frozen=True)
@@ -288,7 +270,6 @@ def _coverage_report(
         ROBUST_SECTOR_PEER_COUNT,
     )
     from investment_research.data.reference.india_sectors import UNCLASSIFIED_SECTOR
-    from investment_research.scoring.dimensions import MIN_SECTOR_PEER_COUNT
 
     normalized = sorted({str(ticker).strip().upper() for ticker in tickers if str(ticker).strip()})
     by_ticker = {
@@ -389,69 +370,6 @@ def _coverage_report(
     )
 
 
-def materialize_india_peer_snapshots(
-    *,
-    db_path: str | Path,
-    as_of_date: str,
-    tickers: Sequence[str] | None = None,
-    membership_path: str | Path = DEFAULT_INDIA_MEMBERSHIP_PATH,
-    adapter=None,
-    snapshot_store: SnapshotStore | None = None,
-) -> IndiaPeerCoverageReport:
-    """Project normalized India records into the warm snapshot peer cache.
-
-    This function is read-only with respect to providers and is intended for a
-    scheduled post-close job. The on-demand report path only reads its output.
-    """
-
-    membership_context = _india_membership_context(
-        membership_path,
-        as_of_date=as_of_date,
-    )
-    universe = sorted(
-        {str(ticker).strip().upper() for ticker in tickers if str(ticker).strip()}
-    ) if tickers is not None else list(membership_context)
-    boundary_date = date.fromisoformat(str(as_of_date)[:10])
-    boundary = datetime.combine(boundary_date, time.max, tzinfo=timezone.utc)
-    if adapter is None:
-        from investment_research.data.projection.india.india_fundamental import IndiaFundamentalAdapter
-
-        adapter = IndiaFundamentalAdapter(
-            allow_current_symbol_metadata=boundary_date == date.today()
-        )
-    snapshots = adapter.snapshots(list(universe), known_by=boundary)
-    store = snapshot_store or SnapshotStore(str(db_path))
-    for snapshot in snapshots:
-        membership_sector = membership_context.get(str(snapshot.ticker).strip().upper())
-        if membership_sector and str(snapshot.sector or "").strip().upper() in {
-            "",
-            "UNKNOWN",
-            "UNCLASSIFIED",
-            "SECTOR NOT CLASSIFIED",
-        }:
-            snapshot.sector = membership_sector
-            snapshot.source_freshness = {
-                **dict(snapshot.source_freshness or {}),
-                "sector_source": "pit_membership",
-                "sector_classified": True,
-            }
-            snapshot.field_provenance = {
-                **dict(snapshot.field_provenance or {}),
-                "sector": {
-                    "source": "pit_membership",
-                    "raw_value": membership_sector,
-                    "available_at": str(as_of_date)[:10],
-                },
-            }
-        store.save_snapshot(snapshot)
-    return _coverage_report(
-        universe,
-        snapshots,
-        as_of_date=as_of_date,
-        sector_by_ticker=membership_context,
-    )
-
-
 def merge_snapshot_universe(
     primary: Sequence[FundamentalSnapshot],
     peers: Sequence[FundamentalSnapshot],
@@ -469,90 +387,3 @@ def merge_snapshot_universe(
             merged.append(snapshot)
             seen.add(key)
     return merged
-
-
-def refresh_peer_snapshots(
-    *,
-    market: str | None = "US",
-    db_path: str | Path,
-    peer_tickers: Sequence[str] | None = None,
-    ingestion_service=None,
-    limit: int | None = None,
-) -> PeerRefreshResult:
-    """Fetch and store snapshots for the peer universe. Intended for a scheduled job.
-
-    Failures are recorded per ticker rather than raised: a peer universe that is
-    90% warm is still far better than none, and the live path measures what it
-    actually got through feature coverage.
-    """
-    normalized_market = normalize_contract_market(market)
-    universe = list(peer_tickers) if peer_tickers is not None else peer_universe_for_market(normalized_market)
-    if limit is not None:
-        universe = universe[:limit]
-
-    if ingestion_service is None:
-        from investment_research.data.snapshots.fetcher import FundamentalIngestionService
-
-        ingestion_service = FundamentalIngestionService(store=SnapshotStore(str(db_path)))
-
-    refreshed = 0
-    errors: dict[str, str] = {}
-    for ticker in universe:
-        try:
-            ingestion_service.fetch_snapshot(ticker, market=normalized_market)
-            refreshed += 1
-        except Exception as exc:
-            errors[ticker] = " ".join(str(exc).split())[:160]
-
-    return PeerRefreshResult(
-        market=normalized_market,
-        requested=len(universe),
-        refreshed=refreshed,
-        failed=len(errors),
-        errors=errors,
-    )
-
-
-def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Refresh the sector peer universe that live LambdaMART scoring depends on."
-    )
-    parser.add_argument("--market", default="US", help="Market whose peer universe should be refreshed.")
-    parser.add_argument("--db-path", default=None, help="SQLite snapshot cache. Defaults to the live runner cache.")
-    parser.add_argument("--limit", type=int, default=None, help="Optional cap on tickers refreshed this run.")
-    parser.add_argument("--as-of-date", default=date.today().isoformat(), help="Decision boundary (YYYY-MM-DD).")
-    parser.add_argument(
-        "--membership-path",
-        default=str(DEFAULT_INDIA_MEMBERSHIP_PATH),
-        help="PIT Nifty 500 membership parquet used by the India materializer.",
-    )
-    return parser
-
-
-def main() -> None:
-    args = build_arg_parser().parse_args()
-    db_path = args.db_path
-    if not db_path:
-        from investment_research.platform.settings.runtime import DEFAULT_DB_PATH
-
-        db_path = DEFAULT_DB_PATH
-    if normalize_contract_market(args.market) == "INDIA":
-        tickers = _india_membership_tickers(
-            args.membership_path,
-            as_of_date=args.as_of_date,
-        )
-        if args.limit is not None:
-            tickers = tickers[: args.limit]
-        result = materialize_india_peer_snapshots(
-            db_path=db_path,
-            as_of_date=args.as_of_date,
-            tickers=tickers,
-            membership_path=args.membership_path,
-        )
-    else:
-        result = refresh_peer_snapshots(market=args.market, db_path=db_path, limit=args.limit)
-    print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
-
-
-if __name__ == "__main__":
-    main()

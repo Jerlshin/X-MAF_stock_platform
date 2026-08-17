@@ -24,7 +24,8 @@ from investment_research.research.datasets.builder import (
     _dedupe_tickers,
     load_india_universe_metadata,
 )
-from investment_research.data.ingestion.bhavcopy.download import (
+from investment_research.data.acquisition.india.nse_archive import (
+    NSE_HEADERS,
     bhavcopy_filename,
     bhavcopy_urls,
 )
@@ -49,17 +50,6 @@ BHAVCOPY_REQUIRED_COLUMN_ALIASES = {
     "volume": ("TOTTRDQTY", "TTLTRADGVOL"),
     "date": ("TIMESTAMP", "TRADDT"),
 }
-
-NSE_HEADERS = {
-    "Accept": "*/*",
-    "Accept-Language": "en-US,en;q=0.9",
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-    ),
-    "X-Requested-With": "XMLHttpRequest",
-}
-
 
 def _nsetools_symbol_from_ticker(ticker: str, metadata: dict | None = None) -> str:
     """Convert a project India ticker such as RELIANCE.NS to an nsetools symbol."""

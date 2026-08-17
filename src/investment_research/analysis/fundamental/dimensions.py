@@ -1,11 +1,20 @@
-"""Scoring policy: dimension weights, metric membership, and eligibility gates.
+"""Fundamental scoring policy: dimension weights, metric membership, and gates.
 
 This is analytical policy that changes the published score, not deployment
-configuration. It previously lived in `config/fundamental.py`, next to
-storage settings, which put it outside the version-bump discipline that governs
+configuration. It previously lived in `config/fundamental.py`, next to storage
+settings, which put it outside the version-bump discipline that governs
 `fundamental-rank-v3`.
 
-Every value here is frozen by that policy version and by the release policy.
+It then lived in `scoring/`, which no module in `scoring/` ever imported: the
+combiner scores *signals*, and these constants define one signal — the
+peer-relative fundamental rank computed by `analysis/fundamental/score_engine.py`.
+Four analysis modules had to import the scorer's package to read them, and three
+data-plane modules imported it for the snapshot-adequacy constants that used to
+sit alongside. Those three now live with the type they constrain, in
+`contracts/fundamentals.py`; what remains here is the policy of exactly one
+engine, in the package that engine lives in.
+
+Every value is frozen by `fundamental-rank-v3` and by the release policy.
 Changing one changes published scores and requires promotion evidence — see
 `contracts/versions.py`.
 """
@@ -58,36 +67,15 @@ LOWER_IS_BETTER_METRICS = {
     "shares_outstanding_change",
 }
 
-CORE_FIELDS = [
-    "latest_revenue",
-    "latest_operating_income",
-    "latest_net_income",
-    "latest_free_cash_flow",
-    "latest_operating_cash_flow",
-    "latest_total_debt",
-    "latest_cash",
-    "latest_equity",
-    "latest_current_assets",
-    "latest_current_liabilities",
-    "market_cap",
-]
-
-MIN_ANNUAL_REVENUE_POINTS = 3
-
-MAX_CORE_MISSING_RATIO = 0.35
-
 MIN_SECTOR_PEER_COUNT = 5
 
 MIN_DIMENSION_METRIC_RATIO = 0.5
 
 __all__ = [
-    "CORE_FIELDS",
     "DIMENSION_METRICS",
     "DIMENSION_WEIGHTS",
     "DISPLAY_ONLY_METRICS",
     "LOWER_IS_BETTER_METRICS",
-    "MAX_CORE_MISSING_RATIO",
-    "MIN_ANNUAL_REVENUE_POINTS",
     "MIN_DIMENSION_METRIC_RATIO",
     "MIN_SECTOR_PEER_COUNT",
 ]

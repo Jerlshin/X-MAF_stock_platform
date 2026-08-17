@@ -9,8 +9,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import json
-from typing import Any
 
 from investment_research.data.reference.universes import DEFAULT_TICKERS
 from investment_research.platform.cli_support import emit_json
@@ -149,7 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=range(1, 31),
         default=7,
         metavar="1-30",
-        help="X-MAF ingestion lookback window.",
+        help="Evidence ingestion lookback window.",
     )
     parser.add_argument("--llm-explanations", action="store_true", help="Use Ollama explanations in the combiner.")
     parser.add_argument("--ollama-model", default="", help="Optional Ollama model override.")

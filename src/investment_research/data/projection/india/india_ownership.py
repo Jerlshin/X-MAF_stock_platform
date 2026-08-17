@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
+from investment_research.contracts.ownership import OwnershipRiskOverlay
 from investment_research.data.store.repositories.company import CompanyRepository
 
 

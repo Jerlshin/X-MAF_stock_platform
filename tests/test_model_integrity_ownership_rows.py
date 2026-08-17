@@ -9,9 +9,8 @@ row, so only the unqualified rows should be excluded.
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 
-from investment_research.data.model_integrity import (
+from investment_research.analysis.model_integrity import (
     BLOCKING_SEVERITY,
     WARNING_SEVERITY,
     ModelSafetyPolicy,

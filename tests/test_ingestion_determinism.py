@@ -6,7 +6,7 @@ from investment_research.contracts.evidence import (
     IngestedSignal,
     IngestionRequest,
 )
-from tests.xmaf_fixtures import make_ingested_signal
+from tests.sentiment_fixtures import make_ingested_signal
 
 
 class StaticFeeder:

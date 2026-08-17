@@ -263,6 +263,8 @@ def _cmd_peer_refresh(args: argparse.Namespace) -> int:
 
     from investment_research.analysis.fundamental.peer_universe import (
         _india_membership_tickers,
+    )
+    from investment_research.data.ingestion.peer_refresh import (
         materialize_india_peer_snapshots,
     )
     from investment_research.platform.settings.runtime import DEFAULT_DB_PATH

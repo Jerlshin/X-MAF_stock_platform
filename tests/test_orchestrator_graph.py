@@ -2,7 +2,7 @@ import unittest
 
 from investment_research.pipeline.graph import build_graph
 from tests.test_orchestrator_fundamental_node import make_orchestrator_snapshot
-from tests.xmaf_fixtures import make_ingested_signal, make_sentiment_factor
+from tests.sentiment_fixtures import make_ingested_signal, make_sentiment_factor
 
 
 class FakeSentimentProcessor:

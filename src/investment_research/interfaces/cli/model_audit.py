@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from typing import Iterable
 
-from investment_research.data.model_integrity import IntegrityFinding, audit_model_panel_path
+from investment_research.analysis.model_integrity import IntegrityFinding, audit_model_panel_path
 from investment_research.platform.cli_support import emit_json
 
 

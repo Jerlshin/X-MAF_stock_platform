@@ -64,7 +64,13 @@ class RedditSocialFeeder(BaseFeeder):
                 client_secret=os.getenv("REDDIT_CLIENT_SECRET", ""),
                 username=os.getenv("REDDIT_USERNAME", ""),
                 password=os.getenv("REDDIT_PASSWORD", ""),
-                user_agent="XMAF-IngestionBot/1.0",
+                # `.env.example` has documented REDDIT_USER_AGENT since before
+                # the restructure, but nothing read it — the value was hardcoded
+                # here. The literal default is kept unchanged so no deployment's
+                # outward identity shifts without someone choosing it; it still
+                # carries the name of the absorbed X-MAF project, which is the
+                # last surviving instance of that name outside the docs.
+                user_agent=os.getenv("REDDIT_USER_AGENT", "XMAF-IngestionBot/1.0"),
             )
             self._reddit.read_only = True
             logger.info("RedditSocialFeeder: PRAW client initialized.")

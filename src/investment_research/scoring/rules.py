@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from investment_research.platform.records import field_of
 from investment_research.scoring.confidence import (
     assess_confidence,
     legacy_confidence_label,
@@ -73,19 +74,13 @@ class CombinationDecision:
     diagnostics: list[str] = field(default_factory=list)
 
 
-def _object_field(payload: Any, field: str, default=None):
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(field, default)
-    return getattr(payload, field, default)
 
 
 def _metric_score(metric: Any) -> tuple[float, float] | None:
     if metric is None:
         return None
-    score = _object_field(metric, "score")
-    confidence = _object_field(metric, "confidence", 1.0)
+    score = field_of(metric, "score")
+    confidence = field_of(metric, "confidence", 1.0)
     try:
         return float(score), float(confidence)
     except (TypeError, ValueError):
@@ -93,21 +88,25 @@ def _metric_score(metric: Any) -> tuple[float, float] | None:
 
 
 def _modality_metric(sentiment_output: Any, modality: str) -> tuple[float, float] | None:
-    """Read a modality from either the X-MAF factor or the legacy shape."""
+    """Read a modality from the fused factor, or from the pre-fusion shape.
 
-    modalities = _object_field(sentiment_output, "modalities", {}) or {}
-    metric = _object_field(modalities, modality)
+    The fallback is manifest read-compatibility, not dead code: see
+    `contracts/sentiment.py::SentimentOutput`.
+    """
+
+    modalities = field_of(sentiment_output, "modalities", {}) or {}
+    metric = field_of(modalities, modality)
     if metric is not None:
         return _metric_score(metric)
-    return _metric_score(_object_field(sentiment_output, f"{modality}_sentiment"))
+    return _metric_score(field_of(sentiment_output, f"{modality}_sentiment"))
 
 
 def _deception_risk(sentiment_output: Any) -> str:
-    deception = _object_field(sentiment_output, "deception")
+    deception = field_of(sentiment_output, "deception")
     if deception is not None:
-        return str(_object_field(deception, "risk_level", "LOW") or "LOW").upper()
+        return str(field_of(deception, "risk_level", "LOW") or "LOW").upper()
     return str(
-        _object_field(sentiment_output, "executive_deception_risk", "LOW") or "LOW"
+        field_of(sentiment_output, "executive_deception_risk", "LOW") or "LOW"
     ).upper()
 
 
@@ -122,19 +121,23 @@ def normalize_investment_horizon(horizon: str | None) -> str:
 
 
 def aggregate_sentiment_score(sentiment_output: Any | None) -> float | None:
-    """Return X-MAF's fused score, with a legacy segmented-output fallback."""
+    """Return the fused sentiment score, falling back to the pre-fusion shape."""
 
     if sentiment_output is None:
         return None
-    composite_score = _object_field(sentiment_output, "composite_score")
+    composite_score = field_of(sentiment_output, "composite_score")
     if composite_score is not None:
         try:
             return max(-1.0, min(1.0, float(composite_score)))
         except (TypeError, ValueError):
             return None
     weighted_parts: list[tuple[float, float]] = []
-    for field, weight in (("news_sentiment", 0.50), ("social_sentiment", 0.20), ("transcript_sentiment", 0.30)):
-        parsed = _metric_score(_object_field(sentiment_output, field))
+    for modality_field, weight in (
+        ("news_sentiment", 0.50),
+        ("social_sentiment", 0.20),
+        ("transcript_sentiment", 0.30),
+    ):
+        parsed = _metric_score(field_of(sentiment_output, modality_field))
         if parsed is None:
             continue
         score, confidence = parsed
@@ -155,7 +158,7 @@ def _sentiment_modifiers(
     modifiers: list[str] = []
     warnings: list[str] = []
     aggregate = aggregate_sentiment_score(sentiment_output)
-    raw_conviction = _object_field(sentiment_output, "conviction")
+    raw_conviction = field_of(sentiment_output, "conviction")
     try:
         conviction = max(0.0, min(1.0, float(raw_conviction)))
     except (TypeError, ValueError):
@@ -220,16 +223,16 @@ def _runtime_evidence_warnings(
     warnings: list[str] = []
     diagnostics: list[str] = []
     components: dict[str, str] = {
-        "fundamental_data": str(_object_field(fundamental_output, "confidence", "unknown")),
+        "fundamental_data": str(field_of(fundamental_output, "confidence", "unknown")),
     }
 
-    ticker = str(_object_field(fundamental_output, "ticker", ""))
+    ticker = str(field_of(fundamental_output, "ticker", ""))
     runtime_context = dict(evidence_context)
     if isinstance(runtime_context.get("by_ticker"), dict):
         runtime_context.update(
             dict(runtime_context["by_ticker"].get(ticker, {}) or {})
         )
-    model_available = _object_field(fundamental_output, "model_ensemble_rank") is not None
+    model_available = field_of(fundamental_output, "model_ensemble_rank") is not None
     model_available = model_available or bool(
         runtime_context.get("model_ticker_available")
     )
@@ -239,21 +242,21 @@ def _runtime_evidence_warnings(
         warnings.append("LambdaMART is unavailable; this recommendation is deterministic-only.")
         diagnostics.append(f"confidence:model_unavailable:{model_status}")
 
-    peer_type = str(_object_field(fundamental_output, "peer_group_type", "unknown") or "unknown")
-    peer_label = str(_object_field(fundamental_output, "peer_group_label", "unknown") or "unknown")
-    peer_count = int(_object_field(fundamental_output, "peer_count", 0) or 0)
+    peer_type = str(field_of(fundamental_output, "peer_group_type", "unknown") or "unknown")
+    peer_label = str(field_of(fundamental_output, "peer_group_label", "unknown") or "unknown")
+    peer_count = int(field_of(fundamental_output, "peer_count", 0) or 0)
     components["peer_universe"] = f"{peer_type}:{peer_label},n={peer_count}"
     if peer_type != "sector":
         warnings.append("Fundamental score uses a market-wide fallback instead of sector peers.")
     if peer_count < 5:
         warnings.append(f"Only {peer_count} eligible fundamental peers were available.")
 
-    statement_age = _object_field(fundamental_output, "annual_statement_age_days")
+    statement_age = field_of(fundamental_output, "annual_statement_age_days")
     statement_basis = str(
-        _object_field(fundamental_output, "statement_basis", "audited_annual")
+        field_of(fundamental_output, "statement_basis", "audited_annual")
         or "audited_annual"
     )
-    effective_age = _object_field(fundamental_output, "effective_statement_age_days")
+    effective_age = field_of(fundamental_output, "effective_statement_age_days")
     if statement_basis == "unaudited_interim_ttm" and effective_age is not None:
         # Scored on a fresher interim view, so the stale annual is context, not
         # the headline risk. Say both, and say which one drove the score.
@@ -277,7 +280,7 @@ def _runtime_evidence_warnings(
     if sentiment_output is None:
         components["sentiment"] = "unavailable"
     else:
-        conviction = _object_field(sentiment_output, "conviction", 0.0)
+        conviction = field_of(sentiment_output, "conviction", 0.0)
         try:
             conviction_value = max(0.0, min(1.0, float(conviction)))
         except (TypeError, ValueError):
@@ -289,7 +292,7 @@ def _runtime_evidence_warnings(
     else:
         components["ownership"] = "loaded"
 
-    regime_confidence = _object_field(regime_output, "confidence")
+    regime_confidence = field_of(regime_output, "confidence")
     try:
         regime_confidence_value = float(regime_confidence)
     except (TypeError, ValueError):
@@ -324,11 +327,11 @@ def _boundary_distances(score: float) -> dict[str, Any]:
 def _regime_context(regime_output: Any | None, investment_horizon: str) -> dict[str, str]:
     return {
         "investment_horizon": investment_horizon,
-        "overall": str(_object_field(regime_output, "overall_regime", "UNKNOWN")),
-        "equity_trend": str(_object_field(regime_output, "equity_trend_regime", "UNKNOWN")),
-        "volatility": str(_object_field(regime_output, "volatility_regime", "UNKNOWN")),
-        "rates": str(_object_field(regime_output, "rate_regime", "UNKNOWN")),
-        "macro_growth": str(_object_field(regime_output, "macro_growth_regime", "UNKNOWN")),
+        "overall": str(field_of(regime_output, "overall_regime", "UNKNOWN")),
+        "equity_trend": str(field_of(regime_output, "equity_trend_regime", "UNKNOWN")),
+        "volatility": str(field_of(regime_output, "volatility_regime", "UNKNOWN")),
+        "rates": str(field_of(regime_output, "rate_regime", "UNKNOWN")),
+        "macro_growth": str(field_of(regime_output, "macro_growth_regime", "UNKNOWN")),
     }
 
 
@@ -482,16 +485,16 @@ def _ownership_modifiers(
     if ownership_output is None:
         return 0.0, 0, {}, [], []
     context = {
-        "latest_as_of_date": _object_field(ownership_output, "latest_as_of_date"),
-        "latest_filing_date": _object_field(ownership_output, "latest_filing_date"),
-        "promoter_pct": _object_field(ownership_output, "promoter_pct"),
-        "promoter_holding_change_qoq": _object_field(ownership_output, "promoter_holding_change_qoq"),
-        "promoter_pledge_pct": _object_field(ownership_output, "promoter_pledge_pct"),
-        "promoter_pledge_change_qoq": _object_field(ownership_output, "promoter_pledge_change_qoq"),
-        "net_bulk_deal_flow_30d": _object_field(ownership_output, "net_bulk_deal_flow_30d"),
-        "bulk_deal_count_30d": _object_field(ownership_output, "bulk_deal_count_30d", 0),
-        "insider_net_buy_90d": _object_field(ownership_output, "insider_net_buy_90d"),
-        "insider_transaction_count_90d": _object_field(
+        "latest_as_of_date": field_of(ownership_output, "latest_as_of_date"),
+        "latest_filing_date": field_of(ownership_output, "latest_filing_date"),
+        "promoter_pct": field_of(ownership_output, "promoter_pct"),
+        "promoter_holding_change_qoq": field_of(ownership_output, "promoter_holding_change_qoq"),
+        "promoter_pledge_pct": field_of(ownership_output, "promoter_pledge_pct"),
+        "promoter_pledge_change_qoq": field_of(ownership_output, "promoter_pledge_change_qoq"),
+        "net_bulk_deal_flow_30d": field_of(ownership_output, "net_bulk_deal_flow_30d"),
+        "bulk_deal_count_30d": field_of(ownership_output, "bulk_deal_count_30d", 0),
+        "insider_net_buy_90d": field_of(ownership_output, "insider_net_buy_90d"),
+        "insider_transaction_count_90d": field_of(
             ownership_output, "insider_transaction_count_90d", 0
         ),
     }
@@ -579,12 +582,12 @@ def combine_signals(
     """Combine one ticker's fundamental, sentiment, and regime signals."""
 
     normalized_horizon = normalize_investment_horizon(investment_horizon)
-    ticker = str(_object_field(fundamental_output, "ticker", "UNKNOWN"))
-    alpha_score = float(_object_field(fundamental_output, "alpha_score", 0.0) or 0.0)
+    ticker = str(field_of(fundamental_output, "ticker", "UNKNOWN"))
+    alpha_score = float(field_of(fundamental_output, "alpha_score", 0.0) or 0.0)
     base_label = assign_label(alpha_score)
-    base_confidence = str(_object_field(fundamental_output, "confidence", "medium") or "medium")
+    base_confidence = str(field_of(fundamental_output, "confidence", "medium") or "medium")
     modifiers = [f"Fundamental score {alpha_score:.1f}/100 sets the base label {base_label}."]
-    warnings = list(_object_field(fundamental_output, "red_flags", []) or [])
+    warnings = list(field_of(fundamental_output, "red_flags", []) or [])
     diagnostics: list[str] = []
 
     sentiment_adj, sentiment_conf_delta, sentiment_score, sentiment_conviction, sentiment_modifiers, sentiment_warnings = _sentiment_modifiers(

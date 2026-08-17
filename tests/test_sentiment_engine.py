@@ -3,7 +3,7 @@ import unittest
 from investment_research.contracts.evidence import IngestedSignal, IngestionRequest
 from investment_research.analysis.sentiment.engine import SentimentNode
 from investment_research.contracts.sentiment import SentimentAlphaFactor
-from tests.xmaf_fixtures import make_ingested_signal
+from tests.sentiment_fixtures import make_ingested_signal
 
 
 class SentimentEngineContractTests(unittest.TestCase):

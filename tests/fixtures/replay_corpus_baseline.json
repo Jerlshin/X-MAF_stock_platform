@@ -76,9 +76,13 @@
     },
     "live-20260812T143430Z-CESC.NS-COALINDIA.NS-GAIL.NS": {
       "file_sha256": "46adb47abe0eb52de81ecaa95c13c3e968b118e563ec27ede97183c1cf024582",
-      "loadable": false,
-      "reason": "ValidationError",
-      "defect": "ScoringInputBundleV2 gained price_frames, benchmark_price_frame, company_profiles and three enable_* fields in commit 07997a9 without a schema-version bump. The stored bundle_digest was computed over the narrower field set, so model_validate can never re-verify it. Recorded as an escalation, not repaired here: the fix changes the manifest schema version that new runs emit, which is release evidence rather than structure."
+      "loadable": true,
+      "schema_version": "2.0",
+      "recorded_expected_scoring_digest": "ee4a1b0d4c7780a4bfd14b0be6bff05aab2b9dfba644cfdfe6cf76e7a5bcb1a0",
+      "observed_replay_digest": "be1ba846edd0dfa3644be2a629bc07b55aeb6a44912599882f3b8003f727994b",
+      "digests_agree": false,
+      "_history": "Recorded `loadable: false` until the audit of 2026-08-17. ScoringInputBundleV2 gained price_frames, benchmark_price_frame, company_profiles and three enable_* fields in commit 07997a9 without a schema-version bump, and the digest was re-derived from the *parsed model* — so pydantic's defaults for the six new fields entered the dump and the stored digest could never re-verify. The repair hashes the bundle exactly as stored on disk (pipeline/manifest.py::_assert_bundle_digest). The manifest file is untouched: file_sha256 is unchanged, and content_digest(stored_bundle) equals the recorded bundle_digest bba19a51...4bf8 exactly. The six v1 manifests' observed_replay_digest values are unchanged by the repair, which is the evidence that it altered no reader semantics.",
+      "_observed_replay_digest_measured_at": "the 2026-08-17 audit, after the digest repair; this manifest could not be replayed at pre-restructure, so unlike the other six there is no pre-restructure measurement to compare against"
     }
   }
 }

@@ -10,12 +10,13 @@ import sqlite3
 import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from investment_research.platform.paths import CACHE_ROOT
+from investment_research.platform.time import ensure_utc, utc_now
 
 
 DEFAULT_NEWS_DB_PATH = CACHE_ROOT / "news_live.sqlite"
@@ -127,16 +128,6 @@ CREATE TABLE IF NOT EXISTS news_budget_ledger (
 CREATE INDEX IF NOT EXISTS idx_news_budget_day
     ON news_budget_ledger (utc_day, status);
 """
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def ensure_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def iso_utc(value: datetime) -> str:

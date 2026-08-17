@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import html
-import math
 import re
 from typing import Any
 from urllib.parse import urlparse
 
 import pandas as pd
 
+from investment_research.platform.records import field_of, finite_float
 from investment_research.reporting.health_bands import assess_metric_health
 from investment_research.analysis.capital_returns import calculate_capital_returns
 from investment_research.analysis.valuation import calculate_valuation
@@ -44,20 +44,8 @@ from investment_research.contracts.reporting import (
 )
 
 
-def _field(payload: Any, name: str, default: Any = None) -> Any:
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(name, default)
-    return getattr(payload, name, default)
 
 
-def _number(value: Any) -> float | None:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if math.isfinite(parsed) else None
 
 
 def _normalized_price_series(frame: Any) -> tuple[pd.Series | None, str, str, str]:
@@ -107,8 +95,8 @@ def _period_return(series: pd.Series | None, years: int) -> float | None:
     candidates = series.loc[series.index <= target]
     if candidates.empty or (target - candidates.index[-1]).days > 14:
         return None
-    start_value = _number(candidates.iloc[-1])
-    end_value = _number(series.iloc[-1])
+    start_value = finite_float(candidates.iloc[-1])
+    end_value = finite_float(series.iloc[-1])
     if start_value is None or end_value is None or start_value <= 0:
         return None
     return end_value / start_value - 1.0
@@ -120,8 +108,8 @@ def _price_facts(state: dict[str, Any], ticker: str, snapshot: Any) -> PriceFact
     benchmark, _benchmark_basis, _benchmark_kind, benchmark_source = _normalized_price_series(
         state.get("benchmark_price_frame")
     )
-    derived = dict(_field(snapshot, "derived_metrics", {}) or {})
-    market_cap = _number(derived.get("market_cap"))
+    derived = dict(field_of(snapshot, "derived_metrics", {}) or {})
+    market_cap = finite_float(derived.get("market_cap"))
     if series is None:
         status = "partial" if market_cap is not None else "unavailable"
         return PriceFactsView(
@@ -130,7 +118,7 @@ def _price_facts(state: dict[str, Any], ticker: str, snapshot: Any) -> PriceFact
             note="Stored price history was unavailable; no price-performance claim was made.",
         )
 
-    last_price = _number(series.iloc[-1])
+    last_price = finite_float(series.iloc[-1])
     last_date = series.index[-1]
     one_year = series.loc[series.index >= last_date - pd.Timedelta(days=366)]
     five_year = series.loc[series.index >= last_date - pd.DateOffset(years=5)]
@@ -144,7 +132,7 @@ def _price_facts(state: dict[str, Any], ticker: str, snapshot: Any) -> PriceFact
         )
         for years in (1, 3, 5)
     }
-    five_year_high = _number(five_year.max()) if not five_year.empty else None
+    five_year_high = finite_float(five_year.max()) if not five_year.empty else None
     drawdown = (
         last_price / five_year_high - 1.0
         if last_price is not None and five_year_high is not None and five_year_high > 0
@@ -166,8 +154,8 @@ def _price_facts(state: dict[str, Any], ticker: str, snapshot: Any) -> PriceFact
     return PriceFactsView(
         last_price=last_price,
         market_cap=market_cap,
-        fifty_two_week_low=_number(one_year.min()) if not one_year.empty else None,
-        fifty_two_week_high=_number(one_year.max()) if not one_year.empty else None,
+        fifty_two_week_low=finite_float(one_year.min()) if not one_year.empty else None,
+        fifty_two_week_high=finite_float(one_year.max()) if not one_year.empty else None,
         return_1y=returns[1],
         return_3y=returns[3],
         return_5y=returns[5],
@@ -209,12 +197,12 @@ def _revenue_mix(profile: dict[str, Any], *, source: str, period: str) -> list[R
     rows: list[RevenueMixRowView] = []
     for name, payload in candidates:
         if isinstance(payload, dict):
-            revenue = _number(payload.get("revenue") or payload.get("value"))
-            share = _number(payload.get("share") or payload.get("percentage") or payload.get("percent"))
+            revenue = finite_float(payload.get("revenue") or payload.get("value"))
+            share = finite_float(payload.get("share") or payload.get("percentage") or payload.get("percent"))
             row_period = str(payload.get("period") or period)
             row_source = str(payload.get("source") or source)
         else:
-            revenue = _number(payload)
+            revenue = finite_float(payload)
             share = None
             row_period = period
             row_source = source
@@ -268,7 +256,7 @@ def _series_map(derived: dict[str, Any], key: str) -> dict[str, float | None]:
     raw = derived.get(key)
     if not isinstance(raw, dict):
         return {}
-    return {str(period)[:10]: _number(value) for period, value in raw.items()}
+    return {str(period)[:10]: finite_float(value) for period, value in raw.items()}
 
 
 def _ratio(numerator: float | None, denominator: float | None) -> float | None:
@@ -278,7 +266,7 @@ def _ratio(numerator: float | None, denominator: float | None) -> float | None:
 
 
 def _financial_trends(snapshot: Any) -> FinancialTrendsView:
-    derived = dict(_field(snapshot, "derived_metrics", {}) or {})
+    derived = dict(field_of(snapshot, "derived_metrics", {}) or {})
     series = {
         key: _series_map(derived, key)
         for key in (
@@ -294,7 +282,7 @@ def _financial_trends(snapshot: Any) -> FinancialTrendsView:
     periods = sorted({period for values in series.values() for period in values})[-10:]
     if not periods:
         return FinancialTrendsView(
-            currency=str(_field(snapshot, "currency", "") or ""),
+            currency=str(field_of(snapshot, "currency", "") or ""),
             note="No annual trend series were available; gaps were not interpolated.",
         )
     rows: list[FinancialTrendRowView] = []
@@ -314,11 +302,11 @@ def _financial_trends(snapshot: Any) -> FinancialTrendsView:
         }
         gaps += sum(value is None for value in values.values())
         rows.append(FinancialTrendRowView(period=period, **values))
-    provenance = dict(_field(snapshot, "field_provenance", {}) or {}).get("annual_revenue", {})
-    source = str(_field(provenance, "source", "") or _field(snapshot, "source_version", ""))
+    provenance = dict(field_of(snapshot, "field_provenance", {}) or {}).get("annual_revenue", {})
+    source = str(field_of(provenance, "source", "") or field_of(snapshot, "source_version", ""))
     return FinancialTrendsView(
         rows=rows,
-        currency=str(_field(snapshot, "currency", "") or ""),
+        currency=str(field_of(snapshot, "currency", "") or ""),
         source=source,
         availability_status="available" if gaps == 0 else "partial",
         note=(
@@ -332,20 +320,20 @@ def _financial_trends(snapshot: Any) -> FinancialTrendsView:
 def _recent_developments(state: dict[str, Any], ticker: str) -> list[RecentDevelopmentView]:
     digest = (state.get("news_digest", {}) or {}).get(ticker)
     rows: list[RecentDevelopmentView] = []
-    for item in list(_field(digest, "items", []) or []):
-        headline = " ".join(str(_field(item, "headline", "") or "").split())
-        summary = " ".join(str(_field(item, "excerpt", "") or "").split())
-        source = str(_field(item, "source", "") or "")
+    for item in list(field_of(digest, "items", []) or []):
+        headline = " ".join(str(field_of(item, "headline", "") or "").split())
+        summary = " ".join(str(field_of(item, "excerpt", "") or "").split())
+        source = str(field_of(item, "source", "") or "")
         if not headline or not summary or not source:
             continue
         rows.append(
             RecentDevelopmentView(
-                category=str(_field(item, "category_label", "Recent development") or "Recent development"),
+                category=str(field_of(item, "category_label", "Recent development") or "Recent development"),
                 headline=headline,
                 summary=summary,
                 source=source,
-                published=str(_field(item, "published_date", "") or ""),
-                url=_http_url(_field(item, "url", "")),
+                published=str(field_of(item, "published_date", "") or ""),
+                url=_http_url(field_of(item, "url", "")),
             )
         )
         if len(rows) == 6:
@@ -417,23 +405,23 @@ def _limiting_factor(assessment: Any) -> str | None:
     clause entirely rather than print a tautology.
     """
 
-    limiting = list(_field(assessment, "limiting_factors", []) or [])
+    limiting = list(field_of(assessment, "limiting_factors", []) or [])
     if not limiting:
-        components = list(_field(assessment, "components", []) or [])
+        components = list(field_of(assessment, "components", []) or [])
         losses = []
         for component in components:
-            weight = _number(_field(component, "weight")) or 0.0
-            score = _number(_field(component, "score")) or 0.0
-            if str(_field(component, "kind", "weighted")) != "weighted":
+            weight = finite_float(field_of(component, "weight")) or 0.0
+            score = finite_float(field_of(component, "score")) or 0.0
+            if str(field_of(component, "kind", "weighted")) != "weighted":
                 continue
             losses.append((weight * (1.0 - score), component))
         if losses:
             _loss, component = max(losses, key=lambda item: item[0])
-            label = str(_field(component, "label", "") or "")
-            limiting = [f"{label}: {_field(component, 'status', '')}"]
+            label = str(field_of(component, "label", "") or "")
+            limiting = [f"{label}: {field_of(component, 'status', '')}"]
     if not limiting:
-        evidence = _number(_field(assessment, "evidence_sufficiency"))
-        agreement = _number(_field(assessment, "signal_agreement"))
+        evidence = finite_float(field_of(assessment, "evidence_sufficiency"))
+        agreement = finite_float(field_of(assessment, "signal_agreement"))
         if agreement is not None and agreement < 0.40:
             return "the financial, news and market signals do not agree"
         if evidence is not None and evidence < 0.60:
@@ -475,10 +463,10 @@ def _unavailable_reason(
 
     joined = " ".join(raw_errors).lower()
     status_lower = raw_status.lower()
-    eligibility = str(_field(snapshot, "eligibility_status", "") or "").upper()
+    eligibility = str(field_of(snapshot, "eligibility_status", "") or "").upper()
     eligibility_reasons = [
         str(item)
-        for item in list(_field(snapshot, "eligibility_reasons", []) or [])
+        for item in list(field_of(snapshot, "eligibility_reasons", []) or [])
         if str(item).strip()
     ]
     if not detail and eligibility:
@@ -515,9 +503,9 @@ def _unavailable_reason(
 
 
 def _market_summary(regime: Any) -> tuple[str, str]:
-    overall = str(_field(regime, "overall_regime", "UNKNOWN") or "UNKNOWN").upper()
-    equity = str(_field(regime, "equity_trend_regime", "UNKNOWN") or "UNKNOWN").upper()
-    volatility = str(_field(regime, "volatility_regime", "UNKNOWN") or "UNKNOWN").upper()
+    overall = str(field_of(regime, "overall_regime", "UNKNOWN") or "UNKNOWN").upper()
+    equity = str(field_of(regime, "equity_trend_regime", "UNKNOWN") or "UNKNOWN").upper()
+    volatility = str(field_of(regime, "volatility_regime", "UNKNOWN") or "UNKNOWN").upper()
     label = REGIME_LABELS.get(overall, "Market picture incomplete")
     if overall == "UNKNOWN":
         return label, "The report could not resolve enough market data to describe the backdrop."
@@ -543,16 +531,16 @@ def _market_summary(regime: Any) -> tuple[str, str]:
 
 
 def _statement_note(output: Any, snapshot: Any) -> tuple[str, int | None]:
-    effective_age = _field(output, "effective_statement_age_days")
-    annual_age = _field(output, "annual_statement_age_days")
+    effective_age = field_of(output, "effective_statement_age_days")
+    annual_age = field_of(output, "annual_statement_age_days")
     age = int(effective_age) if effective_age is not None else (
         int(annual_age) if annual_age is not None else None
     )
-    basis = str(_field(output, "statement_basis", "audited_annual") or "audited_annual")
+    basis = str(field_of(output, "statement_basis", "audited_annual") or "audited_annual")
     period = str(
-        _field(output, "effective_period_end")
-        or _field(output, "fiscal_period_end")
-        or _field(snapshot, "fiscal_period_end", "")
+        field_of(output, "effective_period_end")
+        or field_of(output, "fiscal_period_end")
+        or field_of(snapshot, "fiscal_period_end", "")
     )
     if age is None:
         return "The age of the financial statements could not be confirmed.", None
@@ -570,10 +558,10 @@ def _statement_note(output: Any, snapshot: Any) -> tuple[str, int | None]:
 
 
 def _peer_note(output: Any) -> str:
-    peer_quality = str(_field(output, "peer_quality", "") or "").lower()
-    peer_type = str(_field(output, "peer_group_type", "unknown") or "unknown").lower()
-    peer_label = str(_field(output, "peer_group_label", "") or "")
-    peer_count = int(_field(output, "peer_count", 0) or 0)
+    peer_quality = str(field_of(output, "peer_quality", "") or "").lower()
+    peer_type = str(field_of(output, "peer_group_type", "unknown") or "unknown").lower()
+    peer_label = str(field_of(output, "peer_group_label", "") or "")
+    peer_count = int(field_of(output, "peer_count", 0) or 0)
     if peer_quality == "sector_robust":
         return f"Compared with {peer_count} companies in {peer_label or 'the same sector'}."
     if peer_quality == "sector_thin" or peer_type == "sector":
@@ -590,21 +578,21 @@ def _peer_note(output: Any) -> str:
 
 
 def _metric_views(output: Any, sector: str) -> list[MetricView]:
-    evidence = list(_field(output, "evidence", []) or [])
-    key_metrics = dict(_field(output, "key_metrics", {}) or {})
+    evidence = list(field_of(output, "evidence", []) or [])
+    key_metrics = dict(field_of(output, "key_metrics", {}) or {})
     selected: list[tuple[str, Any, Any, str]] = []
     seen: set[str] = set()
     for point in evidence:
-        raw_name = str(_field(point, "metric", "") or "")
+        raw_name = str(field_of(point, "metric", "") or "")
         key = metric_key(raw_name)
         if not key or key in seen:
             continue
         selected.append(
             (
                 key,
-                _field(point, "value"),
-                _field(point, "peer_median"),
-                str(_field(point, "impact", "neutral") or "neutral"),
+                field_of(point, "value"),
+                field_of(point, "peer_median"),
+                str(field_of(point, "impact", "neutral") or "neutral"),
             )
         )
         seen.add(key)
@@ -623,13 +611,13 @@ def _metric_views(output: Any, sector: str) -> list[MetricView]:
         selected.append((key, value, None, "neutral"))
         seen.add(key)
     views: list[MetricView] = []
-    peer_count = int(_field(output, "peer_count", 0) or 0)
+    peer_count = int(field_of(output, "peer_count", 0) or 0)
     for key, value, peer_median, impact in selected:
         term = term_for(key)
         if term is None or not term.applies_to(sector):
             continue
-        raw_value = _number(value)
-        raw_peer_median = _number(peer_median)
+        raw_value = finite_float(value)
+        raw_peer_median = finite_float(peer_median)
         health = assess_metric_health(key, raw_value)
         normalized_impact = impact if impact in {"positive", "negative"} else "neutral"
         if term.higher_is_better is True:
@@ -693,16 +681,16 @@ def _sentiment_label(score: float | None) -> str:
 
 
 def _news_points(sentiment: Any) -> list[str]:
-    narrative = _field(sentiment, "narrative")
+    narrative = field_of(sentiment, "narrative")
     claims: list[str] = []
-    for driver in list(_field(narrative, "drivers", []) or []):
-        claim = _clean_sentence(_field(driver, "claim", ""))
+    for driver in list(field_of(narrative, "drivers", []) or []):
+        claim = _clean_sentence(field_of(driver, "claim", ""))
         if claim:
             claims.append(claim)
     if not claims:
         claims = [
             _clean_sentence(item)
-            for item in list(_field(sentiment, "interpretability_drivers", []) or [])
+            for item in list(field_of(sentiment, "interpretability_drivers", []) or [])
         ]
     return [claim for claim in claims if claim][:4]
 
@@ -723,15 +711,15 @@ def _story_identity(url: str, title: str, source: str) -> str:
 
 def _anchored_urls(sentiment: Any) -> set[str]:
     urls: set[str] = set()
-    narrative = _field(sentiment, "narrative")
-    for driver in list(_field(narrative, "drivers", []) or []):
-        for anchor in list(_field(driver, "anchors", []) or []):
-            url = _http_url(_field(anchor, "canonical_url", ""))
+    narrative = field_of(sentiment, "narrative")
+    for driver in list(field_of(narrative, "drivers", []) or []):
+        for anchor in list(field_of(driver, "anchors", []) or []):
+            url = _http_url(field_of(anchor, "canonical_url", ""))
             if url:
                 urls.add(url)
-    deception = _field(sentiment, "deception")
-    for anchor in list(_field(deception, "flagged_hedges", []) or []):
-        url = _http_url(_field(anchor, "canonical_url", ""))
+    deception = field_of(sentiment, "deception")
+    for anchor in list(field_of(deception, "flagged_hedges", []) or []):
+        url = _http_url(field_of(anchor, "canonical_url", ""))
         if url:
             urls.add(url)
     return urls
@@ -740,9 +728,9 @@ def _anchored_urls(sentiment: Any) -> set[str]:
 def _sources_used(sentiment: Any) -> int:
     total = 0
     for modality in ("news", "social", "transcript"):
-        metric = _field(_field(sentiment, "modalities", {}) or {}, modality)
+        metric = field_of(field_of(sentiment, "modalities", {}) or {}, modality)
         try:
-            total += max(0, int(_field(metric, "sample_size", 0) or 0))
+            total += max(0, int(field_of(metric, "sample_size", 0) or 0))
         except (TypeError, ValueError):
             continue
     return total
@@ -782,19 +770,19 @@ def _source_links(
 
     for payload in list((state.get("text_corpus_stream", {}) or {}).get(ticker, []) or []):
         if add_link(
-            url_value=_field(payload, "canonical_url", ""),
-            title_value=_field(payload, "title") or _field(payload, "headline"),
-            source_value=_field(payload, "source_name") or _field(payload, "source"),
-            published_value=_field(payload, "published_at", ""),
+            url_value=field_of(payload, "canonical_url", ""),
+            title_value=field_of(payload, "title") or field_of(payload, "headline"),
+            source_value=field_of(payload, "source_name") or field_of(payload, "source"),
+            published_value=field_of(payload, "published_at", ""),
         ):
             return links
     digest = (state.get("news_digest", {}) or {}).get(ticker)
-    for item in list(_field(digest, "items", []) or []):
+    for item in list(field_of(digest, "items", []) or []):
         if add_link(
-            url_value=_field(item, "url", ""),
-            title_value=_field(item, "headline", "Source article"),
-            source_value=_field(item, "source", ""),
-            published_value=_field(item, "published_date", ""),
+            url_value=field_of(item, "url", ""),
+            title_value=field_of(item, "headline", "Source article"),
+            source_value=field_of(item, "source", ""),
+            published_value=field_of(item, "published_date", ""),
         ):
             break
     return links
@@ -803,15 +791,15 @@ def _source_links(
 def _sources_screened(state: dict[str, Any], ticker: str) -> int:
     identities: set[str] = set()
     for payload in list((state.get("text_corpus_stream", {}) or {}).get(ticker, []) or []):
-        url = str(_field(payload, "canonical_url", "") or "")
-        title = str(_field(payload, "title") or _field(payload, "headline") or "")
-        source = str(_field(payload, "source_name") or _field(payload, "source") or "")
+        url = str(field_of(payload, "canonical_url", "") or "")
+        title = str(field_of(payload, "title") or field_of(payload, "headline") or "")
+        source = str(field_of(payload, "source_name") or field_of(payload, "source") or "")
         identities.add(_story_identity(url, title, source))
     digest = (state.get("news_digest", {}) or {}).get(ticker)
-    for item in list(_field(digest, "items", []) or []):
-        url = str(_field(item, "url", "") or "")
-        title = str(_field(item, "headline", "") or "")
-        source = str(_field(item, "source", "") or "")
+    for item in list(field_of(digest, "items", []) or []):
+        url = str(field_of(item, "url", "") or "")
+        title = str(field_of(item, "headline", "") or "")
+        source = str(field_of(item, "source", "") or "")
         identities.add(_story_identity(url, title, source))
     return len(identities)
 
@@ -825,9 +813,9 @@ def _score_steps(rec: Any) -> list[ScoreStepView]:
         "ownership_adjustment": "ownership_risk",
         "score_cap": "score_range",
     }
-    for item in list(_field(rec, "score_contributions", []) or []):
-        key = str(_field(item, "key", "") or "")
-        points = _number(_field(item, "points")) or 0.0
+    for item in list(field_of(rec, "score_contributions", []) or []):
+        key = str(field_of(item, "key", "") or "")
+        points = finite_float(field_of(item, "points")) or 0.0
         explanation = {
             "fundamental_base": "Starting score from the company's financial results compared with peers.",
             "sentiment_adjustment": "Change for the tone and strength of recent news evidence.",
@@ -847,12 +835,12 @@ def _score_steps(rec: Any) -> list[ScoreStepView]:
 
 
 def _boundary_text(rec: Any) -> str:
-    score = _number(_field(rec, "combined_score")) or 0.0
-    distances = _field(rec, "boundary_distances", {}) or {}
+    score = finite_float(field_of(rec, "combined_score")) or 0.0
+    distances = field_of(rec, "boundary_distances", {}) or {}
     upgrade = distances.get("next_upgrade_label")
     downgrade = distances.get("next_downgrade_label")
-    up_points = _number(distances.get("next_upgrade_points"))
-    down_points = _number(distances.get("next_downgrade_points"))
+    up_points = finite_float(distances.get("next_upgrade_points"))
+    down_points = finite_float(distances.get("next_downgrade_points"))
     options: list[tuple[float, str]] = []
     if upgrade and up_points is not None:
         options.append(
@@ -865,7 +853,7 @@ def _boundary_text(rec: Any) -> str:
     if not options:
         return f"The score is {score:.1f} out of 100 and is not near a higher category."
     distance, wording = min(options, key=lambda item: item[0])
-    prefix = "This is a close call." if bool(_field(rec, "near_boundary", False)) else "What would change the view?"
+    prefix = "This is a close call." if bool(field_of(rec, "near_boundary", False)) else "What would change the view?"
     return f"{prefix} The score is {score:.1f} and would need to {wording}."
 
 
@@ -877,9 +865,9 @@ def _callouts(
     statement_note: str,
 ) -> list[CalloutView]:
     callouts: list[CalloutView] = []
-    assessment = _field(rec, "confidence_assessment")
-    confidence_raw = str(_field(assessment, "label", _field(rec, "adjusted_confidence", "low")) or "low")
-    agreement = _number(_field(assessment, "signal_agreement"))
+    assessment = field_of(rec, "confidence_assessment")
+    confidence_raw = str(field_of(assessment, "label", field_of(rec, "adjusted_confidence", "low")) or "low")
+    agreement = finite_float(field_of(assessment, "signal_agreement"))
     if statement_age is not None and statement_age > 365:
         callouts.append(
             CalloutView(
@@ -889,7 +877,7 @@ def _callouts(
                 body=statement_note,
             )
         )
-    if bool(_field(rec, "near_boundary", False)):
+    if bool(field_of(rec, "near_boundary", False)):
         callouts.append(
             CalloutView(
                 kind="caution",
@@ -973,11 +961,11 @@ def _callouts(
 
 
 def _caution_points(rec: Any, output: Any) -> list[str]:
-    suppressed_dimensions = dict(_field(output, "suppressed_dimensions", {}) or {})
-    suppressed_metrics = dict(_field(output, "suppressed_metrics", {}) or {})
+    suppressed_dimensions = dict(field_of(output, "suppressed_dimensions", {}) or {})
+    suppressed_metrics = dict(field_of(output, "suppressed_metrics", {}) or {})
     values = [
-        *list(_field(rec, "risk_warnings", []) or []),
-        *list(_field(output, "red_flags", []) or []),
+        *list(field_of(rec, "risk_warnings", []) or []),
+        *list(field_of(output, "red_flags", []) or []),
         *(
             f"{name.replace('_', ' ').title()} dimension unavailable: {reason}"
             for name, reason in sorted(suppressed_dimensions.items())
@@ -1000,17 +988,17 @@ def _caution_points(rec: Any, output: Any) -> list[str]:
 
 def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
     outputs = list(state.get("fundamental_outputs", []) or [])
-    outputs_by_ticker = {str(_field(item, "ticker", "")): item for item in outputs}
+    outputs_by_ticker = {str(field_of(item, "ticker", "")): item for item in outputs}
     snapshots = list(state.get("fundamental_snapshots", []) or [])
-    snapshots_by_ticker = {str(_field(item, "ticker", "")): item for item in snapshots}
+    snapshots_by_ticker = {str(field_of(item, "ticker", "")): item for item in snapshots}
     recs = list(state.get("combined_recommendations", []) or [])
-    recs_by_ticker = {str(_field(item, "ticker", "")): item for item in recs}
+    recs_by_ticker = {str(field_of(item, "ticker", "")): item for item in recs}
     sentiment_by_ticker = state.get("sentiment_outputs", {}) or {}
     tickers = [str(item) for item in state.get("tickers", []) or []]
     tickers = sorted(
         tickers or list(outputs_by_ticker),
         key=lambda ticker: -(
-            _number(_field(recs_by_ticker.get(ticker), "combined_score")) or -1.0
+            finite_float(field_of(recs_by_ticker.get(ticker), "combined_score")) or -1.0
         ),
     )
     market_label, market_summary = _market_summary(state.get("regime_output"))
@@ -1033,24 +1021,24 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
                 UnavailableStockView(ticker=ticker, reason=reason, detail=detail)
             )
             continue
-        sector = str(_field(snapshot, "sector", "") or "Sector not classified")
+        sector = str(field_of(snapshot, "sector", "") or "Sector not classified")
         if sector.strip().upper() in {"UNKNOWN", "UNCLASSIFIED", "N/A"}:
             sector = "Sector not classified"
-        industry = str(_field(snapshot, "industry", "") or "Industry not classified")
+        industry = str(field_of(snapshot, "industry", "") or "Industry not classified")
         if industry.strip().upper() in {"UNKNOWN", "UNCLASSIFIED", "N/A"}:
             industry = "Industry not classified"
-        score = _number(_field(rec, "combined_score")) or 0.0
+        score = finite_float(field_of(rec, "combined_score")) or 0.0
         system_view = _plain_label(
-            _field(rec, "published_label", _field(rec, "final_label", "HOLD"))
+            field_of(rec, "published_label", field_of(rec, "final_label", "HOLD"))
         )
-        assessment = _field(rec, "confidence_assessment")
+        assessment = field_of(rec, "confidence_assessment")
         confidence_raw = str(
-            _field(assessment, "label", _field(rec, "adjusted_confidence", "low"))
+            field_of(assessment, "label", field_of(rec, "adjusted_confidence", "low"))
             or "low"
         ).lower()
         confidence_label = _confidence_label(confidence_raw)
-        evidence_sufficiency = _number(_field(assessment, "evidence_sufficiency"))
-        signal_agreement = _number(_field(assessment, "signal_agreement"))
+        evidence_sufficiency = finite_float(field_of(assessment, "evidence_sufficiency"))
+        signal_agreement = finite_float(field_of(assessment, "signal_agreement"))
         evidence_numbers = (
             "Evidence sufficiency "
             f"{evidence_sufficiency * 100:.0f}%" if evidence_sufficiency is not None
@@ -1099,7 +1087,7 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
             f"{ticker} scores {score:.1f} out of 100 and the system view is "
             f"{system_view.lower()}. {summary_confidence}"
         )
-        sentiment_score = _number(_field(sentiment, "composite_score"))
+        sentiment_score = finite_float(field_of(sentiment, "composite_score"))
         sources_used = _sources_used(sentiment)
         sources_screened = _sources_screened(state, ticker)
         links = _source_links(state, ticker, sentiment, sources_used)
@@ -1161,8 +1149,8 @@ def build_retail_report_view(state: dict[str, Any]) -> RetailRunView:
                 system_view=system_view,
                 confidence_label=confidence_label,
                 confidence_explanation=confidence_explanation,
-                evidence_sufficiency=_number(_field(assessment, "evidence_sufficiency")),
-                signal_agreement=_number(_field(assessment, "signal_agreement")),
+                evidence_sufficiency=finite_float(field_of(assessment, "evidence_sufficiency")),
+                signal_agreement=finite_float(field_of(assessment, "signal_agreement")),
                 summary=summary,
                 statement_note=statement_note,
                 peer_note=_peer_note(output),

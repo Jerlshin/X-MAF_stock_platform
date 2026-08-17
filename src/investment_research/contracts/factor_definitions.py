@@ -1,9 +1,18 @@
 """Shared, conservative definitions for statement-derived long-horizon factors.
 
-The functions in this module are deliberately source-agnostic.  Both the live
-``FundamentalSnapshot`` path and historical point-in-time dataset builders feed
-the same period maps into :func:`derive_statement_factors`, preventing formula
-drift between training and runtime scoring.
+The functions here define what the ``derived_metrics`` of a
+:class:`~investment_research.contracts.fundamentals.FundamentalSnapshot` *mean*,
+so they are a contract rather than a store concern: the FMP provider
+(`data/acquisition`), the snapshot ingestion service (`data/snapshots`), the
+live feature builders (`analysis/fundamental`), and the training dataset builder
+(`research/datasets`) all feed the same period maps into
+:func:`derive_statement_factors`. A formula that differed between any two of
+those callers would put a different number behind the same field name; keeping
+one definition in `contracts/` is what prevents that. It lived under
+`data/snapshots/`, which forced three layers to import a store package to reach
+a pure formula.
+
+The module is deliberately source-agnostic and performs no I/O.
 
 Missing inputs produce ``None`` rather than a partial or silently imputed
 factor.  Piotroski F-score and Altman Z are also suppressed for financial

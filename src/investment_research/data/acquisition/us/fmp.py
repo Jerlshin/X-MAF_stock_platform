@@ -12,19 +12,18 @@ import copy
 import math
 import os
 from dataclasses import replace
-from datetime import date, datetime
 from typing import Any, Iterable, Mapping
 
 import pandas as pd
 import requests
 
-from investment_research.scoring.dimensions import (
+from investment_research.contracts.factor_definitions import derive_statement_factors
+from investment_research.contracts.fundamentals import (
     CORE_FIELDS,
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,
+    FundamentalSnapshot,
 )
-from investment_research.data.snapshots.factor_definitions import derive_statement_factors
-from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 
 FMP_STABLE_BASE_URL = "https://financialmodelingprep.com/stable"

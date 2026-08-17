@@ -10,9 +10,17 @@
 (partially); session 2 delivered Phases 7–9, completed the research isolation
 that Phase 6 left open, and resolved the manifest-corpus question.
 
-What remains is not relocation. It is dependency cleanup *within* the delivered
-structure, plus five decisions that are not the architect's to make. Both are
-enumerated below with evidence.
+**Session 3 took the consolidation pass this document deferred.** Its record is
+`docs/ARCHITECTURE_CONSOLIDATION_REPORT.md`: violations 53 → 32 with a written
+reason now required for each survivor, eleven duplicated definitions collapsed,
+three enforcement mechanisms repaired after being found vacuous, and 46 broken
+path references removed from the README. §7 below is superseded by that report;
+everything else here still stands, and none of the six escalated decisions in §6
+has moved.
+
+What remains is not relocation. It is the dependency cleanup that could not be
+verified without a model environment, plus five decisions that are not the
+architect's to make. Both are enumerated below with evidence.
 
 ---
 
@@ -411,10 +419,14 @@ The remaining 53 are concentrated, and none is a misplaced module:
 | `interfaces/ → analysis/` | 2 | The regime CLI and the panel-audit CLI |
 | everything else | 7 | — |
 
-**This is the consolidation pass, and it is deliberately not started.** Each of
-these is a change of mechanism (how a component obtains a collaborator), not a
-change of location. Mixing them into a relocation migration would have made the
-diff unreviewable and the failures ambiguous.
+**This was the consolidation pass, and session 3 took it.** The counts above are
+the pre-consolidation state; see `docs/ARCHITECTURE_CONSOLIDATION_REPORT.md` for
+what closed, what did not, and why. Fifteen of these edges turned out to be a
+shared vocabulary filed under the wrong owner rather than a mechanism problem,
+and moving the definition closed them without changing any mechanism. The
+`analysis/ → data/acquisition` group is the genuine mechanism change and remains
+open, because it alters a public default on a model path this environment cannot
+execute.
 
 | Debt | Status |
 |---|---|

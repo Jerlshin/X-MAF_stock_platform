@@ -26,14 +26,14 @@ from investment_research.data.acquisition.us.regime_features import (
 )
 from investment_research.data.reference.benchmarks import US_SECTOR_ETFS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.data.snapshots.factor_definitions import derive_statement_factors
+from investment_research.contracts.factor_definitions import derive_statement_factors
 from investment_research.analysis.fundamental.price_features import (
     compute_price_feature_snapshot,
     normalize_external_price_history,
 )
 from investment_research.data.acquisition.us.market_data import MarketDataService
 from investment_research.analysis.ownership.model_features import enrich_panel_with_ownership
-from investment_research.data.ownership.store import OwnershipStore
+from investment_research.contracts.ownership import OwnershipEvidenceReader
 
 
 DEFAULT_LIVE_REGIME_COLUMNS = (
@@ -370,7 +370,7 @@ def build_live_lambdamart_feature_frame(
     market: str | None = "US",
     price_history_by_ticker: Mapping[str, pd.DataFrame] | None = None,
     maximum_price_age_days: int = MAX_LIVE_PRICE_AGE_DAYS,
-    ownership_store: OwnershipStore | None = None,
+    ownership_store: OwnershipEvidenceReader | None = None,
 ) -> pd.DataFrame:
     """
     Convert live fundamental snapshots into a LambdaMART-compatible feature panel.
@@ -451,7 +451,7 @@ def build_live_model_frame(
     price_history_loader: PriceHistoryLoader | None = None,
     price_history_by_ticker: Mapping[str, pd.DataFrame] | None = None,
     maximum_price_age_days: int = MAX_LIVE_PRICE_AGE_DAYS,
-    ownership_store: OwnershipStore | None = None,
+    ownership_store: OwnershipEvidenceReader | None = None,
 ) -> LiveFeatureFrame:
     """
     Build live features over a peer universe, then narrow to the requested tickers.

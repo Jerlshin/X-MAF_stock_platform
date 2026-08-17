@@ -8,10 +8,13 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 
 
+from investment_research.platform.records import finite_float
+from investment_research.contracts.market import INDIA_MARKET_ALIASES
 from investment_research.contracts.versions import (
     CAPITAL_RETURNS_POLICY_VERSION,
     WACC_POLICY_VERSION,
 )
+
 INDIA_STATUTORY_TAX_FALLBACK = 0.25168
 INDIA_TAX_SOURCE_URL = "https://www.incometax.gov.in/iec/foportal/help/company/return-applicable"
 WACC_SOURCE_URL = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html"
@@ -89,12 +92,6 @@ class CapitalReturnsAnalysis:
     notes: list[str] = field(default_factory=list)
 
 
-def _number(value: Any) -> float | None:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if math.isfinite(parsed) else None
 
 
 def _mapping(payload: Any, key: str) -> dict[str, float | None]:
@@ -104,7 +101,7 @@ def _mapping(payload: Any, key: str) -> dict[str, float | None]:
     raw = (derived or {}).get(key)
     if not isinstance(raw, Mapping):
         return {}
-    return {str(period)[:10]: _number(value) for period, value in raw.items()}
+    return {str(period)[:10]: finite_float(value) for period, value in raw.items()}
 
 
 def _text_field(snapshot: Any, name: str) -> str:
@@ -127,7 +124,7 @@ def _tax_rate(
         effective = tax_provision / pretax_income
         if 0.0 <= effective <= 0.60:
             return effective, "reported effective tax rate", False
-    if market in {"IN", "INDIA", "NSE", "BSE"}:
+    if str(market or "").strip().upper() in INDIA_MARKET_ALIASES:
         return (
             INDIA_STATUTORY_TAX_FALLBACK,
             "statutory fallback assumption: India section 115BAA (22% plus surcharge and cess)",

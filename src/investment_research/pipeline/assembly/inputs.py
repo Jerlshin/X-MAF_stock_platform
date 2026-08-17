@@ -28,7 +28,6 @@ import pandas as pd
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.contracts.market import (
     normalize_market,
-    normalize_ticker_for_market,
 )
 from investment_research.data.acquisition.us.fmp import (
     FMPStableClient,

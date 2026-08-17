@@ -1,8 +1,18 @@
-"""Offline calibration utilities for the LambdaMART fundamental agent.
+"""Fitting a LambdaMART calibrator bundle from walk-forward predictions.
 
-The calibrator turns a validated ranking signal into historical frequency
-metadata. It does not make the LambdaMART score a forecast; it records how
-often comparable rank-percentile buckets beat a chosen historical target.
+Offline work: it reads the ensemble prediction parquet an evaluation run wrote,
+computes per-period hit rates, Brier and Brier-skill scores, adaptive ECE, and
+the trailing rank-IC regime gate, and writes the bundle JSON. Nothing here runs
+at scoring time.
+
+It lived in `analysis/fundamental/offline_calibrator.py`, which put ~480 lines of
+fitting code and an unregistered argparse CLI in the runtime import closure —
+`model_scorer.py` imports the module to reach three names. Those three, plus the
+bin assignment they share with the fitter, are now
+`analysis/fundamental/calibration.py`, and this module imports them back so the
+bins cannot differ between fitting and scoring.
+
+Run it with `python -m investment_research.research.models.calibrator --help`.
 """
 
 from __future__ import annotations
@@ -13,11 +23,24 @@ import math
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Sequence
+from typing import Any, Dict, List, Sequence
 
 import numpy as np
 import pandas as pd
 
+from investment_research.platform.time import utc_now
+
+# `apply_rank_bin_calibrator` and `load_calibrator_bundle` are re-exported so a
+# calibration run can round-trip the bundle it just wrote through exactly the
+# code that will read it at scoring time.
+from investment_research.analysis.fundamental.calibration import (  # noqa: F401
+    DEFAULT_BIN_COUNT,
+    DEFAULT_CALIBRATOR_BUNDLE_PATH,
+    _read_json,
+    apply_rank_bin_calibrator,
+    assign_rank_percentile_bins,
+    load_calibrator_bundle,
+)
 from investment_research.platform.settings.model_artifacts import DEFAULT_OUTPUT_DIR
 
 
@@ -27,12 +50,10 @@ DEFAULT_ENSEMBLE_PREDICTIONS_PATH = (
 DEFAULT_ENSEMBLE_SUMMARY_PATH = (
     Path(DEFAULT_OUTPUT_DIR) / "ensemble_validation_summary.json"
 )
-DEFAULT_CALIBRATOR_BUNDLE_PATH = Path(DEFAULT_OUTPUT_DIR) / "calibrator_bundle.json"
 DEFAULT_TARGET = "outperform_12m"
 DEFAULT_LABEL_COL = "label_12m_excess"
 DEFAULT_QUERY_COL = "query_id"
 DEFAULT_DATE_COL = "rebalance_date"
-DEFAULT_BIN_COUNT = 5
 DEFAULT_REGIME_GATE_THRESHOLD = 0.03
 DEFAULT_TRAILING_IC_PERIODS = 2
 
@@ -79,8 +100,6 @@ def _round_float(value: Any, digits: int = 6) -> float | None:
     return round(parsed, digits)
 
 
-def _read_json(path: Path) -> Dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def resolve_selected_score(
@@ -177,17 +196,6 @@ def attach_score_rank_percentile(
     return ranked
 
 
-def assign_rank_percentile_bins(
-    values: Iterable[float],
-    bin_count: int = DEFAULT_BIN_COUNT,
-) -> pd.Series:
-    """Assign rank-percentile values to stable equal-frequency-style bins."""
-    if bin_count < 2:
-        raise ValueError("bin_count must be at least 2.")
-    series = pd.Series(values, dtype=float)
-    bins = np.ceil(series.clip(lower=0.0, upper=1.0) * bin_count).astype("Int64")
-    bins = bins.clip(lower=1, upper=bin_count)
-    return bins.astype(int)
 
 
 def brier_score(y_true: Sequence[int | float], y_prob: Sequence[int | float]) -> float:
@@ -457,7 +465,9 @@ def build_calibrator_bundle_from_frame(
 
     return {
         "bundle_version": "calibrator_v1.0",
-        "created_timestamp": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        # `tzinfo=None` keeps the stored spelling identical to what earlier
+        # bundles recorded; `utcnow()` itself is deprecated in 3.12+.
+        "created_timestamp": utc_now().replace(microsecond=0, tzinfo=None).isoformat() + "Z",
         "source_artifact_paths": source_artifact_paths or {},
         "selected_ensemble_method": selected_score.method,
         "selected_score_column": selected_score.score_col,
@@ -548,24 +558,8 @@ def save_calibrator_bundle(bundle: Dict[str, Any], output_path: str | Path) -> P
     return path
 
 
-def load_calibrator_bundle(path: str | Path) -> Dict[str, Any]:
-    """Load a saved calibration bundle."""
-    return _read_json(Path(path))
 
 
-def apply_rank_bin_calibrator(
-    rank_percentiles: Iterable[float],
-    bundle: Dict[str, Any],
-) -> pd.Series:
-    """Apply a saved rank-percentile bin calibrator to runtime ranks."""
-    bins = bundle.get("fitted_parameters", {}).get("bins", [])
-    if not bins:
-        raise ValueError("Calibrator bundle has no fitted bin parameters.")
-
-    bin_count = int(bundle.get("bin_count", len(bins)))
-    probabilities = {int(row["bin_index"]): float(row["hit_rate"]) for row in bins}
-    assigned = assign_rank_percentile_bins(rank_percentiles, bin_count=bin_count)
-    return assigned.map(probabilities).astype(float).clip(lower=0.0, upper=1.0)
 
 
 def build_arg_parser() -> argparse.ArgumentParser:

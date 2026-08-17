@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import math
 import statistics
 from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 from urllib.parse import urlparse
 
+from investment_research.platform.records import field_of, finite_float
 from investment_research.analysis.capital_returns import CapitalReturnsAnalysis
 from investment_research.analysis.valuation import ValuationAnalysis
 
@@ -117,28 +117,18 @@ class LongTermAnalysis:
     section_evidence: list[SectionEvidence] = field(default_factory=list)
 
 
-def _field(payload: Any, name: str, default: Any = None) -> Any:
-    if isinstance(payload, Mapping):
-        return payload.get(name, default)
-    return getattr(payload, name, default)
 
 
-def _number(value: Any) -> float | None:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if math.isfinite(parsed) else None
 
 
 def _series(snapshot: Any, key: str) -> dict[str, float]:
-    derived = _field(snapshot, "derived_metrics", {}) or {}
+    derived = field_of(snapshot, "derived_metrics", {}) or {}
     raw = derived.get(key) if isinstance(derived, Mapping) else None
     if not isinstance(raw, Mapping):
         return {}
     result: dict[str, float] = {}
     for period, value in raw.items():
-        parsed = _number(value)
+        parsed = finite_float(value)
         if parsed is not None:
             result[str(period)[:10]] = parsed
     return result
@@ -267,12 +257,12 @@ def _governance(ownership: Any, *, as_of_date: str) -> GovernanceAnalysis:
                 "Promoter-holding direction remains unscored until separately validated.",
             ],
         )
-    promoter = _number(_field(ownership, "promoter_pct"))
-    promoter_change = _number(_field(ownership, "promoter_holding_change_qoq"))
-    pledge = _number(_field(ownership, "promoter_pledge_pct"))
-    pledge_change = _number(_field(ownership, "promoter_pledge_change_qoq"))
-    deal_flow = _number(_field(ownership, "net_bulk_deal_flow_30d"))
-    insider_flow = _number(_field(ownership, "insider_net_buy_90d"))
+    promoter = finite_float(field_of(ownership, "promoter_pct"))
+    promoter_change = finite_float(field_of(ownership, "promoter_holding_change_qoq"))
+    pledge = finite_float(field_of(ownership, "promoter_pledge_pct"))
+    pledge_change = finite_float(field_of(ownership, "promoter_pledge_change_qoq"))
+    deal_flow = finite_float(field_of(ownership, "net_bulk_deal_flow_30d"))
+    insider_flow = finite_float(field_of(ownership, "insider_net_buy_90d"))
     has_evidence = any(value is not None for value in (promoter, promoter_change, pledge, pledge_change, deal_flow, insider_flow))
     if pledge is None:
         pledge_risk = "Unavailable"
@@ -284,20 +274,20 @@ def _governance(ownership: Any, *, as_of_date: str) -> GovernanceAnalysis:
         pledge_risk = "Present"
     else:
         pledge_risk = "None reported"
-    urls = sorted({url for value in list(_field(ownership, "evidence_urls", []) or []) if (url := _http_url(value))})
+    urls = sorted({url for value in list(field_of(ownership, "evidence_urls", []) or []) if (url := _http_url(value))})
     return GovernanceAnalysis(
         status="available" if has_evidence and promoter is not None and pledge is not None else "partial" if has_evidence else "unavailable",
-        as_of_date=str(_field(ownership, "latest_as_of_date", as_of_date) or as_of_date),
-        filing_date=str(_field(ownership, "latest_filing_date", "") or ""),
+        as_of_date=str(field_of(ownership, "latest_as_of_date", as_of_date) or as_of_date),
+        filing_date=str(field_of(ownership, "latest_filing_date", "") or ""),
         promoter_holding=promoter,
         promoter_holding_change_qoq=promoter_change,
         promoter_pledge=pledge,
         promoter_pledge_change_qoq=pledge_change,
         pledge_risk=pledge_risk,
         net_bulk_deal_flow_30d=deal_flow,
-        bulk_deal_count_30d=int(_field(ownership, "bulk_deal_count_30d", 0) or 0),
+        bulk_deal_count_30d=int(field_of(ownership, "bulk_deal_count_30d", 0) or 0),
         insider_net_buy_90d=insider_flow,
-        insider_transaction_count_90d=int(_field(ownership, "insider_transaction_count_90d", 0) or 0),
+        insider_transaction_count_90d=int(field_of(ownership, "insider_transaction_count_90d", 0) or 0),
         source_urls=urls,
         notes=[
             "Promoter-holding direction is disclosed but unscored; only the validated bounded pledge policy can affect the relative score.",
@@ -443,45 +433,45 @@ def calculate_long_term_analysis(
     moat = _moat_proxy(snapshot, capital_returns)
     governance = _governance(
         ownership,
-        as_of_date=str(_field(snapshot, "as_of_date", "") or ""),
+        as_of_date=str(field_of(snapshot, "as_of_date", "") or ""),
     )
     thesis = _thesis(snapshot, capital_returns, valuation)
-    freshness = _field(snapshot, "source_freshness", {}) or {}
+    freshness = field_of(snapshot, "source_freshness", {}) or {}
     statement_source = str(
-        freshness.get("provider", _field(snapshot, "source_version", ""))
+        freshness.get("provider", field_of(snapshot, "source_version", ""))
         if isinstance(freshness, Mapping)
-        else _field(snapshot, "source_version", "")
+        else field_of(snapshot, "source_version", "")
     )
     sections = [
         SectionEvidence(
-            "business", "Business and revenue mix", _status(_field(business_profile, "availability_status")),
-            str(_field(business_profile, "description_period", "") or ""),
-            str(_field(business_profile, "description_source", "") or ""),
-            str(_field(business_profile, "revenue_mix_note", "") or ""),
+            "business", "Business and revenue mix", _status(field_of(business_profile, "availability_status")),
+            str(field_of(business_profile, "description_period", "") or ""),
+            str(field_of(business_profile, "description_source", "") or ""),
+            str(field_of(business_profile, "revenue_mix_note", "") or ""),
         ),
         SectionEvidence(
-            "price", "Price and benchmark", _status(_field(price_facts, "availability_status")),
-            str(_field(price_facts, "as_of_date", "") or ""),
-            str(_field(price_facts, "source", "") or ""),
-            str(_field(price_facts, "note", "") or ""),
+            "price", "Price and benchmark", _status(field_of(price_facts, "availability_status")),
+            str(field_of(price_facts, "as_of_date", "") or ""),
+            str(field_of(price_facts, "source", "") or ""),
+            str(field_of(price_facts, "note", "") or ""),
         ),
-        SectionEvidence("moat", "Quantitative moat proxy", moat.status, _field(snapshot, "fiscal_period_end", ""), statement_source, moat.note),
-        SectionEvidence("capital_returns", "Returns on capital", _status(capital_returns.status), _field(snapshot, "fiscal_period_end", ""), statement_source, " ".join(capital_returns.notes)),
-        SectionEvidence("financial_trends", "Financial health and trends", _status(_field(financial_trends, "availability_status")), _field(snapshot, "fiscal_period_end", ""), str(_field(financial_trends, "source", "") or statement_source), str(_field(financial_trends, "note", "") or "")),
-        SectionEvidence("valuation", "Valuation and sensitivity", _status(valuation.status), _field(price_facts, "as_of_date", ""), "valuation-v1", " ".join(valuation.notes)),
+        SectionEvidence("moat", "Quantitative moat proxy", moat.status, field_of(snapshot, "fiscal_period_end", ""), statement_source, moat.note),
+        SectionEvidence("capital_returns", "Returns on capital", _status(capital_returns.status), field_of(snapshot, "fiscal_period_end", ""), statement_source, " ".join(capital_returns.notes)),
+        SectionEvidence("financial_trends", "Financial health and trends", _status(field_of(financial_trends, "availability_status")), field_of(snapshot, "fiscal_period_end", ""), str(field_of(financial_trends, "source", "") or statement_source), str(field_of(financial_trends, "note", "") or "")),
+        SectionEvidence("valuation", "Valuation and sensitivity", _status(valuation.status), field_of(price_facts, "as_of_date", ""), "valuation-v1", " ".join(valuation.notes)),
         SectionEvidence("governance", "Governance and ownership", governance.status, governance.as_of_date, "filed PIT ownership evidence", " ".join(governance.notes)),
-        SectionEvidence("thesis", "Measurable thesis and scenarios", thesis.status, _field(snapshot, "fiscal_period_end", ""), LONG_TERM_ANALYSIS_POLICY_VERSION, " ".join(thesis.notes)),
+        SectionEvidence("thesis", "Measurable thesis and scenarios", thesis.status, field_of(snapshot, "fiscal_period_end", ""), LONG_TERM_ANALYSIS_POLICY_VERSION, " ".join(thesis.notes)),
         SectionEvidence(
             "developments", "Recent developments",
             "available" if recent_developments else "unavailable",
-            str(_field(recent_developments[0], "published", "") or "") if recent_developments else "",
-            str(_field(recent_developments[0], "source", "") or "") if recent_developments else "",
+            str(field_of(recent_developments[0], "published", "") or "") if recent_developments else "",
+            str(field_of(recent_developments[0], "source", "") or "") if recent_developments else "",
             "Recent developments are a bounded context modifier, independent of financial-section evidence.",
         ),
         SectionEvidence(
             "score", "Score and evidence reconciliation",
-            "available" if _field(output, "alpha_score") is not None else "unavailable",
-            str(_field(snapshot, "as_of_date", "") or ""),
+            "available" if field_of(output, "alpha_score") is not None else "unavailable",
+            str(field_of(snapshot, "as_of_date", "") or ""),
             "fundamental-rank-v3 / confidence-v2",
             "The relative score and valuation verdict remain independent.",
         ),

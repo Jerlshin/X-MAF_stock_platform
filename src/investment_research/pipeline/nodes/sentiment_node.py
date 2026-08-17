@@ -1,10 +1,11 @@
-"""LangGraph wrapper for X-MAF's current sentiment-factor endpoint."""
+"""Graph node wrapping the sentiment engine's fused-factor entry point."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
 
+from investment_research.platform.records import field_of
 from investment_research.pipeline.state import StockOrchestratorState
 from investment_research.contracts.evidence import IngestedSignal
 from investment_research.analysis.sentiment.engine import SentimentNode
@@ -22,12 +23,6 @@ def _get_default_processor() -> SentimentNode:
     return _DEFAULT_PROCESSOR
 
 
-def _object_field(payload: Any, field: str, default: Any = None) -> Any:
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(field, default)
-    return getattr(payload, field, default)
 
 
 def _coerce_signal(payload: Any) -> IngestedSignal:
@@ -36,15 +31,15 @@ def _coerce_signal(payload: Any) -> IngestedSignal:
     return IngestedSignal.model_validate(payload)
 
 
-def xmaf_regime_context(regime_output: Any | None) -> dict[str, Any] | None:
-    """Map orchestrator regime labels to X-MAF's sentiment weight regimes."""
+def sentiment_regime_context(regime_output: Any | None) -> dict[str, Any] | None:
+    """Map the regime engine's labels onto the sentiment fusion weight regimes."""
 
     if regime_output is None:
         return None
-    overall = str(_object_field(regime_output, "overall_regime", "UNKNOWN")).upper()
-    equity = str(_object_field(regime_output, "equity_trend_regime", "UNKNOWN")).upper()
-    volatility = str(_object_field(regime_output, "volatility_regime", "UNKNOWN")).upper()
-    macro = str(_object_field(regime_output, "macro_growth_regime", "UNKNOWN")).upper()
+    overall = str(field_of(regime_output, "overall_regime", "UNKNOWN")).upper()
+    equity = str(field_of(regime_output, "equity_trend_regime", "UNKNOWN")).upper()
+    volatility = str(field_of(regime_output, "volatility_regime", "UNKNOWN")).upper()
+    macro = str(field_of(regime_output, "macro_growth_regime", "UNKNOWN")).upper()
 
     if overall == "RISK_OFF" and volatility == "HIGH_VOL":
         label = "HIGH_VOL_PANIC"
@@ -57,10 +52,10 @@ def xmaf_regime_context(regime_output: Any | None) -> dict[str, Any] | None:
     else:
         label = "UNKNOWN"
 
-    features = _object_field(regime_output, "features_used", {}) or {}
+    features = field_of(regime_output, "features_used", {}) or {}
     return {
         "label": label,
-        "volatility": float(_object_field(features, "index_volatility_3m", 0.0) or 0.0),
+        "volatility": float(field_of(features, "index_volatility_3m", 0.0) or 0.0),
         "sahm_indicator": 0.0,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -73,7 +68,7 @@ def _extract_factor(result: Any) -> SentimentAlphaFactor:
 
 
 def sentiment_node(state: StockOrchestratorState) -> StockOrchestratorState:
-    """Run X-MAF sentiment analysis for tickers with ingested signals."""
+    """Run sentiment analysis for tickers that have ingested signals."""
 
     corpus_by_ticker = state.get("text_corpus_stream", {})
     diagnostics = list(state.get("diagnostics", []))
@@ -92,7 +87,7 @@ def sentiment_node(state: StockOrchestratorState) -> StockOrchestratorState:
     outputs: dict[str, SentimentAlphaFactor] = {}
     processor = state.get("sentiment_processor") or _get_default_processor()
     lookback_days = int(state.get("sentiment_lookback_days", 7))
-    market_regime = xmaf_regime_context(state.get("regime_output"))
+    market_regime = sentiment_regime_context(state.get("regime_output"))
 
     for ticker in state.get("tickers", []):
         raw_payloads = corpus_by_ticker.get(ticker, [])

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.analysis.fundamental.offline_calibrator import (
+from investment_research.research.models.calibrator import (
     SelectedScore,
     adaptive_expected_calibration_error,
     apply_rank_bin_calibrator,

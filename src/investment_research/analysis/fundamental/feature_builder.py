@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Iterable, List, Optional
 
-from investment_research.scoring.dimensions import DISPLAY_ONLY_METRICS
-from investment_research.data.snapshots.factor_definitions import derive_statement_factors
+from investment_research.analysis.fundamental.dimensions import DISPLAY_ONLY_METRICS
+from investment_research.contracts.factor_definitions import derive_statement_factors
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 
 

@@ -18,7 +18,7 @@ from investment_research.platform.settings.model_artifacts import (
     DEFAULT_PRIMARY_ARTIFACT_DIR,
 )
 from investment_research.analysis.fundamental.feature_contract import normalize_contract_market
-from investment_research.analysis.fundamental.offline_calibrator import (
+from investment_research.analysis.fundamental.calibration import (
     DEFAULT_CALIBRATOR_BUNDLE_PATH,
     load_calibrator_bundle,
 )

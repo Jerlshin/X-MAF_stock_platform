@@ -139,9 +139,10 @@ flowchart LR
     Runner --> Metrics["Stage/call/cache/evidence metrics"]
 ```
 
-The graph uses LangGraph when installed. `orchestration/graph.py` contains a local sequential
-fallback with the same node order, which keeps the core pipeline operable without changing node
-contracts.
+The graph uses LangGraph when it is installed, which is an optional extra.
+`pipeline/graph.py` declares the node sequence once and builds either backend from it, so the local
+sequential fallback runs the same nodes in the same order; `tests/test_graph_backend_equivalence.py`
+asserts that by execution.
 
 ### Execution contracts
 
@@ -168,25 +169,31 @@ Only the components listed as active below run in the unified graph.
 
 | Order | Agent/node | Main function | Responsibility | Primary output |
 |---:|---|---|---|---|
-| 1 | Fundamental agent | `agents.fundamental.runner.run_fundamental_agent()` | Build factors for the full requested+peer universe, score deterministic dimensions, optionally merge safe LambdaMART output, and generate traceable drivers/cautions | `FundamentalAgentOutput[]` |
-| 2 | Ingestion node | `orchestration.nodes.ingestion_node.ingestion_node()` | Load one normalised evidence stream per ticker, preserve caller-provided streams, record feeder status, and retry an empty 7-day search once with a bounded window up to 30 days | `text_corpus_stream`, `ingestion_status` |
-| 3 | Regime agent | `orchestration.nodes.regime_node.regime_node()` | Classify equity trend, volatility, rates, macro growth, overall regime, confidence, and drivers | `RegimeNodeOutput` |
-| 4 | X-MAF sentiment agent | `orchestration.nodes.sentiment_node.sentiment_node()` | Map the market regime into X-MAF weights, run the sentiment cascade for entity-relevant evidence, and produce a bounded factor | `SentimentAlphaFactor` by ticker |
-| 5 | Combiner agent | `orchestration.nodes.combiner_node.combiner_node()` | Filter ineligible fundamentals, combine bounded signals, assess evidence, apply long-term label stability, preserve exact attribution, and optionally explain through Ollama | combined recommendation by ticker |
-| 6 | Report node | `orchestration.nodes.report_node.report_node()` | Render the graph-level Markdown research trace; the runner then builds shared typed views and final PDF/Markdown artifacts | `report_markdown` and report artifacts |
+| 1 | Fundamental agent | `analysis.fundamental.runner.run_fundamental_agent()` | Build factors for the full requested+peer universe, score deterministic dimensions, optionally merge safe LambdaMART output, and generate traceable drivers/cautions | `FundamentalAgentOutput[]` |
+| 2 | Ingestion node | `pipeline.nodes.ingestion_node.ingestion_node()` | Load one normalised evidence stream per ticker, preserve caller-provided streams, record feeder status, and retry an empty 7-day search once with a bounded window up to 30 days | `text_corpus_stream`, `ingestion_status` |
+| 3 | Regime agent | `pipeline.nodes.regime_node.regime_node()` | Classify equity trend, volatility, rates, macro growth, overall regime, confidence, and drivers | `RegimeNodeOutput` |
+| 4 | Sentiment agent | `pipeline.nodes.sentiment_node.sentiment_node()` | Map the market regime into sentiment fusion weights, run the sentiment cascade for entity-relevant evidence, and produce a bounded factor | `SentimentAlphaFactor` by ticker |
+| 5 | Combiner agent | `pipeline.nodes.combiner_node.combiner_node()` | Filter ineligible fundamentals, combine bounded signals, assess evidence, apply long-term label stability, preserve exact attribution, and optionally explain through Ollama | combined recommendation by ticker |
+| 6 | Report node | `pipeline.nodes.report_node.report_node()` | Render the graph-level Markdown research trace; the runner then builds shared typed views and final PDF/Markdown artifacts | `report_markdown` and report artifacts |
+
+The node wrappers in `pipeline/nodes/` isolate failures per ticker and carry state forward. The
+analysis they wrap lives in `analysis/` and `scoring/`; a node contains no analytical logic.
 
 ### Fundamental agent
 
 The active production entry point is
-`src/investment_research/agents/fundamental/runner.py`. Its stages are:
+`src/investment_research/analysis/fundamental/runner.py`. Its stages are:
 
-1. `feature_builder.py` derives validated factor rows from `FundamentalSnapshot` records.
+1. `feature_builder.py` derives validated factor rows from `FundamentalSnapshot` records, using the
+   shared formulas in `contracts/factor_definitions.py`.
 2. `score_engine.py` forms comparison groups, calculates tie-aware peer ranks, suppresses invalid
-   dimensions, and reweights the remaining dimensions to exactly 1.00.
+   dimensions, and reweights the remaining dimensions to exactly 1.00, against the policy in
+   `analysis/fundamental/dimensions.py`.
 3. `model_scorer.py` optionally scores a schema-compatible frame with an allowed LambdaMART bundle.
 4. `explanation_engine.py` converts ranks and provenance into structured drivers, cautions, flags,
    peer descriptions, and attribution.
-5. `llm_explanation.py` may add a non-scoring explanation; deterministic output remains available.
+5. `analysis/narration/fundamental.py` may add a non-scoring explanation; deterministic output
+   remains available.
 
 The deterministic dimension weights are:
 
@@ -202,12 +209,12 @@ Revenue acceleration is currently display-only because the point-in-time validat
 only 37 labelled observations. Thin/fallback peer groups suppress valuation ranks, and fewer than
 10 usable market references produce no comparative score.
 
-### X-MAF sentiment pipeline
+### Sentiment pipeline
 
-The unified graph currently uses the X-MAF connectors and sentiment state-machine under
-`src/investment_research/xmaf/`:
+The unified graph uses the evidence feeds under `data/acquisition/feeds/` and the sentiment cascade
+under `analysis/sentiment/`:
 
-1. `connectors/aggregator.py` normalises source records into `IngestedSignal` objects.
+1. `data/acquisition/feeds/aggregator.py` normalises source records into `IngestedSignal` objects.
 2. Tier 0 performs deterministic relevance/salience triage.
 3. Tier 1 uses FinBERT when the optional ML dependencies/model are locally available.
 4. Tier 2 may use a configured local LLM for difficult cases.
@@ -218,11 +225,13 @@ The unified graph currently uses the X-MAF connectors and sentiment state-machin
 Heavy sentiment dependencies are optional. If an offline model is missing, the pipeline records the
 fallback and keeps sentiment neutral/bounded; it does not download a model during a cache-only run.
 
-`xmaf/computational_engines/` contains **empty placeholder files** — `indicators.py` and
-`tft_gnn_model.py` are both 0 bytes. There is no TFT/GNN engine to call; the package name reserves
-the slot for a future chart/technical agent. `xmaf/backtesting/` (`weight_engine.py`,
-`post_trade_audit.py`) is real, tested code, but the unified graph does not call it; it is
-designated for the future backtest harness.
+There is no TFT/GNN engine. Earlier revisions of this handbook implied one existed; the files that
+suggested it were empty placeholders and were removed with the rest of the absorbed project's tree.
+`analysis/chart/`, `analysis/macro/`, `analysis/risk/`, and `analysis/portfolio/` are the reserved
+slots for that future work.
+
+`research/backtesting/` (`weight_engine.py`, `post_trade_audit.py`) is real, tested code that the
+unified graph does not call; it is designated for the future backtest harness.
 
 ### Ownership as a supporting subsystem
 
@@ -235,9 +244,9 @@ as evidence but are deliberately unscored.
 ### Optional explanation providers
 
 - Fundamental explanations can use OpenAI-compatible, Anthropic, or Ollama providers through
-  `agents/fundamental/llm_provider.py`.
+  `analysis/narration/fundamental.py`.
 - The combiner can use a local Ollama-compatible endpoint through
-  `orchestration/combiner/llm_provider.py`.
+  `analysis/narration/combiner_client.py`.
 - Provider explanations are narrative-only. A timeout or provider failure returns the deterministic
   explanation and a diagnostic.
 
@@ -247,10 +256,10 @@ The following packages are placeholders and are **not active scoring nodes**:
 
 | Package | Current state |
 |---|---|
-| `agents/chart_analysis/` | Reserved for a future chart/technical agent. The screener can display stored OHLC charts, but no chart agent contributes to the research score. |
-| `agents/macro/` | Reserved. Current macro/regime logic lives under `orchestration/regime/`. |
-| `agents/risk/` | Reserved for a future standalone risk agent. |
-| `agents/portfolio/` | Reserved for future portfolio construction/suitability work. |
+| `analysis/chart/` | Reserved for a future chart/technical agent. The screener can display stored OHLC charts, but no chart agent contributes to the research score. |
+| `analysis/macro/` | Reserved. Current macro/regime logic lives under `analysis/regime/`. |
+| `analysis/risk/` | Reserved for a future standalone risk agent. |
+| `analysis/portfolio/` | Reserved for future portfolio construction/suitability work. |
 
 The architecture proposals in `docs/MVP_Full_Architecture_Plan.md` and
 `docs/US_Track_And_Chart_Agent_Guide.md` describe future work, not current runtime features.
@@ -412,7 +421,7 @@ scoring digest and must make zero provider calls.
 ### Python API
 
 ```python
-from investment_research.orchestration.live_runner import run_live_pipeline
+from investment_research.pipeline.runner import run_live_pipeline
 
 result = run_live_pipeline(
     ["TCS.NS", "RELIANCE.NS"],
@@ -672,16 +681,23 @@ and explicit promotion evidence; a successful training process does not auto-pro
 
 | File | Role |
 |---|---|
-| `models/fundamental/validate_lambdamart_dataset.py` | Panel/schema/lineage validation |
-| `models/fundamental/eda_lambdamart_dataset.py` | Dataset diagnostics and coverage analysis |
-| `models/fundamental/train_lambdamart.py` | Base training workflow |
-| `models/fundamental/train_lambdamart_walk_forward.py` | Point-in-time walk-forward evaluation |
-| `models/fundamental/train_lambdamart_final.py` | Final artifact bundle construction |
-| `models/fundamental/test_lambdamart_final_model.py` | Saved-bundle evaluation |
-| `models/fundamental/compare_lambdamart_final_models.py` | Candidate/baseline comparison |
-| `models/fundamental/prepare_phase_panel.py` | Phase 4–6 candidate feature panels |
-| `models/fundamental/ownership_promotion.py` | Ownership-feature promotion evidence |
-| `agents/fundamental/lambdamart_parity_harness.py` | Historical/live feature parity |
+| `research/models/validate_lambdamart_dataset.py` | Panel/schema/lineage validation |
+| `research/models/eda_lambdamart_dataset.py` | Dataset diagnostics and coverage analysis |
+| `research/models/train_lambdamart.py` | Base training workflow |
+| `research/models/train_lambdamart_walk_forward.py` | Point-in-time walk-forward evaluation |
+| `research/models/train_lambdamart_final.py` | Final artifact bundle construction |
+| `research/models/test_lambdamart_final_model.py` | Saved-bundle evaluation |
+| `research/models/compare_lambdamart_final_models.py` | Candidate/baseline comparison |
+| `research/panels/prepare_phase_panel.py` | Phase 4–6 candidate feature panels (`investment-research-prepare-phase-panel`) |
+| `research/panels/ownership_promotion.py` | Ownership-feature promotion evidence (`investment-research-ownership-promotion`) |
+| `research/panels/parity_harness.py` | Historical/live feature parity |
+
+Everything in this table is offline. Nothing outside `research/` imports it, and
+`tests/test_import_closure.py` proves by execution that no runtime entry point loads it. The
+inference half runtime genuinely needs — model load, feature validation, prediction, the
+cross-sectional transform, the ensemble blend, price features, and promotion-evidence verification —
+lives in `analysis/fundamental/`, and the training modules import it back rather than keeping
+copies.
 
 The Phase 4–6 candidate workflow supports shared technical/fundamental families and PIT ownership
 features without modifying currently promoted artifacts. Use each module’s `--help` for its dataset-
@@ -699,7 +715,7 @@ is missing or older than 10 calendar days, or the artifact-safety gate fails.
 
 ### Filesystem layout
 
-Paths are defined centrally in `src/investment_research/paths.py`:
+Paths are defined centrally in `src/investment_research/platform/paths.py`:
 
 ```text
 investment_research_system/
@@ -763,7 +779,7 @@ periods are stored separately.
 
 ### Orchestrator state and manifests
 
-`StockOrchestratorState` in `orchestration/state.py` is the shared graph contract. It carries raw
+`StockOrchestratorState` in `pipeline/state.py` is the shared graph contract. It carries raw
 snapshots/frames/evidence, precomputed replay inputs, agent outputs, component hashes, evidence
 digests, ownership overlays, diagnostics, errors, run metrics, report flags, and artifact paths.
 
@@ -827,12 +843,11 @@ template; never commit the populated `.env`.
 | `LLM_PROVIDER`, `LLM_MODEL` | Optional fundamental explanation provider/model |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional hosted explanation credentials |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `COMBINER_OLLAMA_MODEL` | Local explanation endpoint/model |
-| `SENTIMENT_LLM_URL`, `SENTIMENT_LLM_MODEL` | Optional X-MAF Tier 2 endpoint/model |
+| `SENTIMENT_LLM_URL`, `SENTIMENT_LLM_MODEL` | Optional sentiment Tier 2 endpoint/model |
 | `FINBERT_MODEL_ID`, `SPACY_MODEL` | Optional local sentiment model identifiers |
 
-Advanced X-MAF thresholds and timeouts are versioned/defaulted in
-`xmaf/state_machine/nodes/sentiment_node/config.py`; change them only with targeted sentiment and
-combiner validation.
+Advanced sentiment thresholds and timeouts are versioned/defaulted in
+`analysis/sentiment/config.py`; change them only with targeted sentiment and combiner validation.
 
 ## Codebase map
 
@@ -844,7 +859,7 @@ combiner validation.
 | `main.py` | Loads the project environment and starts FastAPI/UVicorn on localhost |
 | `pyproject.toml` | Package metadata, dependencies, pytest settings, and installed commands |
 | `alembic.ini` | Canonical India schema migration configuration |
-| `config/` | Model safety, news-domain policy, aliases, import templates, X-MAF configuration |
+| `config/` | Model safety, news-domain policy, company aliases, and operator import templates |
 | `data/datasets/` | Canonical large dataset locations |
 | `artifacts/` | Versioned model/backtest/report bundles |
 | `runtime/` | Mutable caches, logs, checkpoints, manifests, reports, backups |
@@ -856,63 +871,63 @@ combiner validation.
 ### Python package
 
 ```text
-src/investment_research/
+src/investment_research/            nine layers; each may import only downward
 ├── __main__.py                     python -m entry point
-├── cli.py                          unified report CLI
-├── api.py                          FastAPI routes and isolated report worker
-├── environment.py                  non-overriding dotenv loader
-├── native_runtime.py               native thread containment
-├── paths.py                        canonical path resolution
-├── agents/
-│   ├── fundamental/                active fundamental feature/rank/model/explanation agent
-│   ├── chart_analysis/             reserved
-│   ├── macro/                      reserved
-│   ├── risk/                       reserved
-│   └── portfolio/                  reserved
-├── config/                         typed fundamental, India provider, and storage settings
+├── api.py                          stable alias for the FastAPI app (uvicorn investment_research.api:app)
+├── platform/                       paths, dotenv, native thread caps, time, serialization, settings
+├── contracts/                      every cross-boundary type, factor formulas, market vocabulary,
+│                                   metric display names, and all 17 version constants   [no I/O]
 ├── data/
-│   ├── adapters/                   canonical India → graph/report adapters
-│   ├── fundamental/                providers, PIT stores, factors, dataset builders
-│   ├── ingestion/                  India pipeline, scheduler, quality, coordinator
-│   ├── news/                       aliases, query planning, policy, cost/cache store, CLI
-│   ├── ownership/                  PIT schemas, India/US connectors, signals, store, CLI
-│   ├── providers/india/            IndianAPI, NSE index, RBI/DBIE, yfinance adapters/parsers
-│   ├── screener_import/            authorised CSV/XLSX import
 │   ├── store/                      SQLAlchemy models, repositories, records, Alembic migrations
-│   ├── web_search/                 bounded EXA discovery client
-│   ├── market_screener.py          read-only materialised screener/history queries
-│   └── model_integrity.py          panel/artifact safety audit
-├── models/fundamental/             LambdaMART prep, train, walk-forward, compare, promote
-├── orchestration/
-│   ├── graph.py                    six-node graph/fallback
-│   ├── live_runner.py              cache/provider assembly and artifact lifecycle
-│   ├── state.py                    shared graph state contract
-│   ├── run_manifest.py             schema, hashes, policy versions, replay
-│   ├── metrics.py                  per-stage and resource counters
-│   ├── nodes/                      node wrappers and failure isolation
-│   ├── regime/                     market-regime features/rules/engine
-│   ├── combiner/                   scoring, confidence, label policy, explanations
-│   └── reports/                    views, evidence, PDF, capital returns, valuation, thesis
-├── output/fundamental/             ranked fundamental output formatter
-└── xmaf/                           evidence connectors and sentiment state machine
+│   ├── reference/                  bundled vocabulary: universes, sectors, benchmarks, catalogs
+│   │                               [no I/O — enforced]
+│   ├── acquisition/                provider transports: india/, us/, feeds/, web_search/
+│   ├── projection/india/           canonical India rows → the market-neutral runtime contracts
+│   ├── ingestion/                  India pipeline, scheduler, coordinator, bhavcopy,
+│   │                               ownership_refresh, peer_refresh
+│   ├── snapshots/                  fundamental snapshot store, fetcher, interim overlay, PIT history
+│   ├── evidence/                   news store, budget ledger, query planner, domain policy, aliases
+│   ├── ownership/                  PIT ownership store plus India/US connectors
+│   └── imports/                    authorised operator CSV/XLSX import store
+├── analysis/                       fundamental/, regime/, sentiment/, ownership/, narration/,
+│                                   capital_returns, valuation, long_term, model_integrity;
+│                                   reserved: chart/ macro/ risk/ portfolio/
+├── scoring/                        combiner engine, rules, confidence, label policy, labels
+│                                   [contracts + platform only — enforced]
+├── reporting/                      retail view, terminology, health bands, quality, news digest,
+│                                   render/{markdown,pdf_primitives,pdf_layout}   [no I/O — enforced]
+├── pipeline/                       state, graph, nodes/, metrics, manifest, replay, runner,
+│                                   assembly/{config,inputs,model_features,ownership,evidence,
+│                                   artifacts,diagnostics}
+├── interfaces/                     cli/ (10 entry points) and http/{app,schemas,worker,deps,routers}
+└── research/                       offline only: models/, panels/, datasets/, evaluation/,
+                                    diagnostics/, backtesting/ — nothing below imports it
 ```
+
+`docs/ARCHITECTURE.md` is the living description of these boundaries and the rules between them, and
+`tests/test_architecture_boundaries.py` enforces them by parsing every module.
 
 ### Report modules
 
 | File | Responsibility |
 |---|---|
-| `reports/view_models.py` | Shared serialized retail/analyst/API/PDF contracts |
-| `reports/retail_view.py` | Converts graph state into the typed report view |
-| `reports/report_evidence.py` | Price/profile/trend/development evidence extraction |
-| `reports/health_bands.py` | Presentation-only absolute-health context |
-| `reports/capital_returns.py` | Phase 6 calculations and provenance |
-| `reports/valuation.py` | Phase 7 reverse DCF/scenarios/sensitivity/verdict |
-| `reports/long_term_analysis.py` | Phase 8 moat/governance/thesis/scenarios/evidence ledger |
-| `reports/layered_pdf_report.py` | Retail/analyst PDF layout |
-| `reports/pdf_report.py` | Lower-level PDF primitives and charts |
-| `reports/terminology.py` | Non-actionable public wording |
-| `reports/news_digest.py` | Entity-relevant recent-development summary |
-| `reports/quality.py` | Report-quality checks |
+| `contracts/reporting.py` | Shared serialized retail/analyst/API/PDF contracts |
+| `reporting/retail_view.py` | Converts graph state into the typed report view |
+| `pipeline/assembly/evidence.py` | Price/profile/trend/development evidence loading (reporting performs no I/O) |
+| `reporting/health_bands.py` | Presentation-only absolute-health context |
+| `analysis/capital_returns.py` | Phase 6 calculations and provenance |
+| `analysis/valuation.py` | Phase 7 reverse DCF/scenarios/sensitivity/verdict |
+| `analysis/long_term.py` | Phase 8 moat/governance/thesis/scenarios/evidence ledger |
+| `reporting/render/pdf_layout.py` | Retail/analyst PDF layout |
+| `reporting/render/pdf_primitives.py` | Lower-level PDF primitives and charts |
+| `reporting/render/markdown.py` | Markdown research trace |
+| `reporting/terminology.py` | Non-actionable public wording |
+| `reporting/news_digest.py` | Entity-relevant recent-development summary |
+| `reporting/quality.py` | Report-quality checks |
+
+The three Phase 6–8 engines live in `analysis/`, not `reporting/`, because they are display-only:
+`scoring/` may import nothing but `contracts/` and `platform/`, so the code that computes a
+published score structurally cannot reach them.
 
 ### Test organisation
 
@@ -921,7 +936,7 @@ Tests are grouped by behavior rather than mirroring every source file:
 - fundamental factors, scoring, model safety, live feature parity, and LambdaMART tools;
 - graph nodes, state, live runner, replay manifests, attribution, and label hysteresis;
 - regime features/rules and market-native sources;
-- X-MAF ingestion, sentiment, EXA, FMP, and degradation behavior;
+- evidence ingestion, sentiment, EXA, FMP, and degradation behavior;
 - India schema, providers, pipeline, operations, screener, quality, and PIT semantics;
 - ownership ingestion/overlays/promotion contracts;
 - report wording, typed views, PDF layout, golden fixtures, and Phases 1–8 acceptance gates.

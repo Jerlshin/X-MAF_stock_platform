@@ -7,7 +7,7 @@ import math
 from statistics import median
 from typing import Any, Dict, Iterable, List, Tuple
 
-from investment_research.scoring.dimensions import (
+from investment_research.analysis.fundamental.dimensions import (
     DIMENSION_METRICS,
     DIMENSION_WEIGHTS,
     DISPLAY_ONLY_METRICS,

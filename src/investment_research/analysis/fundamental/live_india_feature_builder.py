@@ -30,7 +30,7 @@ from investment_research.analysis.fundamental.price_features import (
 from investment_research.data.acquisition.us.market_data import MarketDataService
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.analysis.ownership.model_features import enrich_panel_with_ownership
-from investment_research.data.ownership.store import OwnershipStore
+from investment_research.contracts.ownership import OwnershipEvidenceReader
 from investment_research.platform.paths import INDIA_DATASETS_ROOT
 
 
@@ -165,7 +165,7 @@ def build_live_india_model_frame(
     price_history_loader: PriceHistoryLoader | None = None,
     peers_per_sector: int = DEFAULT_PEERS_PER_SECTOR,
     maximum_price_age_days: int = MAX_LIVE_PRICE_AGE_DAYS,
-    ownership_store: OwnershipStore | None = None,
+    ownership_store: OwnershipEvidenceReader | None = None,
 ) -> LiveFeatureFrame:
     """Build and validate fresh India model rows over deterministic sector peers.
 

@@ -15,13 +15,16 @@ import pandas as pd
 
 from investment_research.platform.paths import CACHE_ROOT
 
-log = logging.getLogger(__name__)
+# Which FRED series is the ten-year yield is reference data, not transport, and
+# it already had a home in `data/reference/benchmarks.py`. A byte-identical
+# second copy lived here until the 2026-08-17 audit; two maps meant a series
+# added for the regime features could be fetched by one caller and missing for
+# the other. Re-exported because callers have always read it from this module.
+from investment_research.data.reference.benchmarks import (  # noqa: F401
+    REGIME_FRED_SERIES,
+)
 
-REGIME_FRED_SERIES = {
-    "DGS10": "dgs10",
-    "DGS2": "dgs2",
-    "FEDFUNDS": "fed_funds",
-}
+log = logging.getLogger(__name__)
 
 MARKET_REGIME_SYMBOLS = {
     "US": {"benchmark": "SPY", "volatility": "^VIX", "macro_provider": "fred"},

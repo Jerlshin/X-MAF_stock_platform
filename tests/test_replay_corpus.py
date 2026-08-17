@@ -135,15 +135,35 @@ def test_recorded_expected_digest_is_stale_as_documented(name: str) -> None:
 
 @pytest.mark.parametrize("name", _UNLOADABLE)
 def test_unloadable_manifest_stays_recorded_with_its_cause(name: str) -> None:
-    """The v2 manifest cannot be loaded, and that defect is escalated, not hidden.
+    """Any manifest recorded as unloadable must still fail, and must say why.
 
-    `ScoringInputBundleV2` was extended in place without a schema-version bump,
-    so the stored `bundle_digest` can never re-validate. Repairing it changes
-    the schema version new runs emit — a release-evidence decision, not a
-    structural one — so it is recorded here rather than fixed.
+    The corpus currently has none: the one entry that was unloadable — the v2.0
+    bundle — was repaired in the 2026-08-17 audit. This test is kept because a
+    future in-place schema change can reintroduce the condition, and a manifest
+    that starts failing to load must be a recorded decision rather than a
+    silent loss.
     """
 
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
         load_manifest(_manifest_path(name))
+
+
+@pytest.mark.parametrize("name", sorted(_MANIFESTS))
+def test_bundle_digest_verifies_against_the_bundle_as_stored(name: str) -> None:
+    """`bundle_digest` describes the bytes on disk, not a reparse of them.
+
+    This is the invariant the v2.0 manifest violated for as long as the digest
+    was re-derived from the parsed model: pydantic filled the six fields the
+    schema gained after that manifest was written, those defaults entered the
+    dump, and the recorded digest could never match again. Hashing the stored
+    payload is both the repair and the stronger check — it verifies what a
+    reader actually loaded rather than a reconstruction of it. Asserted for all
+    seven so a future in-place schema extension cannot lock another manifest
+    out unnoticed.
+    """
+
+    payload = json.loads(_manifest_path(name).read_text(encoding="utf-8"))
+    assert content_digest(payload["bundle"]) == payload["bundle_digest"]
+    load_manifest(_manifest_path(name))  # must not raise

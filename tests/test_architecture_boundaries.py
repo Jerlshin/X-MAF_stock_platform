@@ -64,7 +64,15 @@ IO_MODULES = frozenset(
 # reporting/ joins contracts/ here at the end of Phase 7. A renderer that can
 # open a socket or a database is not a deterministic function of the state it
 # was handed, which breaks replay and the golden-view contract alike.
-IO_FREE_LAYERS = frozenset({"contracts", "reporting"})
+#
+# data.reference joins them in the consolidation pass, and it is not a free
+# addition: it is the price paid for letting `data.projection` read reference
+# data. `data/reference/` is bundled vocabulary — sector maps, benchmark
+# symbols, ticker universes, exchange aliases — and the one module there that
+# held a SQLite store and fetched the NSE constituent list (`aliases.py`) moved
+# to `data/evidence/`, beside the news database it actually writes to. Keeping
+# this layer inert is what makes it safe for four layers to read it directly.
+IO_FREE_LAYERS = frozenset({"contracts", "reporting", "data.reference"})
 
 
 def _load_baseline() -> dict:
@@ -95,6 +103,175 @@ def test_layer_map_is_total_and_consistent() -> None:
         assert layer in LAYERS, f"allow-list names unknown layer {layer!r}"
         unknown = allowed - set(LAYERS)
         assert not unknown, f"{layer!r} allows unknown layers {sorted(unknown)}"
+
+
+# Why each surviving violation survives. The recorded list answered "how many"
+# but never "why", so a reviewer could not tell an accepted architectural
+# trade-off from an unexamined leftover, and neither could the next migration.
+# Every recorded violation must appear here — grouped by the shape of the
+# problem, because the fix is per-group, not per-edge.
+VIOLATION_REASONS: dict[str, str] = {
+    # --- analysis/ constructs or names its own data collaborators (7) ---
+    # Closing these means injected readers, not relocation: the feature builders
+    # default-construct `MarketDataService` and call `build_regime_feature_frame`,
+    # so making the collaborator mandatory changes the public default of the
+    # model-feature path. That path cannot be executed in a checkout without
+    # `artifacts/models/**`, and 10 of its tests already fail for that reason, so
+    # the change would be unverifiable here. It is a data/model change, not a
+    # structural one.
+    "investment_research.analysis.fundamental.live_feature_builder -> "
+    "investment_research.data.acquisition.us.market_data": "injection refactor on the model path",
+    "investment_research.analysis.fundamental.live_feature_builder -> "
+    "investment_research.data.acquisition.us.regime_features": "injection refactor on the model path",
+    "investment_research.analysis.fundamental.live_india_feature_builder -> "
+    "investment_research.data.acquisition.us.market_data": "injection refactor on the model path",
+    "investment_research.analysis.regime.feature_builder -> "
+    "investment_research.data.acquisition.us.market_data": "injection refactor on the regime path",
+    "investment_research.analysis.fundamental.peer_universe -> "
+    "investment_research.data.snapshots.store": (
+        "the two cached-snapshot readers still open the store themselves; the "
+        "write half moved to data/ingestion/peer_refresh.py"
+    ),
+    # --- analysis/ reads bundled reference vocabulary (5) ---
+    # `data/reference/` is now an I/O-free layer, so these carry no effect. They
+    # are a naming question — whether a sector map or a ticker universe is
+    # reference *data* or a *contract* — and answering it by moving files would
+    # put operator-editable universes into contracts/.
+    "investment_research.analysis.fundamental.live_feature_builder -> "
+    "investment_research.data.reference.benchmarks": "reads I/O-free reference vocabulary",
+    "investment_research.analysis.fundamental.live_india_feature_builder -> "
+    "investment_research.data.reference.india_sectors": "reads I/O-free reference vocabulary",
+    "investment_research.analysis.fundamental.peer_universe -> "
+    "investment_research.data.reference.india_sectors": "reads I/O-free reference vocabulary",
+    "investment_research.analysis.fundamental.peer_universe -> "
+    "investment_research.data.reference.ticker_maintenance": "reads I/O-free reference vocabulary",
+    "investment_research.analysis.fundamental.peer_universe -> "
+    "investment_research.data.reference.universes": "reads I/O-free reference vocabulary",
+    # --- the EXA feeder is an ingestion component filed under acquisition (5) ---
+    # It is a read-through store with query checkpoints and a fail-closed budget:
+    # it plans, persists, and budgets. Only `data/acquisition/web_search/exa.py`
+    # is transport. Moving it means moving the whole `feeds/` family, which the
+    # pipeline composes by name, so it is a relocation for the next pass.
+    "investment_research.data.acquisition.feeds.feeders.exa -> "
+    "investment_research.data.evidence.aliases": "the EXA feeder is ingestion, filed under acquisition",
+    "investment_research.data.acquisition.feeds.feeders.exa -> "
+    "investment_research.data.evidence.domain_policy": "the EXA feeder is ingestion, filed under acquisition",
+    "investment_research.data.acquisition.feeds.feeders.exa -> "
+    "investment_research.data.evidence.planner": "the EXA feeder is ingestion, filed under acquisition",
+    "investment_research.data.acquisition.feeds.feeders.exa -> "
+    "investment_research.data.evidence.store": "the EXA feeder is ingestion, filed under acquisition",
+    "investment_research.data.acquisition.feeds.aggregator -> "
+    "investment_research.data.projection.india.india_evidence": (
+        "the aggregator's default feeder list names the India stored-evidence "
+        "feeder; moving the default to the composition root changes what a bare "
+        "UnifiedDataFeeder() does"
+    ),
+    # --- ownership connectors write through the store they parse for (2) ---
+    "investment_research.data.ownership.india.nse -> "
+    "investment_research.data.ownership.store": (
+        "connector and store are siblings in data/ownership/ but classify to "
+        "different layers; the connector persists what it parses"
+    ),
+    "investment_research.data.ownership.us.sec_edgar -> "
+    "investment_research.data.ownership.store": (
+        "connector and store are siblings in data/ownership/ but classify to "
+        "different layers; the connector persists what it parses"
+    ),
+    # --- India projection reads its own sources (4) ---
+    "investment_research.data.projection.india.india_evidence -> "
+    "investment_research.data.acquisition.feeds.feeders.base": (
+        "the stored-evidence projection implements the feeder Protocol so the "
+        "graph can consume it like any other source"
+    ),
+    "investment_research.data.projection.india.india_evidence -> "
+    "investment_research.data.evidence.aliases": "projection reads the store it projects from",
+    "investment_research.data.projection.india.india_evidence -> "
+    "investment_research.data.evidence.store": "projection reads the store it projects from",
+    "investment_research.data.projection.india.india_fundamental -> "
+    "investment_research.data.snapshots.interim_overlay": "projection reads the store it projects into",
+    "investment_research.data.projection.india.india_regime -> "
+    "investment_research.data.acquisition.us.market_data": (
+        "the India regime projection falls back to the live market-data service; "
+        "this is one of the four canonical-store bypasses, tracked as a data "
+        "decision rather than a structural one"
+    ),
+    # --- ingestion jobs need the domain rules they operate on (3) ---
+    "investment_research.data.ingestion.peer_refresh -> "
+    "investment_research.analysis.fundamental.feature_contract": (
+        "the refresh normalises a market against the contract vocabulary"
+    ),
+    "investment_research.data.ingestion.peer_refresh -> "
+    "investment_research.analysis.fundamental.peer_universe": (
+        "the refresh writes the universe the analysis half defines; the "
+        "alternative is duplicating the membership and coverage rules"
+    ),
+    "investment_research.data.ingestion.scheduler -> "
+    "investment_research.analysis.fundamental.peer_universe": (
+        "the scheduler resolves the PIT membership universe before refreshing it"
+    ),
+    # --- deliberate, documented, and load-bearing (5) ---
+    "investment_research.data.ingestion.bhavcopy.download -> "
+    "investment_research.research.datasets.prepare_india_bhavcopy_stores": (
+        "the one allowed research import; it is deferred and asserted deferred "
+        "by test_nothing_outside_research_imports_research"
+    ),
+    "investment_research.interfaces.cli.model_audit -> "
+    "investment_research.analysis.model_integrity": (
+        "an operator audit CLI calls the audit directly; routing a diagnostic "
+        "through pipeline/ would invent a pass-through that does nothing"
+    ),
+    "investment_research.interfaces.cli.regime -> "
+    "investment_research.analysis.regime.engine": (
+        "same: a regime diagnostic CLI, not a report run"
+    ),
+    "investment_research.reporting.render.markdown -> "
+    "investment_research.scoring.labels": (
+        "the analyst table labels a fundamental alpha score that nothing "
+        "upstream labels. Importing the one mapping is strictly safer than a "
+        "second copy in the renderer, and putting the label on "
+        "FundamentalAgentOutput would change a contract that feeds the manifest "
+        "digest and the committed replay corpus"
+    ),
+    "investment_research.reporting.retail_view -> "
+    "investment_research.analysis.capital_returns": "display-only engine computed inline; see below",
+    "investment_research.reporting.retail_view -> "
+    "investment_research.analysis.long_term": "display-only engine computed inline; see below",
+    "investment_research.reporting.retail_view -> "
+    "investment_research.analysis.valuation": (
+        "the three Phase 6-8 engines are computed inside build_retail_report_view "
+        "rather than read from state. Moving them into the report node changes "
+        "*when* they run for every caller of that function, including replay"
+    ),
+}
+
+
+def test_every_recorded_violation_has_a_reason() -> None:
+    """Recorded debt must be reviewed debt.
+
+    A bare list of edges records how much debt there is but not which of it is
+    an accepted trade-off and which is simply unexamined. Requiring a written
+    reason per edge is what makes the list reviewable, and what stops a new
+    violation from being absorbed into the baseline without anyone deciding to
+    accept it.
+    """
+
+    recorded = set(_load_baseline()["violations"])
+    unexplained = sorted(recorded - set(VIOLATION_REASONS))
+    stale = sorted(set(VIOLATION_REASONS) - recorded)
+
+    detail = []
+    if unexplained:
+        detail.append(
+            "Recorded violations with no written reason. Add one to "
+            "VIOLATION_REASONS explaining why it is accepted, or fix the "
+            "edge:\n  " + "\n  ".join(unexplained)
+        )
+    if stale:
+        detail.append(
+            "VIOLATION_REASONS explains edges that no longer exist; delete "
+            "them:\n  " + "\n  ".join(stale)
+        )
+    assert not detail, "\n\n".join(detail)
 
 
 def test_no_new_boundary_violations() -> None:

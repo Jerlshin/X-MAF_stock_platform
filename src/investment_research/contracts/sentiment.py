@@ -299,7 +299,7 @@ class SentimentAlphaFactor(BaseModel):
 
 
 class SentimentMetrics(BaseModel):
-    """[DEPRECATED] Thin score/confidence pair from the original engine."""
+    """Score/confidence pair used by the pre-fusion payload. See SentimentOutput."""
 
     score: float = Field(
         ...,
@@ -312,9 +312,21 @@ class SentimentMetrics(BaseModel):
 
 
 class SentimentNodeOutput(BaseModel):
-    """[DEPRECATED] Thin three-modality output from the original engine.
+    """The pre-fusion sentiment payload shape. Read-compatibility only.
 
-    Superseded by :class:`SentimentAlphaFactor`.  Will be removed in step 13.
+    Superseded by :class:`SentimentAlphaFactor`, which every producer in the
+    tree now emits. Nothing constructs this class, and no committed manifest
+    carries its shape — `runtime/manifests/*.json` all hold `composite_score`
+    and `modalities`.
+
+    It is retained as the written record of a shape the readers still accept.
+    `scoring/rules.py` (`_modality_metric`, `aggregate_sentiment_score`,
+    `_deception_risk`) and `reporting/render/markdown.py` each fall back to
+    these field names when the fused ones are absent, which is what lets a
+    manifest written before the fusion engine still replay. That is the same
+    read-compatibility promise `MANIFEST_SCHEMA_VERSION` v1 makes, so this is a
+    deliberate compatibility path rather than dead code — the earlier note
+    scheduling its removal "in step 13" was wrong about that and is gone.
     """
 
     ticker: str = Field(..., description="The evaluated stock ticker symbol.")

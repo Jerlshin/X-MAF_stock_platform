@@ -29,13 +29,15 @@ from investment_research.research.diagnostics.check_india_fmp_coverage import (
     _score_fmp_symbol_match,
 )
 from investment_research.research.datasets.india_bhavcopy_stores import BhavcopyPriceStore, CorporateActionStore
-from investment_research.data.ingestion.bhavcopy.download import (
+from investment_research.data.acquisition.india.nse_archive import (
     bhavcopy_filename,
     bhavcopy_urls,
-    build_benchmark_levels_from_index_close,
-    build_current_membership_from_constituents,
     index_close_urls,
     sec_bhavdata_urls,
+)
+from investment_research.data.ingestion.bhavcopy.download import (
+    build_benchmark_levels_from_index_close,
+    build_current_membership_from_constituents,
 )
 from investment_research.research.datasets.prepare_india_bhavcopy_stores import run as run_bhavcopy_store_prep
 from investment_research.research.datasets.builder import (

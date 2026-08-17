@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from investment_research.contracts.evidence import ContentType, IngestedSignal, IngestionRequest
+from investment_research.contracts.market import market_for_ticker
 from .feeders import (
     AlpacaNewsFeeder,
     ExaNewsFeeder,
@@ -64,15 +65,11 @@ class UnifiedDataFeeder:
                 return getattr(feeder, "store", None)
         return None
 
-    @staticmethod
-    def _market_for_ticker(ticker: str) -> str:
-        normalized = ticker.upper().strip()
-        return "INDIA" if normalized.endswith((".NS", ".BO")) else "US"
 
     def fetch_all(self, request: IngestionRequest) -> List[IngestedSignal]:
         raw_stream: List[IngestedSignal] = []
         self.last_source_status = {}
-        market = self._market_for_ticker(request.ticker)
+        market = market_for_ticker(request.ticker)
         for feeder in self._feeders:
             # Alpaca's news API and the configured FMP transcript endpoint are
             # US-symbol scoped. Avoid predictable invalid calls for NSE/BSE

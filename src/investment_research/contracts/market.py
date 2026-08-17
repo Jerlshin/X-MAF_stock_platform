@@ -23,7 +23,17 @@ MARKET_BENCHMARKS = {
 }
 
 US_MARKET_ALIASES = frozenset({"US", "USA", "UNITED_STATES", "UNITED STATES"})
-INDIA_MARKET_ALIASES = frozenset({"IN", "INDIA", "INDIAN", "NSE"})
+#: Every spelling of the India market, including its exchange names. Four
+#: modules used to carry their own copy of this set with three different
+#: memberships — `capital_returns` and the alias store accepted `"BSE"` while
+#: this one rejected it, so the same string meant "India" in one place and
+#: "unsupported" in another. Accepting an unambiguous Indian exchange name is
+#: not a fail-closed risk: the guarantee `normalize_market` defends is that an
+#: *unrecognised* market never quietly resolves to US.
+INDIA_MARKET_ALIASES = frozenset({"IN", "INDIA", "INDIAN", "NSE", "BSE"})
+
+#: Exchange suffixes that identify an India-listed symbol.
+INDIA_TICKER_SUFFIXES = (".NS", ".BO")
 
 
 def normalize_market(market: str | None) -> str:
@@ -57,6 +67,29 @@ def normalize_ticker_for_market(ticker: str, market: str) -> str:
     return cleaned
 
 
+def market_for_ticker(ticker: str, market: str | None = None) -> str:
+    """Classify which market a *symbol* belongs to.
+
+    This is the lenient counterpart to :func:`normalize_market`, and the two
+    answer different questions. `normalize_market` resolves the market a *run*
+    was asked for and raises on an unrecognised one, because scoring an unknown
+    market against US contracts is a silent wrong answer. This function
+    classifies a symbol that already exists, falls back to the exchange suffix
+    when no usable hint is given, and never raises.
+
+    Three modules implemented the suffix rule separately — the alias store, the
+    evidence aggregator, and the capital-returns engine — which is how the alias
+    sets drifted apart in the first place.
+    """
+
+    explicit = str(market or "").strip().upper().replace("-", "_")
+    if explicit in US_MARKET_ALIASES:
+        return "US"
+    if explicit in INDIA_MARKET_ALIASES:
+        return "INDIA"
+    return "INDIA" if str(ticker).upper().endswith(INDIA_TICKER_SUFFIXES) else "US"
+
+
 def parse_tickers(values: Iterable[str] | str, *, market: str | None = "US") -> list[str]:
     """Normalize ticker input from CLI strings, comma groups, or JSON lists."""
 
@@ -79,8 +112,10 @@ def parse_tickers(values: Iterable[str] | str, *, market: str | None = "US") -> 
 
 __all__ = [
     "INDIA_MARKET_ALIASES",
+    "INDIA_TICKER_SUFFIXES",
     "MARKET_BENCHMARKS",
     "US_MARKET_ALIASES",
+    "market_for_ticker",
     "normalize_market",
     "normalize_ticker_for_market",
     "parse_tickers",

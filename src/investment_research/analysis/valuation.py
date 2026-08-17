@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import math
 import statistics
 from dataclasses import dataclass, field
 from typing import Any, Literal, Mapping
 
+from investment_research.platform.records import field_of, finite_float
 from investment_research.analysis.capital_returns import CapitalReturnsAnalysis
 
 
@@ -62,12 +62,6 @@ class ValuationAnalysis:
     provenance: list[dict[str, str]] = field(default_factory=list)
 
 
-def _number(value: Any) -> float | None:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if math.isfinite(parsed) else None
 
 
 def _mapping(snapshot: Any, key: str) -> dict[str, float | None]:
@@ -77,17 +71,13 @@ def _mapping(snapshot: Any, key: str) -> dict[str, float | None]:
     raw = (derived or {}).get(key)
     if not isinstance(raw, Mapping):
         return {}
-    return {str(period)[:10]: _number(value) for period, value in raw.items()}
+    return {str(period)[:10]: finite_float(value) for period, value in raw.items()}
 
 
-def _field(payload: Any, name: str, default: Any = None) -> Any:
-    if isinstance(payload, Mapping):
-        return payload.get(name, default)
-    return getattr(payload, name, default)
 
 
 def _is_financial(snapshot: Any) -> bool:
-    sector = str(_field(snapshot, "sector", "") or "").lower()
+    sector = str(field_of(snapshot, "sector", "") or "").lower()
     return any(token in sector for token in ("financial", "bank", "insurance", "capital market"))
 
 
@@ -164,8 +154,8 @@ def calculate_valuation(
 ) -> ValuationAnalysis:
     """Build reverse DCF, scenarios, sensitivity, and an independent verdict."""
 
-    current_price = _number(_field(price_facts, "last_price"))
-    as_of_date = str(_field(price_facts, "as_of_date", "") or "")
+    current_price = finite_float(field_of(price_facts, "last_price"))
+    as_of_date = str(field_of(price_facts, "as_of_date", "") or "")
     if _is_financial(snapshot):
         return _unavailable(
             "The industrial free-cash-flow DCF method is not applied to financial-sector balance sheets.",
@@ -196,15 +186,15 @@ def calculate_valuation(
             as_of_date=as_of_date,
         )
     latest_fcf = values[-1]
-    source_freshness = _field(snapshot, "source_freshness", {}) or {}
+    source_freshness = field_of(snapshot, "source_freshness", {}) or {}
     derived_fcf_periods = list(
         source_freshness.get("derived_annual_free_cash_flow_periods", [])
         if isinstance(source_freshness, Mapping)
         else []
     )
     historical_growth = _historical_growth(values[-6:])
-    derived = _field(snapshot, "derived_metrics", {}) or {}
-    market_cap = _number(derived.get("market_cap"))
+    derived = field_of(snapshot, "derived_metrics", {}) or {}
+    market_cap = finite_float(derived.get("market_cap"))
     debt = next((value for _period, value in sorted(_mapping(snapshot, "annual_total_debt").items(), reverse=True) if value is not None), None)
     cash = next((value for _period, value in sorted((_mapping(snapshot, "annual_cash") or _mapping(snapshot, "annual_cash_and_equivalents")).items(), reverse=True) if value is not None), None)
     if current_price is None or current_price <= 0 or market_cap is None or market_cap <= 0:

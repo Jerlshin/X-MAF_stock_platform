@@ -268,3 +268,67 @@ class OwnershipEvidenceReader(Protocol):
         lookback_days: int = 90,
     ) -> list[InsiderTransaction]:
         """Insider transactions disclosed within the lookback window."""
+
+    def point_in_time_evidence(
+        self,
+        ticker: str,
+        decision_date: str | date | datetime,
+        *,
+        ownership_limit: int = 32,
+        deal_lookback_days: int = 30,
+        insider_lookback_days: int = 90,
+        institutional_limit: int = 100_000,
+    ) -> dict[str, list[Any]]:
+        """All four evidence kinds for one ticker, read in a single pass.
+
+        The panel builders read hundreds of thousands of ticker/date pairs, so
+        they need the batched form rather than four separate calls. It carries
+        the same availability predicates as the methods above.
+        """
+
+
+@dataclass(frozen=True)
+class OwnershipRiskOverlay:
+    """Bounded, as-of ownership context attached to a run.
+
+    It is deliberately *not* a model feature: the fields are evidence a report
+    and the combiner may read, and they are never fed to the ranker.
+
+    This type lives in `contracts/` because it crosses four layers — computed
+    in `analysis/ownership/signals.py`, persisted and replayed through
+    `pipeline/`, produced from operator imports by `data/imports/store.py`, and
+    projected from the canonical India store by `data/projection/`. Two of
+    those are below `analysis/`, so leaving the dataclass there forced the data
+    plane to import the analysis layer to name its own return type.
+    """
+
+    ticker: str
+    decision_date: str
+    latest_as_of_date: str | None = None
+    latest_filing_date: str | None = None
+    promoter_pct: float | None = None
+    promoter_holding_change_qoq: float | None = None
+    promoter_pledge_pct: float | None = None
+    promoter_pledge_change_qoq: float | None = None
+    net_bulk_deal_flow_30d: float | None = None
+    bulk_deal_count_30d: int = 0
+    insider_net_buy_90d: float | None = None
+    insider_transaction_count_90d: int = 0
+    evidence_urls: tuple[str, ...] = ()
+    diagnostics: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def has_evidence(self) -> bool:
+        return any(
+            value is not None
+            for value in (
+                self.promoter_pct,
+                self.promoter_holding_change_qoq,
+                self.promoter_pledge_pct,
+                self.net_bulk_deal_flow_30d,
+                self.insider_net_buy_90d,
+            )
+        )
+
+    def to_dict(self) -> dict:
+        return asdict(self)

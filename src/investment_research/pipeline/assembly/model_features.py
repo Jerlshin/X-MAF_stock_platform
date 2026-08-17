@@ -45,7 +45,7 @@ from investment_research.contracts.market import normalize_market
 from investment_research.data.acquisition.us.regime_features import (
     build_regime_feature_frame,
 )
-from investment_research.data.model_integrity import (
+from investment_research.analysis.model_integrity import (
     ModelSafetyPolicy,
     RuntimeModelSafety,
     assess_runtime_model_frame,

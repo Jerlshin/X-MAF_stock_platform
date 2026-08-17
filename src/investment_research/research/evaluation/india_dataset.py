@@ -27,8 +27,10 @@ try:
         BhavcopyPriceStore,
         PITMembershipStore,
     )
-    from investment_research.research.models.lambdamart_common import (
+    from investment_research.research.models.lambdamart_common import (  # noqa: F401
         infer_feature_columns,
+        # Imported to fail the availability probe below if it is missing, not to
+        # be called here.
         validate_query_integrity,
     )
     from investment_research.research.models.train_lambdamart_walk_forward import (
@@ -46,7 +48,6 @@ except ModuleNotFoundError:
     )
     from investment_research.research.models.lambdamart_common import (
         infer_feature_columns,
-        validate_query_integrity,
     )
     from investment_research.research.models.train_lambdamart_walk_forward import (
         build_walk_forward_folds,

@@ -1,5 +1,5 @@
 """
-Centralized Ingestion Data Layer — universal validation contract for X-MAF.
+Centralized ingestion data layer — the universal evidence validation contract.
 
 This module is the single source of truth for the shape of every record that
 enters the state machine. Every source adapter under ``src/connectors/feeders/``

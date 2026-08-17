@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List
 
-from investment_research.data.reference.aliases import CompanyAliasStore
+from investment_research.data.evidence.aliases import CompanyAliasStore
 from investment_research.data.evidence.domain_policy import DomainPolicy
 from investment_research.data.evidence.planner import NewsQueryPlanner
 from investment_research.data.evidence.store import (

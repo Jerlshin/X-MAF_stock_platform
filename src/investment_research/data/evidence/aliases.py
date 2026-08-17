@@ -1,4 +1,16 @@
-"""Persistent company-name aliases used for EXA queries and entity filtering."""
+"""Persistent company-name aliases used for EXA queries and entity filtering.
+
+This is a store, not reference data. `CompanyAliasStore` writes to the *same
+SQLite file as the news store* — every caller constructs it as
+`CompanyAliasStore(news_store.path)` — and `build_default_aliases` fetches the
+NSE constituent list over the network. Living under `data/reference/` made that
+package the only one there that opened a socket or a database, and inverted the
+data plane: a reference module imported an acquisition provider.
+
+`data/reference/` is now pure, bundled, side-effect-free vocabulary, which
+`tests/test_architecture_boundaries.py` enforces by treating it as an I/O-free
+layer.
+"""
 
 from __future__ import annotations
 
@@ -8,11 +20,16 @@ import re
 import sqlite3
 import threading
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping
 
+from investment_research.contracts.market import (
+    market_for_ticker,
+    normalize_ticker_for_market,
+)
+from investment_research.platform.time import utc_now
 from investment_research.data.reference.company_names import COMPANY_NAME_OVERRIDES
 from investment_research.data.acquisition.india.universe_metadata import (
     load_india_universe_metadata,
@@ -48,10 +65,6 @@ _SPACE_RE = re.compile(r"\s+")
 _NON_WORD_RE = re.compile(r"[^a-z0-9]+")
 
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def normalize_entity_text(value: Any) -> str:
     """Normalize names without permitting substring-only entity matches."""
 
@@ -69,22 +82,17 @@ def strip_legal_suffixes(value: Any) -> str:
 
 
 def normalize_ticker(value: Any, market: str | None = None) -> str:
+    """Alias-store key: an upper-cased symbol carrying its exchange suffix.
+
+    Unlike `contracts.market.normalize_ticker_for_market` this refuses an empty
+    ticker instead of returning one, because an empty alias key would collide
+    every company onto one row. The suffix rule itself is the shared one.
+    """
+
     ticker = str(value or "").strip().upper()
     if not ticker:
         raise ValueError("ticker must not be empty")
-    normalized_market = str(market or "").strip().upper()
-    if normalized_market in {"IN", "INDIA", "NSE", "BSE"} and "." not in ticker:
-        ticker = f"{ticker}.NS"
-    return ticker
-
-
-def market_for_ticker(ticker: str, market: str | None = None) -> str:
-    explicit = str(market or "").strip().upper()
-    if explicit in {"IN", "INDIA", "NSE", "BSE"}:
-        return "INDIA"
-    if explicit in {"US", "USA"}:
-        return "US"
-    return "INDIA" if str(ticker).upper().endswith((".NS", ".BO")) else "US"
+    return normalize_ticker_for_market(ticker, market_for_ticker(ticker, market))
 
 
 def _grade_alias(value: str) -> str:

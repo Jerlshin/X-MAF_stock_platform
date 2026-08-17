@@ -102,10 +102,9 @@ if __package__ in (None, ""):
 
 from investment_research.data.reference.sector_fallbacks import resolve_us_sector
 from investment_research.data.reference.india_sectors import (
-    INDIA_SECTOR_ALIASES,
     canonicalize_india_sector,
 )
-from investment_research.data.snapshots.factor_definitions import derive_statement_factors
+from investment_research.contracts.factor_definitions import derive_statement_factors
 from investment_research.data.reference.ticker_maintenance import normalize_us_ticker_universe
 from investment_research.research.datasets.india_bhavcopy_stores import (
     BenchmarkStore,

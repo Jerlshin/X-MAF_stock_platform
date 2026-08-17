@@ -17,7 +17,8 @@ from investment_research.contracts.ownership import (
     InsiderTransaction,
     OwnershipSnapshot,
 )
-from investment_research.analysis.ownership.signals import OwnershipRiskOverlay, build_ownership_overlay
+from investment_research.analysis.ownership.signals import build_ownership_overlay
+from investment_research.contracts.ownership import OwnershipRiskOverlay
 from investment_research.data.ownership.store import OwnershipStore
 from investment_research.data.ownership.us.sec_edgar import (
     parse_13f_information_table,

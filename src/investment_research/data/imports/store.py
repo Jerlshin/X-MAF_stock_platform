@@ -11,22 +11,22 @@ import re
 import sqlite3
 import threading
 from dataclasses import dataclass, replace
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Mapping
 
-from investment_research.scoring.dimensions import (
+from investment_research.contracts.fundamentals import (
     CORE_FIELDS,
     MAX_CORE_MISSING_RATIO,
     MIN_ANNUAL_REVENUE_POINTS,
+    FundamentalSnapshot,
 )
-from investment_research.data.snapshots.interim_overlay import (
+from investment_research.contracts.periods import (
     BASIS_OPERATOR_IMPORT,
     SOURCE_OPERATOR_IMPORT,
     TIER_OPERATOR_IMPORT,
 )
-from investment_research.contracts.fundamentals import FundamentalSnapshot
-from investment_research.analysis.ownership.signals import OwnershipRiskOverlay
+from investment_research.contracts.ownership import OwnershipRiskOverlay
 from investment_research.platform.paths import CACHE_ROOT
 
 

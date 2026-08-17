@@ -85,7 +85,6 @@ pythonpath = ["src", "."]
 line-length = 100
 target-version = "py310"
 src = ["src", "tests", "scripts"]
-extend-exclude = ["src/investment_research/xmaf/state_machine/nodes/sentiment_node/prompts"]
 
 [tool.ruff.lint]
 # F = pyflakes. F821 (undefined name) is the rule that matters most during a
@@ -99,13 +98,19 @@ extend-exclude = ["src/investment_research/xmaf/state_machine/nodes/sentiment_no
 # restructure completes, together with the formatter decision.
 select = ["F"]
 ignore = [
-    # Re-export shims introduced by the migration intentionally import names
-    # they do not use; each is removed when its phase closes.
-    "F401",
-    # Pre-existing, unrelated to the restructure. Fix as separate cleanup.
+    # Unused local variables. Seven remain, six of them intermediate values
+    # inside the offline dataset builder and one in a PDF layout routine. They
+    # are dead weight rather than defects, and removing them touches code that
+    # no runtime path executes, so they are left for a research-side cleanup.
     "F841",
-    "F402",
 ]
+# F401 was ignored throughout the restructure because 110 forwarding shims
+# deliberately imported names they did not use. All 110 are gone, so the
+# exemption had outlived its reason while 59 genuinely stale imports
+# accumulated behind it — exactly the drift the restructure was meant to end.
+# It is enforced now; the handful of deliberate re-exports carry `# noqa: F401`
+# with the reason, and `pipeline/graph.py` declares its node functions in
+# `__all__` because they are resolved by name at call time.
 
 [tool.ruff.lint.isort]
 known-first-party = ["investment_research", "tests"]

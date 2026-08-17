@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any, Dict, Iterable, List, Tuple
 
-from investment_research.scoring.dimensions import LOWER_IS_BETTER_METRICS
-from investment_research.reporting.metric_names import METRIC_DISPLAY_NAMES
+from investment_research.platform.time import utc_now
+from investment_research.analysis.fundamental.dimensions import LOWER_IS_BETTER_METRICS
+from investment_research.contracts.metric_names import METRIC_DISPLAY_NAMES
 from investment_research.contracts.fundamentals import EvidencePoint, FundamentalAgentOutput
 
 MODEL_OUTPUT_FIELDS = (
@@ -135,7 +135,13 @@ def _evidence(row: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def build_outputs(scored_rows: Iterable[Dict[str, Any]]) -> List[FundamentalAgentOutput]:
     outputs = []
-    timestamp = datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    # `utcnow()` is deprecated and returns a naive datetime; this is the one
+    # clock read left in `analysis/` that did not go through platform/time.
+    # `tzinfo=None` is dropped deliberately so the rendered string keeps its
+    # exact `...T00:00:00Z` spelling — it is stored in
+    # `FundamentalAgentOutput.timestamp` and therefore inside every manifest
+    # bundle, so a `+00:00` suffix here would change stored bytes.
+    timestamp = utc_now().replace(microsecond=0, tzinfo=None).isoformat() + "Z"
     for row in scored_rows:
         model_fields = {field: row.get(field) for field in MODEL_OUTPUT_FIELDS}
         outputs.append(

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 from investment_research.platform.paths import RUNTIME_MANIFEST_ROOT
 
@@ -103,6 +103,41 @@ def frame_to_payload(frame: Any | None) -> dict[str, Any] | None:
     }
 
 
+#: Key under which `load_manifest` passes the bundle sub-object exactly as it
+#: was read from disk into pydantic's validation context.
+STORED_BUNDLE_CONTEXT_KEY = "stored_bundle_payload"
+
+
+def _assert_bundle_digest(bundle: BaseModel, expected: str, info: ValidationInfo) -> None:
+    """Check a bundle against its recorded digest, hashing the bytes on disk.
+
+    `bundle_digest` is written as the digest of the bundle **as serialised at
+    the time of the run**. Re-deriving it from the parsed model instead hashes
+    a different object whenever the schema has since gained a field: pydantic
+    fills the new field with its default, that default lands in the dump, and
+    the digest can never match again. `ScoringInputBundleV2` gained
+    `price_frames`, `benchmark_price_frame`, `company_profiles`, and three
+    `enable_*` flags without a schema-version bump, which permanently locked
+    out every v2.0 manifest written before that change — including one in the
+    committed replay corpus.
+
+    Hashing the stored payload fixes that and is the stronger check of the two:
+    it verifies the bytes a reader actually loaded rather than a reconstruction
+    of them. It is also digest-neutral for anything written from here on, since
+    a freshly built manifest serialises every field it declares — so no schema
+    version changes and no new manifest's digest moves.
+
+    The context is absent when a manifest is constructed in memory (the build
+    path), where the model *is* the authority; there the full dump is used.
+    """
+
+    stored = (info.context or {}).get(STORED_BUNDLE_CONTEXT_KEY)
+    payload = stored if isinstance(stored, dict) else bundle.model_dump(mode="json")
+    actual = content_digest(payload)
+    if actual != expected:
+        raise ValueError(f"manifest bundle digest mismatch: expected {expected}, got {actual}")
+
+
 class ScoringInputBundleV1(BaseModel):
     """All raw and expensive derived evidence required for offline replay."""
 
@@ -157,12 +192,8 @@ class RunManifestV1(BaseModel):
     bundle: ScoringInputBundleV1
 
     @model_validator(mode="after")
-    def _verify_bundle_digest(self) -> "RunManifestV1":
-        actual = content_digest(self.bundle.model_dump(mode="json"))
-        if actual != self.bundle_digest:
-            raise ValueError(
-                f"manifest bundle digest mismatch: expected {self.bundle_digest}, got {actual}"
-            )
+    def _verify_bundle_digest(self, info: ValidationInfo) -> "RunManifestV1":
+        _assert_bundle_digest(self.bundle, self.bundle_digest, info)
         return self
 
 
@@ -190,12 +221,8 @@ class RunManifestV2(BaseModel):
     bundle: ScoringInputBundleV2
 
     @model_validator(mode="after")
-    def _verify_bundle_digest(self) -> "RunManifestV2":
-        actual = content_digest(self.bundle.model_dump(mode="json"))
-        if actual != self.bundle_digest:
-            raise ValueError(
-                f"manifest bundle digest mismatch: expected {self.bundle_digest}, got {actual}"
-            )
+    def _verify_bundle_digest(self, info: ValidationInfo) -> "RunManifestV2":
+        _assert_bundle_digest(self.bundle, self.bundle_digest, info)
         return self
 
 
@@ -420,8 +447,11 @@ def save_manifest(
 
 def load_manifest(path: str | Path) -> RunManifestV1 | RunManifestV2:
     payload = json.loads(Path(path).expanduser().resolve().read_text(encoding="utf-8"))
+    # The bundle as stored is what `bundle_digest` was computed over, so it is
+    # what the digest must be checked against. See `_assert_bundle_digest`.
+    context = {STORED_BUNDLE_CONTEXT_KEY: payload.get("bundle")}
     if str(payload.get("schema_version") or "1.0") == "1.0":
-        return RunManifestV1.model_validate(payload)
-    return RunManifestV2.model_validate(payload)
+        return RunManifestV1.model_validate(payload, context=context)
+    return RunManifestV2.model_validate(payload, context=context)
 
 

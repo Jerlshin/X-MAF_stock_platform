@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Mapping
 
 import pandas as pd
 
@@ -16,6 +16,16 @@ from investment_research.analysis.ownership.model_features import (
     INDIA_OWNERSHIP_MODEL_FEATURES,
     OWNERSHIP_MODEL_FEATURES,
     US_OWNERSHIP_MODEL_FEATURES,
+)
+
+# Imported rather than re-declared. This module writes the promotion evidence
+# that `artifact_promotion` verifies on every model load, and both name the
+# market in it. A byte-identical copy lived here until the 2026-08-17 audit; if
+# the two spellings ever drifted, training would stamp a market string the
+# runtime gate resolves differently, and the mismatch would surface as a
+# withheld model rather than as an error pointing at its cause.
+from investment_research.analysis.fundamental.artifact_promotion import (
+    normalize_phase_market,
 )
 
 
@@ -157,15 +167,6 @@ PHASE6_MARKET_OWNERSHIP_EXTENSION_FAMILIES: dict[str, dict[str, tuple[str, ...]]
 
 def _dedupe(values):
     return tuple(dict.fromkeys(str(value) for value in values))
-
-
-def normalize_phase_market(market: str) -> str:
-    value = str(market or "").strip().upper()
-    if value in {"IN", "INDIA", "NSE"}:
-        return "INDIA"
-    if value in {"US", "USA", "UNITED_STATES", "UNITED STATES"}:
-        return "US"
-    raise ValueError(f"Unsupported phase-feature market: {market!r}")
 
 
 def _family_columns(families: Mapping[str, tuple[str, ...]]) -> tuple[str, ...]:

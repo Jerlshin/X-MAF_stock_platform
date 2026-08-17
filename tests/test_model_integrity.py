@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from investment_research.data.model_integrity import (
+from investment_research.analysis.model_integrity import (
     assess_runtime_model_frame,
     audit_model_panel,
     load_model_safety_policy,

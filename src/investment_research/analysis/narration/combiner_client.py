@@ -8,7 +8,6 @@ import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Protocol
 
 
 DEFAULT_OLLAMA_MODEL = "llama3.1"
@@ -25,7 +24,6 @@ PREFERRED_OLLAMA_MODELS = (
 
 
 # The protocol is a cross-layer contract; the implementations below satisfy it.
-from investment_research.contracts.narration import ExplanationClient
 
 
 def choose_ollama_model(available_models: list[str] | None = None, requested_model: str | None = None) -> str:

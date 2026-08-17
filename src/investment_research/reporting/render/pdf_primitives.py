@@ -17,10 +17,11 @@ and can fall back to the Markdown report.
 
 from __future__ import annotations
 
+from investment_research.platform.records import field_of
 import io
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 __all__ = ["ReportDependencyError", "render_pdf_report", "horizon_price_window_days"]
 
@@ -32,12 +33,6 @@ class ReportDependencyError(RuntimeError):
 # --------------------------------------------------------------------------- helpers
 
 
-def _object_field(payload: Any, field: str, default: Any = None) -> Any:
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(field, default)
-    return getattr(payload, field, default)
 
 
 def _as_float(value: Any) -> Optional[float]:
@@ -180,14 +175,14 @@ def _chart_score_overview(recommendations: List[Any], outputs_by_ticker: Dict[st
     tickers, combined, fundamental = [], [], []
     ordered = sorted(
         recommendations,
-        key=lambda rec: _as_float(_object_field(rec, "combined_score", 0.0)) or 0.0,
+        key=lambda rec: _as_float(field_of(rec, "combined_score", 0.0)) or 0.0,
     )
     for rec in ordered:
-        ticker = str(_object_field(rec, "ticker", ""))
+        ticker = str(field_of(rec, "ticker", ""))
         tickers.append(ticker)
-        combined.append(_as_float(_object_field(rec, "combined_score", 0.0)) or 0.0)
+        combined.append(_as_float(field_of(rec, "combined_score", 0.0)) or 0.0)
         output = outputs_by_ticker.get(ticker)
-        fundamental.append(_as_float(_object_field(output, "alpha_score", 0.0)) or 0.0)
+        fundamental.append(_as_float(field_of(output, "alpha_score", 0.0)) or 0.0)
     fig, ax = plt.subplots(figsize=(7.0, 0.5 + 0.55 * len(tickers)))
     positions = range(len(tickers))
     ax.barh([p + 0.2 for p in positions], combined, height=0.38, color=_PALETTE[0], label="Combined score")
@@ -302,12 +297,12 @@ def _chart_balance_sheet(derived: Dict[str, Any], ticker: str, currency: str) ->
 
 
 def _chart_score_composition(output: Any, ticker: str) -> Optional[io.BytesIO]:
-    contributions = list(_object_field(output, "top_drivers", []) or [])
+    contributions = list(field_of(output, "top_drivers", []) or [])
     pillars = [
-        ("Quality", _as_float(_object_field(output, "raw_quality_score"))),
-        ("Growth", _as_float(_object_field(output, "raw_growth_score"))),
-        ("Safety", _as_float(_object_field(output, "raw_safety_score"))),
-        ("Valuation", _as_float(_object_field(output, "raw_valuation_score"))),
+        ("Quality", _as_float(field_of(output, "raw_quality_score"))),
+        ("Growth", _as_float(field_of(output, "raw_growth_score"))),
+        ("Safety", _as_float(field_of(output, "raw_safety_score"))),
+        ("Valuation", _as_float(field_of(output, "raw_valuation_score"))),
     ]
     pillars = [(name, value) for name, value in pillars if value is not None]
     if not pillars and not contributions:
@@ -341,10 +336,10 @@ def _chart_score_composition(output: Any, ticker: str) -> Optional[io.BytesIO]:
 
 def _chart_ownership(overlay: Any, ticker: str) -> Optional[io.BytesIO]:
     slices = [
-        ("Promoter", _as_float(_object_field(overlay, "promoter_pct"))),
-        ("FII", _as_float(_object_field(overlay, "fii_pct"))),
-        ("DII", _as_float(_object_field(overlay, "dii_pct"))),
-        ("Public / other", _as_float(_object_field(overlay, "public_pct"))),
+        ("Promoter", _as_float(field_of(overlay, "promoter_pct"))),
+        ("FII", _as_float(field_of(overlay, "fii_pct"))),
+        ("DII", _as_float(field_of(overlay, "dii_pct"))),
+        ("Public / other", _as_float(field_of(overlay, "public_pct"))),
     ]
     slices = [(name, value) for name, value in slices if value is not None and value > 0]
     if len(slices) < 2:
@@ -366,12 +361,12 @@ def _chart_ownership(overlay: Any, ticker: str) -> Optional[io.BytesIO]:
 
 
 def _chart_sentiment(output: Any, ticker: str) -> Optional[io.BytesIO]:
-    modalities = _object_field(output, "modalities", {}) or {}
+    modalities = field_of(output, "modalities", {}) or {}
     rows = []
     for name in ("news", "social", "transcript"):
-        metric = _object_field(modalities, name) or _object_field(output, f"{name}_sentiment")
-        score = _as_float(_object_field(metric, "score"))
-        samples = _as_float(_object_field(metric, "sample_size"))
+        metric = field_of(modalities, name) or field_of(output, f"{name}_sentiment")
+        score = _as_float(field_of(metric, "score"))
+        samples = _as_float(field_of(metric, "sample_size"))
         if score is not None and (samples is None or samples > 0):
             rows.append((name.title(), score, int(samples or 0)))
     if not rows:
@@ -589,12 +584,12 @@ def _render_legacy_pdf_report(
 
     # ------------------------------------------------------------------ data
     outputs = list(state.get("fundamental_outputs", []))
-    outputs_by_ticker = {str(_object_field(o, "ticker", "")): o for o in outputs}
+    outputs_by_ticker = {str(field_of(o, "ticker", "")): o for o in outputs}
     snapshots_by_ticker = {
-        str(_object_field(s, "ticker", "")): s for s in state.get("fundamental_snapshots", [])
+        str(field_of(s, "ticker", "")): s for s in state.get("fundamental_snapshots", [])
     }
     recommendations = list(state.get("combined_recommendations", []))
-    recs_by_ticker = {str(_object_field(r, "ticker", "")): r for r in recommendations}
+    recs_by_ticker = {str(field_of(r, "ticker", "")): r for r in recommendations}
     sentiment_outputs = state.get("sentiment_outputs", {}) or {}
     text_corpus = state.get("text_corpus_stream", {}) or {}
     ownership_overlays = state.get("ownership_overlays", {}) or {}
@@ -605,7 +600,7 @@ def _render_legacy_pdf_report(
     news_digest = state.get("news_digest", {}) or {}
     horizon = str(state.get("horizon", ""))
     has_model_signal = any(
-        _object_field(output, "model_ensemble_rank") is not None
+        field_of(output, "model_ensemble_rank") is not None
         for output in outputs
     )
     view_label = "Model view" if has_model_signal else "Rule-based view"
@@ -615,7 +610,7 @@ def _render_legacy_pdf_report(
     tickers = [str(t) for t in state.get("tickers", [])] or sorted(outputs_by_ticker)
     ordered_tickers = sorted(
         tickers,
-        key=lambda t: -(_as_float(_object_field(recs_by_ticker.get(t), "combined_score")) or -1e9),
+        key=lambda t: -(_as_float(field_of(recs_by_ticker.get(t), "combined_score")) or -1e9),
     )
 
     story: List[Any] = []
@@ -676,19 +671,19 @@ def _render_legacy_pdf_report(
             rows.append(
                 [
                     ticker,
-                    _fmt_num(_object_field(rec, "combined_score"), 1),
-                    _fmt_num(_object_field(output, "alpha_score"), 1),
-                    _fmt_num(_object_field(sentiment, "composite_score"), 2)
+                    _fmt_num(field_of(rec, "combined_score"), 1),
+                    _fmt_num(field_of(output, "alpha_score"), 1),
+                    _fmt_num(field_of(sentiment, "composite_score"), 2)
                     if sentiment is not None
                     else "—",
                     str(
-                        _object_field(
-                            _object_field(rec, "confidence_assessment"),
+                        field_of(
+                            field_of(rec, "confidence_assessment"),
                             "label",
-                            _object_field(rec, "adjusted_confidence", "—"),
+                            field_of(rec, "adjusted_confidence", "—"),
                         )
                     ),
-                    str(_object_field(rec, "published_label", _object_field(rec, "final_label", "—"))),
+                    str(field_of(rec, "published_label", field_of(rec, "final_label", "—"))),
                 ]
             )
         story.append(
@@ -712,23 +707,23 @@ def _render_legacy_pdf_report(
             make_table(
                 ["Overall", "Equity trend", "Volatility", "Rates", "Macro growth", "Sub-regime coverage"],
                 [[
-                    str(_object_field(regime_output, "overall_regime", "UNKNOWN")),
-                    str(_object_field(regime_output, "equity_trend_regime", "UNKNOWN")),
-                    str(_object_field(regime_output, "volatility_regime", "UNKNOWN")),
-                    str(_object_field(regime_output, "rate_regime", "UNKNOWN")),
-                    str(_object_field(regime_output, "macro_growth_regime", "UNKNOWN")),
+                    str(field_of(regime_output, "overall_regime", "UNKNOWN")),
+                    str(field_of(regime_output, "equity_trend_regime", "UNKNOWN")),
+                    str(field_of(regime_output, "volatility_regime", "UNKNOWN")),
+                    str(field_of(regime_output, "rate_regime", "UNKNOWN")),
+                    str(field_of(regime_output, "macro_growth_regime", "UNKNOWN")),
                     _fmt_num(
-                        _object_field(
+                        field_of(
                             regime_output,
                             "subregime_coverage",
-                            _object_field(regime_output, "confidence"),
+                            field_of(regime_output, "confidence"),
                         ),
                         2,
                     ),
                 ]],
             )
         )
-        drivers = list(_object_field(regime_output, "drivers", []) or [])
+        drivers = list(field_of(regime_output, "drivers", []) or [])
         for driver in drivers:
             story.append(Paragraph(f"• {driver}", small))
     else:
@@ -753,20 +748,20 @@ def _render_legacy_pdf_report(
         rec = recs_by_ticker.get(ticker)
         sentiment = sentiment_outputs.get(ticker)
         overlay = ownership_overlays.get(ticker)
-        derived = dict(_object_field(snapshot, "derived_metrics", {}) or {})
-        currency = str(_object_field(output, "currency", "") or _object_field(snapshot, "currency", ""))
+        derived = dict(field_of(snapshot, "derived_metrics", {}) or {})
+        currency = str(field_of(output, "currency", "") or field_of(snapshot, "currency", ""))
         references: List[Tuple[str, str, str, str]] = []  # (source, title, date, url)
 
         story.append(PageBreak())
-        sector = str(_object_field(snapshot, "sector", "") or "—")
-        industry = str(_object_field(snapshot, "industry", "") or "—")
+        sector = str(field_of(snapshot, "sector", "") or "—")
+        industry = str(field_of(snapshot, "industry", "") or "—")
         story.append(Paragraph(f"{ticker}", h1))
         story.append(
             Paragraph(
                 f"Sector: {sector} &nbsp;|&nbsp; Industry: {industry} &nbsp;|&nbsp; "
-                f"Peer universe: {_object_field(output, 'peer_group_type', 'unknown')}:"
-                f"{_object_field(output, 'peer_group_label', 'unknown')} "
-                f"(n={_object_field(output, 'peer_count', 0)})",
+                f"Peer universe: {field_of(output, 'peer_group_type', 'unknown')}:"
+                f"{field_of(output, 'peer_group_label', 'unknown')} "
+                f"(n={field_of(output, 'peer_count', 0)})",
                 small,
             )
         )
@@ -774,20 +769,20 @@ def _render_legacy_pdf_report(
         story.append(Spacer(1, 2 * mm))
 
         # score summary
-        statement_age = _object_field(output, "annual_statement_age_days")
+        statement_age = field_of(output, "annual_statement_age_days")
         summary_rows = [[
-            _fmt_num(_object_field(rec, "combined_score"), 1),
-            _fmt_num(_object_field(output, "alpha_score"), 1),
-            _fmt_num(_object_field(sentiment, "composite_score"), 2) if sentiment is not None else "—",
+            _fmt_num(field_of(rec, "combined_score"), 1),
+            _fmt_num(field_of(output, "alpha_score"), 1),
+            _fmt_num(field_of(sentiment, "composite_score"), 2) if sentiment is not None else "—",
             str(
-                _object_field(
-                    _object_field(rec, "confidence_assessment"),
+                field_of(
+                    field_of(rec, "confidence_assessment"),
                     "label",
-                    _object_field(rec, "adjusted_confidence", "—"),
+                    field_of(rec, "adjusted_confidence", "—"),
                 )
             ),
-            str(_object_field(rec, "raw_label", _object_field(rec, "final_label", "—"))),
-            str(_object_field(rec, "published_label", _object_field(rec, "final_label", "—"))),
+            str(field_of(rec, "raw_label", field_of(rec, "final_label", "—"))),
+            str(field_of(rec, "published_label", field_of(rec, "final_label", "—"))),
         ]]
         story.append(
             make_table(
@@ -795,18 +790,18 @@ def _render_legacy_pdf_report(
                 summary_rows,
             )
         )
-        source_version = _object_field(snapshot, "source_version", "yfinance")
-        statement_basis = str(_object_field(output, "statement_basis", "audited_annual"))
-        effective_age = _object_field(output, "effective_statement_age_days")
+        source_version = field_of(snapshot, "source_version", "yfinance")
+        statement_basis = str(field_of(output, "statement_basis", "audited_annual"))
+        effective_age = field_of(output, "effective_statement_age_days")
         if statement_basis == "unaudited_interim_ttm":
-            effective_period = _object_field(output, "effective_period_end", "—")
+            effective_period = field_of(output, "effective_period_end", "—")
             provenance = (
                 f"Fundamental facts below come from {source_version} quarterly statements, "
                 f"combined into a trailing-twelve-month view to the quarter ending {effective_period}"
             )
             if effective_age is not None:
                 provenance += f" ({effective_age} days old at report date)"
-            annual_period = _object_field(output, "fiscal_period_end", "—")
+            annual_period = field_of(output, "fiscal_period_end", "—")
             provenance += (
                 f". This company's latest annual filing (period end {annual_period}"
                 + (f", {statement_age} days old" if statement_age is not None else "")
@@ -817,7 +812,7 @@ def _render_legacy_pdf_report(
         else:
             provenance = (
                 f"Fundamental facts below come from {source_version} "
-                f"annual statements, fiscal period end {_object_field(output, 'fiscal_period_end', '—')}"
+                f"annual statements, fiscal period end {field_of(output, 'fiscal_period_end', '—')}"
             )
             if statement_age is not None:
                 provenance += f" ({statement_age} days old at report date)"
@@ -825,19 +820,19 @@ def _render_legacy_pdf_report(
 
         # why this score — factor evidence
         story.append(Paragraph("Why this score — factor evidence vs peers", h2))
-        evidence = list(_object_field(output, "evidence", []) or [])
+        evidence = list(field_of(output, "evidence", []) or [])
         if evidence:
             rows = []
             for point in evidence:
-                impact = str(_object_field(point, "impact", ""))
+                impact = str(field_of(point, "impact", ""))
                 impact_text = "▲ supports score" if impact == "positive" else "▼ drags score"
                 rows.append(
                     [
-                        str(_object_field(point, "metric", "")),
-                        _fmt_num(_object_field(point, "value")),
-                        _fmt_num(_object_field(point, "peer_median")),
+                        str(field_of(point, "metric", "")),
+                        _fmt_num(field_of(point, "value")),
+                        _fmt_num(field_of(point, "peer_median")),
                         impact_text,
-                        str(_object_field(point, "note", "")),
+                        str(field_of(point, "note", "")),
                     ]
                 )
             story.append(
@@ -861,14 +856,14 @@ def _render_legacy_pdf_report(
             story.append(Spacer(1, 2 * mm))
             story.append(composition_chart)
 
-        red_flags = list(_object_field(output, "red_flags", []) or [])
+        red_flags = list(field_of(output, "red_flags", []) or [])
         if red_flags:
             story.append(Paragraph("Red flags identified", h3))
             for flag in red_flags:
                 story.append(Paragraph(f"• {flag}", body))
 
         # key metrics
-        key_metrics = dict(_object_field(output, "key_metrics", {}) or {})
+        key_metrics = dict(field_of(output, "key_metrics", {}) or {})
         metric_items = [
             (KEY_METRIC_LABELS.get(name, (name, ""))[0], _format_metric(name, value))
             for name, value in key_metrics.items()
@@ -933,12 +928,12 @@ def _render_legacy_pdf_report(
                 story.append(ownership_chart)
             if overlay is not None:
                 detail_rows = [[
-                    str(_object_field(overlay, "latest_filing_date", None) or "—"),
-                    _fmt_num(_object_field(overlay, "promoter_pct"), 2, "%"),
-                    _fmt_num(_object_field(overlay, "promoter_pledge_pct"), 2, "%"),
-                    _fmt_num(_object_field(overlay, "promoter_holding_change_qoq"), 2, " pp"),
-                    _fmt_money(_object_field(overlay, "net_bulk_deal_flow_30d"), currency),
-                    _fmt_money(_object_field(overlay, "insider_net_buy_90d"), currency),
+                    str(field_of(overlay, "latest_filing_date", None) or "—"),
+                    _fmt_num(field_of(overlay, "promoter_pct"), 2, "%"),
+                    _fmt_num(field_of(overlay, "promoter_pledge_pct"), 2, "%"),
+                    _fmt_num(field_of(overlay, "promoter_holding_change_qoq"), 2, " pp"),
+                    _fmt_money(field_of(overlay, "net_bulk_deal_flow_30d"), currency),
+                    _fmt_money(field_of(overlay, "insider_net_buy_90d"), currency),
                 ]]
                 story.append(
                     make_table(
@@ -981,17 +976,17 @@ def _render_legacy_pdf_report(
         else:
             story.append(Paragraph("Sentiment evidence and sources", h2))
         if sentiment is not None:
-            narrative = _object_field(sentiment, "narrative")
+            narrative = field_of(sentiment, "narrative")
             driver_claims: List[str] = []
             if narrative is not None:
-                for driver in _object_field(narrative, "drivers", []) or []:
-                    claim = str(_object_field(driver, "claim", "")).strip()
+                for driver in field_of(narrative, "drivers", []) or []:
+                    claim = str(field_of(driver, "claim", "")).strip()
                     if claim:
                         driver_claims.append(claim)
             if not driver_claims:
                 driver_claims = [
                     str(item)
-                    for item in (_object_field(sentiment, "interpretability_drivers", []) or [])
+                    for item in (field_of(sentiment, "interpretability_drivers", []) or [])
                 ]
             if driver_claims:
                 story.append(Paragraph("What drove the sentiment score", h3))
@@ -1004,15 +999,15 @@ def _render_legacy_pdf_report(
                 rows = []
                 for payload in payloads:
                     source = str(
-                        _object_field(payload, "source_name", None)
-                        or _object_field(payload, "source", "unknown")
+                        field_of(payload, "source_name", None)
+                        or field_of(payload, "source", "unknown")
                     )
                     title = str(
-                        _object_field(payload, "title", None)
-                        or _object_field(payload, "headline", "Untitled")
+                        field_of(payload, "title", None)
+                        or field_of(payload, "headline", "Untitled")
                     )
-                    url = str(_object_field(payload, "canonical_url", "") or "")
-                    published = str(_object_field(payload, "published_at", "") or "")[:10]
+                    url = str(field_of(payload, "canonical_url", "") or "")
+                    published = str(field_of(payload, "published_at", "") or "")[:10]
                     references.append((source, title, published, url))
                     marker = len(references)
                     rows.append([f"[{marker}]", source, published, title])
@@ -1039,11 +1034,11 @@ def _render_legacy_pdf_report(
         # recent company developments (news digest — context, not scored)
         digest = news_digest.get(ticker)
         story.append(Paragraph("Recent Company Developments", h2))
-        if digest is not None and _object_field(digest, "has_items"):
-            article_count = _object_field(digest, "article_count", 0)
-            source_count = _object_field(digest, "source_count", 0)
-            date_range = _object_field(digest, "date_range", "") or "recent window"
-            window_days = _object_field(digest, "window_days", 0)
+        if digest is not None and field_of(digest, "has_items"):
+            article_count = field_of(digest, "article_count", 0)
+            source_count = field_of(digest, "source_count", 0)
+            date_range = field_of(digest, "date_range", "") or "recent window"
+            window_days = field_of(digest, "window_days", 0)
             story.append(
                 Paragraph(
                     f"Context only — not used in scoring. {article_count} tracked article(s) "
@@ -1053,25 +1048,25 @@ def _render_legacy_pdf_report(
                 )
             )
             current_category = None
-            for item in _object_field(digest, "items", []) or []:
-                category_label = _object_field(item, "category_label", "")
+            for item in field_of(digest, "items", []) or []:
+                category_label = field_of(item, "category_label", "")
                 if category_label != current_category:
                     current_category = category_label
                     story.append(Paragraph(category_label, h3))
                 marker = len(references) + 1
                 references.append(
                     (
-                        str(_object_field(item, "source", "")),
-                        str(_object_field(item, "headline", "")),
-                        str(_object_field(item, "published_date", "")),
-                        str(_object_field(item, "url", "")),
+                        str(field_of(item, "source", "")),
+                        str(field_of(item, "headline", "")),
+                        str(field_of(item, "published_date", "")),
+                        str(field_of(item, "url", "")),
                     )
                 )
-                tag = "summary" if _object_field(item, "is_summary") else "excerpt"
-                headline = str(_object_field(item, "headline", ""))
-                excerpt = str(_object_field(item, "excerpt", ""))
-                source = str(_object_field(item, "source", ""))
-                published = str(_object_field(item, "published_date", ""))
+                tag = "summary" if field_of(item, "is_summary") else "excerpt"
+                headline = str(field_of(item, "headline", ""))
+                excerpt = str(field_of(item, "excerpt", ""))
+                source = str(field_of(item, "source", ""))
+                published = str(field_of(item, "published_date", ""))
                 story.append(
                     Paragraph(
                         f"<b>{headline}</b> "
@@ -1080,7 +1075,7 @@ def _render_legacy_pdf_report(
                     )
                 )
                 story.append(Paragraph(f"<i>{tag}:</i> {excerpt}", small))
-        elif digest is not None and _object_field(digest, "status") == "unavailable":
+        elif digest is not None and field_of(digest, "status") == "unavailable":
             story.append(
                 Paragraph(
                     "The news store was not available for this run, so recent developments "
@@ -1100,16 +1095,16 @@ def _render_legacy_pdf_report(
         # combiner reasoning
         if rec is not None:
             story.append(Paragraph("How the combined score was assembled", h2))
-            contributions = list(_object_field(rec, "score_contributions", []) or [])
+            contributions = list(field_of(rec, "score_contributions", []) or [])
             if contributions:
                 story.append(
                     make_table(
                         ["Component", "Points", "Reason"],
                         [
                             [
-                                str(_object_field(item, "key", "")),
-                                _fmt_num(_object_field(item, "points"), 2),
-                                str(_object_field(item, "reason", "")),
+                                str(field_of(item, "key", "")),
+                                _fmt_num(field_of(item, "points"), 2),
+                                str(field_of(item, "reason", "")),
                             ]
                             for item in contributions
                         ],
@@ -1117,54 +1112,54 @@ def _render_legacy_pdf_report(
                     )
                 )
                 reconciled = sum(
-                    _as_float(_object_field(item, "points")) or 0.0
+                    _as_float(field_of(item, "points")) or 0.0
                     for item in contributions
                 )
                 story.append(
                     Paragraph(
                         f"Waterfall reconciliation: {reconciled:.2f} points; "
-                        f"published combined score {_fmt_num(_object_field(rec, 'combined_score'), 2)}.",
+                        f"published combined score {_fmt_num(field_of(rec, 'combined_score'), 2)}.",
                         small,
                     )
                 )
-            for modifier in _object_field(rec, "modifiers", []) or []:
+            for modifier in field_of(rec, "modifiers", []) or []:
                 story.append(Paragraph(f"• {modifier}", body))
-            warnings = list(_object_field(rec, "risk_warnings", []) or [])
+            warnings = list(field_of(rec, "risk_warnings", []) or [])
             if warnings:
                 story.append(Paragraph("Risk warnings", h3))
                 for warning in warnings:
                     story.append(Paragraph(f"• {warning}", body))
-            assessment = _object_field(rec, "confidence_assessment")
+            assessment = field_of(rec, "confidence_assessment")
             if assessment is not None:
                 story.append(Paragraph("Analysis confidence", h3))
                 story.append(
                     Paragraph(
-                        f"<b>{_object_field(assessment, 'label', '—')}</b>: "
-                        f"evidence sufficiency E={_fmt_num(_object_field(assessment, 'evidence_sufficiency'), 2)}, "
-                        f"signal agreement A={_fmt_num(_object_field(assessment, 'signal_agreement'), 2)}, "
-                        f"computed over n={_object_field(assessment, 'n_signals', 0)} directional signals. "
+                        f"<b>{field_of(assessment, 'label', '—')}</b>: "
+                        f"evidence sufficiency E={_fmt_num(field_of(assessment, 'evidence_sufficiency'), 2)}, "
+                        f"signal agreement A={_fmt_num(field_of(assessment, 'signal_agreement'), 2)}, "
+                        f"computed over n={field_of(assessment, 'n_signals', 0)} directional signals. "
                         "This describes evidence and agreement, not historical predictive reliability.",
                         body,
                     )
                 )
-                assessment_components = list(_object_field(assessment, "components", []) or [])
+                assessment_components = list(field_of(assessment, "components", []) or [])
                 if assessment_components:
                     story.append(
                         make_table(
                             ["Evidence component", "Weight", "Score", "Contribution", "Status"],
                             [
                                 [
-                                    str(_object_field(item, "label", "")),
-                                    _fmt_num(_object_field(item, "weight"), 2),
-                                    _fmt_num(_object_field(item, "score"), 2),
-                                    _fmt_num(_object_field(item, "contribution"), 3),
-                                    str(_object_field(item, "status", "")),
+                                    str(field_of(item, "label", "")),
+                                    _fmt_num(field_of(item, "weight"), 2),
+                                    _fmt_num(field_of(item, "score"), 2),
+                                    _fmt_num(field_of(item, "contribution"), 3),
+                                    str(field_of(item, "status", "")),
                                 ]
                                 for item in assessment_components
                             ],
                         )
                     )
-            distances = _object_field(rec, "boundary_distances", {}) or {}
+            distances = field_of(rec, "boundary_distances", {}) or {}
             if distances:
                 story.append(Paragraph("Decision-boundary distance", h3))
                 upgrade = distances.get("next_upgrade_label")
@@ -1178,25 +1173,25 @@ def _render_legacy_pdf_report(
                     parts.append(
                         f"{_fmt_num(distances.get('next_downgrade_points'), 2)} points above {downgrade}"
                     )
-                if _object_field(rec, "near_boundary", False):
+                if field_of(rec, "near_boundary", False):
                     parts.append("near-boundary warning is active")
                 story.append(Paragraph("; ".join(parts) + ".", body))
             story.append(
                 Paragraph(
-                    f"Label publication: {_object_field(rec, 'label_policy_reason', 'Raw label published.')}",
+                    f"Label publication: {field_of(rec, 'label_policy_reason', 'Raw label published.')}",
                     small,
                 )
             )
-            run_diff = _object_field(rec, "run_diff")
+            run_diff = field_of(rec, "run_diff")
             if run_diff is not None:
-                changed_inputs = ", ".join(_object_field(run_diff, "changed_inputs", []) or []) or "none"
+                changed_inputs = ", ".join(field_of(run_diff, "changed_inputs", []) or []) or "none"
                 story.append(Paragraph("Change since preceding evidence observation", h3))
                 story.append(
                     Paragraph(
-                        f"Score delta: {_fmt_num(_object_field(run_diff, 'score_delta'), 2)}; "
+                        f"Score delta: {_fmt_num(field_of(run_diff, 'score_delta'), 2)}; "
                         f"changed inputs: {changed_inputs}; "
-                        f"raw label changed: {_object_field(run_diff, 'raw_label_changed', False)}; "
-                        f"published label changed: {_object_field(run_diff, 'published_label_changed', False)}.",
+                        f"raw label changed: {field_of(run_diff, 'raw_label_changed', False)}; "
+                        f"published label changed: {field_of(run_diff, 'published_label_changed', False)}.",
                         body,
                     )
                 )

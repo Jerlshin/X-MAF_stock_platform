@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
+from investment_research.platform.records import field_of
 from investment_research.reporting.retail_view import (
     build_retail_report_view,
 )
 from investment_research.reporting.terminology import TERMS, format_metric_value, term_for
 from investment_research.contracts.reporting import (
     CalloutView,
-    RetailStockView,
     normalize_report_audience,
 )
 
@@ -36,12 +36,6 @@ OKABE_ITO = {
 }
 
 
-def _field(payload: Any, name: str, default: Any = None) -> Any:
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(name, default)
-    return getattr(payload, name, default)
 
 
 def _number(value: Any) -> float | None:
@@ -316,11 +310,11 @@ def render_layered_pdf_report(
     view_state["price_frames"] = price_frames
     view = build_retail_report_view(view_state)
     outputs = list(state.get("fundamental_outputs", []) or [])
-    outputs_by_ticker = {str(_field(item, "ticker", "")): item for item in outputs}
+    outputs_by_ticker = {str(field_of(item, "ticker", "")): item for item in outputs}
     snapshots = list(state.get("fundamental_snapshots", []) or [])
-    snapshots_by_ticker = {str(_field(item, "ticker", "")): item for item in snapshots}
+    snapshots_by_ticker = {str(field_of(item, "ticker", "")): item for item in snapshots}
     recs = list(state.get("combined_recommendations", []) or [])
-    recs_by_ticker = {str(_field(item, "ticker", "")): item for item in recs}
+    recs_by_ticker = {str(field_of(item, "ticker", "")): item for item in recs}
 
     def paragraph(value: Any, style: ParagraphStyle = body) -> Paragraph:
         return Paragraph(_escape(value), style)
@@ -588,7 +582,7 @@ def render_layered_pdf_report(
 
         analysis = stock.long_term_analysis
         if analysis is not None:
-            currency = str(_field(snapshot, "currency", "") or "")
+            currency = str(field_of(snapshot, "currency", "") or "")
             thesis = analysis.thesis
             valuation = stock.valuation
             story.append(Paragraph("1. Research score, valuation verdict and thesis", h2))
@@ -909,7 +903,7 @@ def render_layered_pdf_report(
                     [
                         [
                             row.segment,
-                            _display_amount(row.revenue, str(_field(snapshot, "currency", ""))),
+                            _display_amount(row.revenue, str(field_of(snapshot, "currency", ""))),
                             _display_percent(row.share),
                             f"{row.period or 'Period unavailable'} - {row.source or 'Source unavailable'}",
                         ]
@@ -929,12 +923,12 @@ def render_layered_pdf_report(
                 ["As of", "Last price", "52-week close range", "Market cap", "Five-year drawdown"],
                 [[
                     facts.as_of_date or "Not available",
-                    _display_amount(facts.last_price, str(_field(snapshot, "currency", ""))),
+                    _display_amount(facts.last_price, str(field_of(snapshot, "currency", ""))),
                     (
                         f"{_display_amount(facts.fifty_two_week_low)} to "
                         f"{_display_amount(facts.fifty_two_week_high)}"
                     ),
-                    _display_amount(facts.market_cap, str(_field(snapshot, "currency", ""))),
+                    _display_amount(facts.market_cap, str(field_of(snapshot, "currency", ""))),
                     _display_percent(facts.drawdown_from_five_year_high),
                 ]],
                 [27 * mm, 31 * mm, 48 * mm, 39 * mm, 31 * mm],
@@ -1144,7 +1138,7 @@ def render_layered_pdf_report(
                     )
                 )
             else:
-                currency = str(_field(snapshot, "currency", "") or "")
+                currency = str(field_of(snapshot, "currency", "") or "")
                 story.append(
                     callout(
                         CalloutView(
@@ -1365,17 +1359,17 @@ def render_layered_pdf_report(
                 simple_table(
                     ["Overall", "Equity", "Volatility", "Rates", "Macro", "Coverage"],
                     [[
-                        _field(regime, "overall_regime", "UNKNOWN"),
-                        _field(regime, "equity_trend_regime", "UNKNOWN"),
-                        _field(regime, "volatility_regime", "UNKNOWN"),
-                        _field(regime, "rate_regime", "UNKNOWN"),
-                        _field(regime, "macro_growth_regime", "UNKNOWN"),
-                        f"{(_number(_field(regime, 'subregime_coverage')) or 0.0):.2f}",
+                        field_of(regime, "overall_regime", "UNKNOWN"),
+                        field_of(regime, "equity_trend_regime", "UNKNOWN"),
+                        field_of(regime, "volatility_regime", "UNKNOWN"),
+                        field_of(regime, "rate_regime", "UNKNOWN"),
+                        field_of(regime, "macro_growth_regime", "UNKNOWN"),
+                        f"{(_number(field_of(regime, 'subregime_coverage')) or 0.0):.2f}",
                     ]],
                     [28 * mm, 30 * mm, 30 * mm, 28 * mm, 30 * mm, 30 * mm],
                 )
             )
-            for driver in list(_field(regime, "drivers", []) or []):
+            for driver in list(field_of(regime, "drivers", []) or []):
                 story.append(paragraph(f"- {driver}", small))
         else:
             story.append(paragraph("No regime output was generated.", small))
@@ -1400,7 +1394,7 @@ def render_layered_pdf_report(
             story.append(PageBreak())
             story.append(Paragraph(f"{stock.ticker} - raw evidence", h1))
 
-            key_metrics = dict(_field(output, "key_metrics", {}) or {})
+            key_metrics = dict(field_of(output, "key_metrics", {}) or {})
             story.append(Paragraph("All key metrics", h2))
             metric_rows = []
             for key, value in sorted(key_metrics.items()):
@@ -1423,7 +1417,7 @@ def render_layered_pdf_report(
             else:
                 story.append(paragraph("No key metrics were captured.", small))
 
-            evidence = list(_field(output, "evidence", []) or [])
+            evidence = list(field_of(output, "evidence", []) or [])
             story.append(Paragraph("Peer-comparison evidence", h2))
             if evidence:
                 story.append(
@@ -1431,17 +1425,17 @@ def render_layered_pdf_report(
                         ["Metric", "Company", "Peer median", "Impact", "Note"],
                         [
                             [
-                                _field(point, "metric", ""),
+                                field_of(point, "metric", ""),
                                 _display_evidence_value(
-                                    _field(point, "metric", ""),
-                                    _field(point, "value", ""),
+                                    field_of(point, "metric", ""),
+                                    field_of(point, "value", ""),
                                 ),
                                 _display_evidence_value(
-                                    _field(point, "metric", ""),
-                                    _field(point, "peer_median", ""),
+                                    field_of(point, "metric", ""),
+                                    field_of(point, "peer_median", ""),
                                 ),
-                                _field(point, "impact", ""),
-                                _field(point, "note", ""),
+                                field_of(point, "impact", ""),
+                                field_of(point, "note", ""),
                             ]
                             for point in evidence
                         ],
@@ -1451,8 +1445,8 @@ def render_layered_pdf_report(
             else:
                 story.append(paragraph("No peer-comparison evidence was captured.", small))
 
-            derived = dict(_field(snapshot, "derived_metrics", {}) or {})
-            currency = str(_field(output, "currency", "") or _field(snapshot, "currency", ""))
+            derived = dict(field_of(snapshot, "derived_metrics", {}) or {})
+            currency = str(field_of(output, "currency", "") or field_of(snapshot, "currency", ""))
             financial_chart = image_flowable(
                 _chart_financial_trends(derived, stock.ticker, currency),
                 155,
@@ -1462,17 +1456,17 @@ def render_layered_pdf_report(
                 story.append(financial_chart)
 
             story.append(Paragraph("Raw score contributions", h2))
-            contributions = list(_field(rec, "score_contributions", []) or [])
+            contributions = list(field_of(rec, "score_contributions", []) or [])
             if contributions:
                 story.append(
                     simple_table(
                         ["Key", "Category", "Points", "Raw reason"],
                         [
                             [
-                                _field(item, "key", ""),
-                                _field(item, "category", ""),
-                                f"{(_number(_field(item, 'points')) or 0.0):+.2f}",
-                                _field(item, "reason", ""),
+                                field_of(item, "key", ""),
+                                field_of(item, "category", ""),
+                                f"{(_number(field_of(item, 'points')) or 0.0):+.2f}",
+                                field_of(item, "reason", ""),
                             ]
                             for item in contributions
                         ],
@@ -1480,20 +1474,20 @@ def render_layered_pdf_report(
                     )
                 )
 
-            assessment = _field(rec, "confidence_assessment")
+            assessment = field_of(rec, "confidence_assessment")
             story.append(Paragraph("Raw confidence components", h2))
-            components = list(_field(assessment, "components", []) or [])
+            components = list(field_of(assessment, "components", []) or [])
             if components:
                 story.append(
                     simple_table(
                         ["Key", "Weight", "Score", "Status", "Reason"],
                         [
                         [
-                            _field(item, "key") or _field(item, "label", ""),
-                            _display_scalar(_field(item, "weight", "")),
-                            _display_scalar(_field(item, "score", "")),
-                            _field(item, "status", ""),
-                                _field(item, "reason", ""),
+                            field_of(item, "key") or field_of(item, "label", ""),
+                            _display_scalar(field_of(item, "weight", "")),
+                            _display_scalar(field_of(item, "score", "")),
+                            field_of(item, "status", ""),
+                                field_of(item, "reason", ""),
                             ]
                             for item in components
                         ],
@@ -1505,10 +1499,10 @@ def render_layered_pdf_report(
             source_rows: list[list[Any]] = []
             seen_urls: set[str] = set()
             for payload in list((state.get("text_corpus_stream", {}) or {}).get(stock.ticker, []) or []):
-                url = str(_field(payload, "canonical_url", "") or "")
-                title = str(_field(payload, "title") or _field(payload, "headline") or "Untitled")
-                source = str(_field(payload, "source_name") or _field(payload, "source") or "unknown")
-                published = str(_field(payload, "published_at", "") or "")[:10]
+                url = str(field_of(payload, "canonical_url", "") or "")
+                title = str(field_of(payload, "title") or field_of(payload, "headline") or "Untitled")
+                source = str(field_of(payload, "source_name") or field_of(payload, "source") or "unknown")
+                published = str(field_of(payload, "published_at", "") or "")[:10]
                 if _is_http_url(url):
                     seen_urls.add(url)
                     linked_title = rich(
@@ -1521,13 +1515,13 @@ def render_layered_pdf_report(
                     reference = f"Internal reference: {url}" if url else "Internal reference not recorded"
                 source_rows.append([source, published, linked_title, reference])
             digest = (state.get("news_digest", {}) or {}).get(stock.ticker)
-            for item in list(_field(digest, "items", []) or []):
-                url = str(_field(item, "url", "") or "")
+            for item in list(field_of(digest, "items", []) or []):
+                url = str(field_of(item, "url", "") or "")
                 if url and url in seen_urls:
                     continue
                 if _is_http_url(url):
                     seen_urls.add(url)
-                title = str(_field(item, "headline", "") or "Untitled")
+                title = str(field_of(item, "headline", "") or "Untitled")
                 linked_title = (
                     rich(
                         f'<link href="{_escape(url)}" color="{OKABE_ITO["blue"]}">{_escape(title)}</link>',
@@ -1538,8 +1532,8 @@ def render_layered_pdf_report(
                 )
                 source_rows.append(
                     [
-                        _field(item, "source", ""),
-                        _field(item, "published_date", ""),
+                        field_of(item, "source", ""),
+                        field_of(item, "published_date", ""),
                         linked_title,
                         (
                             url

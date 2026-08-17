@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Iterable
 
 from investment_research.data.reference.india_sectors import (
@@ -12,7 +12,6 @@ from investment_research.data.reference.india_sectors import (
 )
 from investment_research.data.snapshots.interim_overlay import (
     BASIS_ANNUAL,
-    SOURCE_ANNUAL,
     annual_provenance,
     build_interim_overlay,
     statement_age_days,

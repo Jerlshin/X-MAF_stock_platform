@@ -11,7 +11,10 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from investment_research.reporting.metric_names import METRIC_DISPLAY_NAMES
+from investment_research.contracts.factor_definitions import (
+    FINANCIAL_SECTOR_TOKENS as _FINANCIAL_SECTOR_TOKENS,
+)
+from investment_research.contracts.metric_names import METRIC_DISPLAY_NAMES
 
 
 MetricFormat = Literal[
@@ -43,15 +46,16 @@ class TermDefinition:
         return not any(token in normalized for token in self.excluded_sector_tokens)
 
 
-FINANCIAL_SECTOR_TOKENS = (
-    "bank",
-    "financial",
-    "insurance",
-    "nbfc",
-    "real estate",
-    "realty",
-    "reit",
-)
+# Which sectors are "financial" is one fact, and it decides two things that
+# must agree: `contracts/factor_definitions.py` withholds the industrial DCF
+# and Altman-Z formulas for those sectors, and this registry suppresses the
+# matching retail explanations. A second copy lived here until the 2026-08-17
+# audit. The two memberships were spelled differently but matched identically,
+# because both test by substring — `"bank"` already covers `"banks"` and
+# `"banking"` — so this is a de-duplication, not a behaviour change. Sorted
+# into a tuple because `TermDefinition.excluded_sector_tokens` is a tuple and
+# the ordering must not depend on set iteration.
+FINANCIAL_SECTOR_TOKENS: tuple[str, ...] = tuple(sorted(_FINANCIAL_SECTOR_TOKENS))
 
 
 TERMS: dict[str, TermDefinition] = {

@@ -28,10 +28,10 @@ Graceful degradation invariant:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional
 
-from investment_research.contracts.evidence import ContentType, IngestedSignal
+from investment_research.contracts.evidence import IngestedSignal
 from investment_research.analysis.sentiment.config import (
     DUP_COSINE_THRESHOLD,
     EMBEDDING_MODEL_ID,

@@ -1,6 +1,5 @@
 import logging
 import os
-from datetime import datetime, timezone
 from typing import List
 
 from investment_research.contracts.evidence import (

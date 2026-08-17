@@ -6,6 +6,7 @@ import math
 import statistics
 from typing import Any
 
+from investment_research.platform.records import field_of
 from investment_research.contracts.periods import (
     BASIS_ANNUAL,
     BASIS_INTERIM,
@@ -18,12 +19,6 @@ from investment_research.contracts.scoring import (
 from investment_research.contracts.versions import CONFIDENCE_POLICY_VERSION
 
 
-def _field(payload: Any, name: str, default: Any = None) -> Any:
-    if payload is None:
-        return default
-    if isinstance(payload, dict):
-        return payload.get(name, default)
-    return getattr(payload, name, default)
 
 
 def _bounded(value: Any, default: float = 0.0) -> float:
@@ -59,7 +54,7 @@ def _component(
 
 
 def _data_quality(fundamental: Any) -> tuple[float, str, str]:
-    raw = _field(fundamental, "data_quality_score")
+    raw = field_of(fundamental, "data_quality_score")
     try:
         value = float(raw)
     except (TypeError, ValueError):
@@ -80,19 +75,19 @@ def _freshness(fundamental: Any) -> tuple[float, str, str]:
     evidence, not stronger evidence.
     """
 
-    age = _field(fundamental, "effective_statement_age_days")
+    age = field_of(fundamental, "effective_statement_age_days")
     if age is None:
-        age = _field(fundamental, "annual_statement_age_days")
+        age = field_of(fundamental, "annual_statement_age_days")
     if age is None:
         return 0.0, "unknown", "Statement age is unavailable."
 
-    basis = str(_field(fundamental, "statement_basis", BASIS_ANNUAL) or BASIS_ANNUAL)
+    basis = str(field_of(fundamental, "statement_basis", BASIS_ANNUAL) or BASIS_ANNUAL)
     age_days = max(0, int(age))
     score = _bounded(1.0 - max(0, age_days - 120) / 365.0)
 
     if basis == BASIS_INTERIM:
         score = _bounded(score * INTERIM_BASIS_CONFIDENCE_FACTOR)
-        annual_age = _field(fundamental, "annual_statement_age_days")
+        annual_age = field_of(fundamental, "annual_statement_age_days")
         annual_note = f", annual {int(annual_age)}d" if annual_age is not None else ""
         return (
             score,
@@ -104,10 +99,10 @@ def _freshness(fundamental: Any) -> tuple[float, str, str]:
 
 
 def _peer_quality(fundamental: Any) -> tuple[float, str, str]:
-    explicit_quality = str(_field(fundamental, "peer_quality", "") or "").lower()
-    peer_type = str(_field(fundamental, "peer_group_type", "unknown") or "unknown").lower()
-    peer_label = str(_field(fundamental, "peer_group_label", "unknown") or "unknown")
-    peer_count = max(0, int(_field(fundamental, "peer_count", 0) or 0))
+    explicit_quality = str(field_of(fundamental, "peer_quality", "") or "").lower()
+    peer_type = str(field_of(fundamental, "peer_group_type", "unknown") or "unknown").lower()
+    peer_label = str(field_of(fundamental, "peer_group_label", "unknown") or "unknown")
+    peer_count = max(0, int(field_of(fundamental, "peer_count", 0) or 0))
     if explicit_quality == "sector_robust":
         score = 1.0
     elif explicit_quality == "sector_thin":
@@ -134,12 +129,12 @@ def _peer_quality(fundamental: Any) -> tuple[float, str, str]:
 def _sentiment_evidence(sentiment: Any) -> tuple[float, str, str]:
     if sentiment is None:
         return 0.0, "unavailable", "No sentiment evidence was scored."
-    modalities = _field(sentiment, "modalities", {}) or {}
+    modalities = field_of(sentiment, "modalities", {}) or {}
     count = 0
     for name in ("news", "social", "transcript"):
-        metric = _field(modalities, name)
+        metric = field_of(modalities, name)
         try:
-            count += max(0, int(_field(metric, "sample_size", 0) or 0))
+            count += max(0, int(field_of(metric, "sample_size", 0) or 0))
         except (TypeError, ValueError):
             continue
     score = min(1.0, math.log1p(count) / math.log(41.0)) if count else 0.0
@@ -150,7 +145,7 @@ def _model_evidence(
     fundamental: Any,
     ticker_context: dict[str, Any],
 ) -> tuple[float, str, str]:
-    available = _field(fundamental, "model_ensemble_rank") is not None
+    available = field_of(fundamental, "model_ensemble_rank") is not None
     available = available or bool(ticker_context.get("model_ticker_available"))
     status = str(ticker_context.get("model_status") or "unavailable")
     if available:
@@ -163,9 +158,9 @@ def _model_evidence(
 
 
 def _regime_coverage(regime: Any) -> tuple[float, str, str]:
-    value = _field(regime, "subregime_coverage")
+    value = field_of(regime, "subregime_coverage")
     if value is None:
-        value = _field(regime, "confidence", 0.0)
+        value = field_of(regime, "confidence", 0.0)
     score = _bounded(value)
     return score, f"{score:.2f}", "Fraction of four sub-regimes resolved."
 
@@ -174,9 +169,9 @@ def _ownership_bonus(ownership: Any) -> ConfidenceComponent:
     if ownership is None:
         has_evidence = False
     else:
-        explicit = _field(ownership, "has_evidence")
+        explicit = field_of(ownership, "has_evidence")
         has_evidence = bool(explicit) if explicit is not None else any(
-            _field(ownership, name) is not None
+            field_of(ownership, name) is not None
             for name in (
                 "promoter_pct",
                 "promoter_pledge_pct",
@@ -249,7 +244,7 @@ def score_evidence(
 
 
 def _fundamental_signal(fundamental: Any) -> float | None:
-    value = _field(fundamental, "alpha_score")
+    value = field_of(fundamental, "alpha_score")
     try:
         return max(-1.0, min(1.0, (float(value) - 50.0) / 25.0))
     except (TypeError, ValueError):
@@ -257,7 +252,7 @@ def _fundamental_signal(fundamental: Any) -> float | None:
 
 
 def _sentiment_signal(sentiment: Any) -> float | None:
-    value = _field(sentiment, "composite_score")
+    value = field_of(sentiment, "composite_score")
     try:
         return max(-1.0, min(1.0, float(value)))
     except (TypeError, ValueError):
@@ -269,11 +264,11 @@ def _regime_signal(regime: Any) -> float | None:
         "RISK_ON": 0.75,
         "MIXED": 0.0,
         "RISK_OFF": -0.75,
-    }.get(str(_field(regime, "overall_regime", "UNKNOWN") or "UNKNOWN").upper())
+    }.get(str(field_of(regime, "overall_regime", "UNKNOWN") or "UNKNOWN").upper())
 
 
 def _model_signal(fundamental: Any) -> float | None:
-    value = _field(fundamental, "model_ensemble_rank")
+    value = field_of(fundamental, "model_ensemble_rank")
     if value is None:
         return None
     try:

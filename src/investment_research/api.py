@@ -1,17 +1,22 @@
-"""Backward-compatible import path for the split HTTP application.
+"""Stable public import path for the HTTP application.
 
-SHIM: introduced by the architecture restructure so this path keeps resolving
-while callers migrate. Remove once no reference to `investment_research.api`
-remains outside this file.
+**This is an alias, not a shim.** The distinction matters, and this file used to
+claim the opposite of what the architecture record says: `uvicorn
+investment_research.api:app` is a documented invocation and is deliberately not
+among the breaking changes the restructure permitted, so there is no migration
+window at the end of which this module gets deleted. `docs/ARCHITECTURE.md` §4
+and `tests/test_pipeline_public_surface.py` both record it as permanent, and
+this docstring now agrees with them.
 
-`main.py` imports `app` from here and `uvicorn investment_research.api:app` is
-a documented invocation, so this path must keep serving the identical
-application object — not a copy of it.
+`main.py` imports `app` from here, so this path must keep serving the identical
+application object — never a copy of it.
 
-The module was split, not moved, so lookups consult the app, then the request
-schemas, then the worker, then the shared request dependencies. The
-leading-underscore names the old module exposed are mapped explicitly: they
-were private, but callers bound to them.
+The module was split rather than moved, so lookups consult the app, then the
+request schemas, then the worker, then the shared request dependencies. The
+leading-underscore names the pre-split module exposed are mapped explicitly:
+they were private, but callers bound to them, and
+`tests/test_native_runtime.py` still imports `_run_pipeline_isolated` by its old
+spelling.
 """
 
 from typing import Any

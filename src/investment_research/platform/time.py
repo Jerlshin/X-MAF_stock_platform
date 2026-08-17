@@ -13,7 +13,7 @@ attaching the local zone would silently shift them.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 
 def known_by_datetime(value: str | None) -> datetime:
@@ -28,12 +28,28 @@ def known_by_datetime(value: str | None) -> datetime:
       not happened yet.
 
     An empty value means today.
+
+    "Today" is resolved in **UTC**, not in the machine's local zone. Using
+    `date.today()` made the boundary depend on where the process ran: at
+    06:55Z on 2026-08-17, a machine in `America/Los_Angeles` still reads
+    2026-08-16 locally, so `known_by_datetime("2026-08-17")` took the
+    *historical* branch and returned 23:59:59Z — seventeen hours ahead of the
+    actual instant, and a direct contradiction of the second rule above. The
+    same command on a UTC or IST machine returned `now`. Every other timestamp
+    that crosses a boundary in this system is UTC, and the decision boundary
+    has to be the same everywhere or two runs of one command are not
+    comparable.
     """
 
-    text = str(value or date.today().isoformat()).strip()
+    today = datetime.now(timezone.utc).date()
+    # Strip before testing for emptiness, not after defaulting. The other order
+    # let a whitespace-only as-of date pass the `or` (it is truthy), strip to
+    # "", and reach `fromisoformat("")`, which raises — so a blank CLI flag or
+    # API field failed the run instead of meaning "today" as documented.
+    text = str(value or "").strip() or today.isoformat()
     parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
-        if parsed.date() == date.today():
+        if parsed.date() == today:
             return datetime.now(timezone.utc)
         parsed = parsed.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)

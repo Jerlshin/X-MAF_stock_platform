@@ -8,7 +8,7 @@ import pytest
 
 from investment_research.analysis.fundamental.feature_builder import build_feature_row
 from investment_research.analysis.fundamental.score_engine import score_feature_rows
-from investment_research.scoring.dimensions import DIMENSION_METRICS
+from investment_research.analysis.fundamental.dimensions import DIMENSION_METRICS
 from investment_research.contracts.fundamentals import FundamentalSnapshot
 from investment_research.scoring.confidence import assign_confidence_label
 from investment_research.scoring.rules import combine_signals

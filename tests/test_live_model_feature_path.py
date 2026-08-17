@@ -12,7 +12,6 @@ import pandas as pd
 
 from investment_research.analysis.fundamental.feature_contract import (
     MIN_LIVE_FEATURE_COVERAGE,
-    LambdamartFeatureContract,
     LambdamartFeatureContractError,
     get_market_contract_config,
     load_lambdamart_feature_contract,

@@ -56,7 +56,24 @@ ALLOWED: dict[str, frozenset[str]] = {
     "data.acquisition": frozenset(
         {"platform", "contracts", "data.store", "data.reference"}
     ),
-    "data.projection": frozenset({"platform", "contracts", "data.store"}),
+    # `data.reference` was added during the consolidation pass. Projection's job
+    # is market-specific normalisation, and the canonical sector vocabulary and
+    # symbol aliases are what it normalises *to*; both of its neighbours
+    # (acquisition and ingestion) already read it. The edge is safe to permit
+    # because `data.reference` is now an I/O-free layer, enforced by
+    # `test_io_free_layers_do_not_import_io_libraries` — the alias store, which
+    # was the one module there that opened a socket and a database, moved to
+    # `data/evidence/`. Without that guarantee this would be a hole.
+    "data.projection": frozenset(
+        {"platform", "contracts", "data.store", "data.reference"}
+    ),
+    # `data.domain` was added during the consolidation pass. Ingestion's defining
+    # effect is "acquire, normalise, persist", and the domain stores are the
+    # persistence. `ownership_refresh.py` and `peer_refresh.py` exist precisely
+    # to hold the provider-calling writers; forbidding them to name the store
+    # they write to only pushes the write back up into `analysis/` or
+    # `pipeline/`, which is what this migration removed. The plan's allow-list
+    # predates those modules.
     "data.ingestion": frozenset(
         {
             "platform",
@@ -65,6 +82,7 @@ ALLOWED: dict[str, frozenset[str]] = {
             "data.acquisition",
             "data.reference",
             "data.projection",
+            "data.domain",
         }
     ),
     "data.domain": frozenset(
@@ -88,6 +106,13 @@ ALLOWED: dict[str, frozenset[str]] = {
             "reporting",
         }
     ),
+    # `reporting` was added during the consolidation pass, to stop the
+    # allow-list contradicting a documented invariant. CLAUDE.md's "One typed
+    # view" rule says retail, analyst, **API**, and PDF all render from
+    # `reporting/retail_view.py`; the HTTP worker therefore has to import it,
+    # and the alternative — assembling a second JSON shape inside the router —
+    # is the exact duplication that invariant exists to prevent. `interfaces`
+    # sits above `reporting` in the layer order, so the edge points downward.
     "interfaces": frozenset(
         {
             "platform",
@@ -98,6 +123,7 @@ ALLOWED: dict[str, frozenset[str]] = {
             "data.projection",
             "data.ingestion",
             "data.domain",
+            "reporting",
             "pipeline",
         }
     ),
@@ -136,8 +162,6 @@ _LAYER_PREFIXES: tuple[tuple[str, str], ...] = (
     ("data.ownership.us", "data.acquisition"),
     ("data.ownership.discovery", "data.acquisition"),
     ("data.ownership", "data.domain"),
-    # model_integrity is the runtime model-safety gate, not a store.
-    ("data.model_integrity", "analysis"),
     ("data", "data.domain"),
     # --- analysis ---
     ("analysis", "analysis"),
